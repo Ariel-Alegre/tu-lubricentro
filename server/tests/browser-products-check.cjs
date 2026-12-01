@@ -31,11 +31,14 @@ const path = require('node:path');
   try {
     await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
     await evaluate(`(async()=>{const response=await fetch('/api/tenant/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'el-cano@example.test',password:'123456'})});if(!response.ok)throw new Error('Login de prueba fallido');})()`);
-    await call('Page.navigate', { url: 'http://localhost:3102/el-cano/admin' });
-    await waitFor('(()=>{const item=[...document.querySelectorAll(".tenant-admin-sidebar .ant-menu-item")].find(x=>x.textContent.trim()==="Productos");if(item)item.click();return location.pathname==="/el-cano/admin/productos"})()');
+    await call('Page.navigate', { url: 'http://localhost:3102/el-cano/admin/mi-lubricentro' });
+    await waitFor('document.querySelector(".tenant-admin-sidebar")?.getBoundingClientRect().width>0');
+    await evaluate('window.__productsSidebar=document.querySelector(".tenant-admin-sidebar");window.__sameProductDocument=true');
+    await waitFor('(()=>{const tab=[...document.querySelectorAll("[role=tab]")].find(x=>x.textContent==="Productos");if(tab)tab.click();return location.pathname==="/el-cano/admin/productos"})()');
     await waitFor('Boolean(document.querySelector(".tenant-products-title button")) && !document.querySelector(".tenant-products-title button").disabled');
     await evaluate('document.querySelector(".tenant-products-title button").click()');
     await waitFor('document.querySelector(".tenant-product-modal #nombre")?.getBoundingClientRect().width>0');
+    assert.equal(await evaluate('window.__sameProductDocument && window.__productsSidebar===document.querySelector(".tenant-admin-sidebar") && !document.querySelector(".tenant-pending")'), true);
     await setValue('.tenant-product-modal #nombre', 'Aceite 10W-40');
     const { root } = await call('DOM.getDocument');
     const { nodeId } = await call('DOM.querySelector', { nodeId: root.nodeId, selector: '.tenant-product-modal input[type=file]' });
