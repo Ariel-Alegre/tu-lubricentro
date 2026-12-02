@@ -26,7 +26,7 @@ const assert = require('node:assert/strict');
     assert.equal(await profile.ev('Boolean(document.querySelector(".business-visit"))'), false); await profile.ev('window.__sameProfile=true');
     const admin = await open('/login/admin'); await admin.wait('Boolean(document.querySelector("form"))');
     await admin.ev(`(async()=>{const r=await fetch('/api/tenant/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'el-cano@example.test',password:'123456'})});if(!r.ok)throw Error('tenant login')})()`);
-    await admin.call('Page.navigate', { url: 'http://localhost:3102/el-cano/admin/mi-lubricentro' });
+    await admin.call('Page.navigate', { url: 'http://localhost:3102/el-cano/admin/contacto' });
     await admin.wait('document.querySelector(".tenant-shell:not([hidden]) .tenant-location-settings input")?.getBoundingClientRect().width>0');
     async function save(url) {
       await admin.ev(`(()=>{const el=document.querySelector('.tenant-location-settings #mapsUrl');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(url)});el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`);

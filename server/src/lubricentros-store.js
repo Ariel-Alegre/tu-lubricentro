@@ -52,6 +52,7 @@ async function database() {
       descripcion VARCHAR(1000) NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS lubricentro_servicios_comercio_idx ON lubricentro_servicios(lubricentro_id);
+    ALTER TABLE lubricentro_servicios ADD COLUMN IF NOT EXISTS emoji TEXT NOT NULL DEFAULT '🔧';
     CREATE TABLE IF NOT EXISTS lubricentro_productos (
       id UUID PRIMARY KEY,
       lubricentro_id UUID NOT NULL REFERENCES panel_lubricentros(id) ON DELETE CASCADE,
@@ -163,21 +164,21 @@ module.exports = {
     return record && record.key ? record : null;
   },
   async listServices(id) {
-    return (await (await database()).query('SELECT id, nombre, descripcion FROM lubricentro_servicios WHERE lubricentro_id=$1 ORDER BY nombre, id', [id])).rows;
+    return (await (await database()).query('SELECT id, nombre, descripcion, emoji FROM lubricentro_servicios WHERE lubricentro_id=$1 ORDER BY nombre, id', [id])).rows;
   },
   async publicServices(slug) {
-    return (await (await database()).query(`SELECT s.id, s.nombre, s.descripcion FROM lubricentro_servicios s JOIN panel_lubricentros l ON l.id=s.lubricentro_id WHERE l.slug=$1 AND l.estado='Activo' ORDER BY s.nombre, s.id`, [slug])).rows;
+    return (await (await database()).query(`SELECT s.id, s.nombre, s.descripcion, s.emoji FROM lubricentro_servicios s JOIN panel_lubricentros l ON l.id=s.lubricentro_id WHERE l.slug=$1 AND l.estado='Activo' ORDER BY s.nombre, s.id`, [slug])).rows;
   },
   async createService(account, data) {
     const { randomUUID } = require('crypto');
-    return (await (await database()).query(`INSERT INTO lubricentro_servicios (id, lubricentro_id, nombre, descripcion)
-      SELECT $1, id, $2, $3 FROM panel_lubricentros WHERE id=$4 AND estado='Activo' AND auth_version=$5
-      RETURNING id, nombre, descripcion`, [randomUUID(), data.nombre, data.descripcion, account.id, account.auth_version])).rows[0];
+    return (await (await database()).query(`INSERT INTO lubricentro_servicios (id, lubricentro_id, nombre, descripcion, emoji)
+      SELECT $1, id, $2, $3, $6 FROM panel_lubricentros WHERE id=$4 AND estado='Activo' AND auth_version=$5
+      RETURNING id, nombre, descripcion, emoji`, [randomUUID(), data.nombre, data.descripcion, account.id, account.auth_version, data.emoji ?? '🔧'])).rows[0];
   },
   async updateService(account, serviceId, data) {
-    return (await (await database()).query(`UPDATE lubricentro_servicios s SET nombre=$1, descripcion=$2 FROM panel_lubricentros l
+    return (await (await database()).query(`UPDATE lubricentro_servicios s SET nombre=$1, descripcion=$2, emoji=COALESCE($6, s.emoji) FROM panel_lubricentros l
       WHERE s.id=$3 AND s.lubricentro_id=$4 AND l.id=s.lubricentro_id AND l.estado='Activo' AND l.auth_version=$5
-      RETURNING s.id, s.nombre, s.descripcion`, [data.nombre, data.descripcion, serviceId, account.id, account.auth_version])).rows[0];
+      RETURNING s.id, s.nombre, s.descripcion, s.emoji`, [data.nombre, data.descripcion, serviceId, account.id, account.auth_version, data.emoji ?? null])).rows[0];
   },
   async deleteService(account, serviceId) {
     return (await (await database()).query(`DELETE FROM lubricentro_servicios s USING panel_lubricentros l

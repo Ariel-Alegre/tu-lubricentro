@@ -1,0 +1,15 @@
+export type TenantView = 'profile' | 'products' | 'customers' | 'services' | 'contact' | 'hours';
+
+export function tenantView(pathname: string, slug: string): TenantView | undefined {
+  const base = `/${slug}/admin`;
+  const routes: Record<string, TenantView> = {
+    [base]: 'customers',
+    [`${base}/clientes`]: 'customers',
+    [`${base}/productos`]: 'products',
+    [`${base}/servicios`]: 'services',
+    [`${base}/contacto`]: 'contact',
+    [`${base}/horarios`]: 'hours',
+    [`${base}/mi-lubricentro`]: 'profile',
+  };
+  return routes[pathname.replace(/\/$/, '')];
+}

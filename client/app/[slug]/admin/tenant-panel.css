@@ -2,6 +2,10 @@
 .tenant-sidebar { background: white; border-right: 1px solid #e5eaf0; }
 .tenant-admin-sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; }
 .tenant-navigation-menu { border-inline-end: 0 !important; }
+.tenant-navigation-menu .tenant-contact-menu-item { height: auto; min-height: 44px; }
+.tenant-contact-menu-item .ant-menu-title-content { white-space: normal; line-height: 1.4; padding-block: 8px; }
+.tenant-contact-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+@media (max-width: 1100px) { .tenant-contact-grid { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 .tenant-sidebar-bottom { margin-top: auto; flex-shrink: 0; }
 .tenant-admin-sidebar, .ant-drawer-body:has(> .tenant-sidebar-bottom) { overflow: hidden; }
 .tenant-navigation-menu { min-height: 0; overflow-y: auto; }
@@ -42,6 +46,9 @@
 .tenant-service-settings .ant-btn-primary { background: #155fa0; color: #fff; border-color: #155fa0; }
 .tenant-service-modal .ant-btn-primary { background: #155fa0; color: #fff; border-color: #155fa0; }
 .tenant-service-modal input, .tenant-service-modal textarea { font-size: 16px; }
+.tenant-service-emojis { display: flex; flex-wrap: wrap; gap: 8px; }
+.tenant-service-emojis .ant-radio-button-wrapper { width: 48px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid #dfe6ed; border-radius: 8px; font-size: 24px; }
+.tenant-service-emojis .ant-radio-button-wrapper::before { display: none; }
 @media (max-width: 760px) { .tenant-service-heading, .tenant-service-list article { flex-direction: column; } .tenant-service-heading > .ant-btn { width: 100%; } .tenant-service-actions { flex-wrap: wrap; } }
 .tenant-image-settings p { color: #718096; font-size: 14px; line-height: 1.6; margin-bottom: 16px; }
 .tenant-image-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(160px, 1fr); gap: 28px; margin-block: 24px; }

@@ -14,12 +14,15 @@ const assert = require('node:assert/strict');
   }
   const admin = await browser((await tabs()).find((t) => t.type === 'page' && t.url.includes('3102')));
   async function value(selector, text) { await admin.ev(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(text)});el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));})()`); }
-  async function information(client) { await client.wait(`(()=>{const tab=[...document.querySelectorAll('[role=tab]')].find(x=>x.textContent==='Información');if(tab?.getAttribute('aria-selected')==='false')tab.click();return tab?.getAttribute('aria-selected')==='true'})()`); }
+  async function information(client) {
+    if (client === admin) { await client.wait('Boolean(document.querySelector(".tenant-hours-settings"))'); return; }
+    await client.wait(`(()=>{const tab=[...document.querySelectorAll('[role=tab]')].find(x=>x.textContent==='Información');if(tab?.getAttribute('aria-selected')==='false')tab.click();return tab?.getAttribute('aria-selected')==='true'})()`);
+  }
   const save = () => admin.ev('document.querySelector(".tenant-hours-settings button[type=submit]").click()');
   try {
     await admin.call('Page.navigate', { url: 'http://localhost:3102/login/admin' }); await admin.wait('Boolean(document.querySelector("form"))');
     await admin.ev(`(async()=>{const r=await fetch('/api/tenant/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'el-cano@example.test',password:'123456'})});if(!r.ok)throw Error('login')})()`);
-    await admin.call('Page.navigate', { url: 'http://localhost:3102/el-cano/admin/mi-lubricentro' });
+    await admin.call('Page.navigate', { url: 'http://localhost:3102/el-cano/admin/horarios' });
     await admin.wait('Boolean(document.querySelector(".tenant-shell:not([hidden])"))'); await information(admin);
     await admin.wait('document.querySelectorAll(".tenant-hours-day").length===7');
     const { targetId } = await admin.call('Target.createTarget', { url: 'http://localhost:3102/el-cano' });

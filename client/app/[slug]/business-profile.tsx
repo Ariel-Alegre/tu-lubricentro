@@ -9,15 +9,12 @@ import ServiceSettings from './admin/service-settings';
 import type { Tenant } from '../lib/tenant-session';
 import { formatPrice, type Product } from '../lib/products';
 import ProductPhoto from '../components/product-photo';
-import LocationSettings from './admin/location-settings';
-import ContactSettings from './admin/contact-settings';
-import HoursSettings from './admin/hours-settings';
 import OpeningHours from '../components/opening-hours';
 import type { BusinessHours } from '../lib/opening-hours';
 import BusinessStatus from '../components/business-status';
 import ProfileProducts from './admin/profile-products';
 
-export type Comercio = BusinessHours & { nombre: string; slug: string; telefono: string; direccion: string; ciudad: string; provincia: string; mapsUrl?: string; reviewsUrl?: string; hasCover?: boolean; hasProfile?: boolean; services?: { id: string; nombre: string; descripcion: string }[]; products?: Product[] };
+export type Comercio = BusinessHours & { nombre: string; slug: string; telefono: string; direccion: string; ciudad: string; provincia: string; mapsUrl?: string; reviewsUrl?: string; hasCover?: boolean; hasProfile?: boolean; services?: { id: string; nombre: string; descripcion: string; emoji?: string }[]; products?: Product[] };
 
 type Editor = { imageVersion: number; catalogVersion: number; activeTab: string; onTabChange: (tab: string) => void; onOpenMenu: () => void; onImageUpdated: (tenant: Tenant) => void; onLogout: () => void; onCreateProduct: () => void };
 
@@ -66,7 +63,7 @@ export default function BusinessProfile({ comercio, editor, publicImageVersion =
       </div></header>
 
       <div className="business-profile-head">
-        {editor && <div className="business-editor-notice"><span><ToolOutlined /> Estás administrando tu perfil</span><p>Usá los botones + para cambiar las fotos y la pestaña Servicios para editar tus trabajos.</p></div>}
+        {editor && <div className="business-editor-notice"><span><ToolOutlined /> Estás administrando tu perfil</span><p>Usá los botones + para cambiar la portada y la foto de perfil. Editá los demás datos desde las secciones del menú.</p></div>}
         <div className="business-cover">
           <Image src={coverSrc} alt={customCover ? `Portada de ${comercio.nombre}` : 'Ilustración de aceite y piezas de motor'} fill priority unoptimized={Boolean(customCover)} onError={() => setCoverFailedVersion(imageVersion)} sizes="(max-width: 1200px) 100vw, 1200px" />
           {!customCover && <><div className="business-cover-copy"><span>EL CUIDADO DE TU VEHÍCULO</span><strong>En buenas manos.</strong><p>Conectá con tu lubricentro de confianza.</p></div><span className="business-cover-caption">Imagen ilustrativa</span></>}
@@ -85,20 +82,18 @@ export default function BusinessProfile({ comercio, editor, publicImageVersion =
 
       <div className="business-body">
         <aside className="business-sidebar">
-          {editor && <LocationSettings slug={comercio.slug} mapsUrl={comercio.mapsUrl} onUpdate={editor.onImageUpdated} />}
-          {editor && <ContactSettings slug={comercio.slug} telefono={comercio.telefono} onUpdate={editor.onImageUpdated} />}
           <section className="business-card"><h2>Presentación</h2><p className="business-intro">Conocé {comercio.nombre} y encontrá toda la información para tu próxima visita.</p><div className="business-detail"><ShopOutlined /><div><strong>Servicio automotor</strong><span>Atención para tu vehículo</span></div></div>{information}</section>
           {maps && <section className="business-card business-visit"><span className="business-card-icon"><EnvironmentOutlined /></span><h2>Vení a conocernos</h2><p>Encontrá nuestro lubricentro en Google Maps y elegí la mejor ruta para visitarnos.</p><Button block icon={<EnvironmentOutlined />} href={maps} target="_blank" rel="noopener noreferrer">Cómo llegar</Button></section>}
           <p className="business-powered">Un comercio en <strong>Tu Lubricentro</strong></p>
         </aside>
 
         <div className="business-feed">
-          {tab === 'informacion' && <section className="business-card"><h2><InfoCircleOutlined /> Información de {comercio.nombre}</h2><p className="business-intro">Todo lo que necesitás para comunicarte y encontrarnos.</p>{information}{editor ? <HoursSettings tenant={comercio} onUpdate={editor.onImageUpdated} /> : <OpeningHours hours={comercio.openingHours} />}</section>}
+          {tab === 'informacion' && <section className="business-card"><h2><InfoCircleOutlined /> Información de {comercio.nombre}</h2><p className="business-intro">Todo lo que necesitás para comunicarte y encontrarnos.</p>{information}<OpeningHours hours={comercio.openingHours} /></section>}
           {tab === 'productos' && (editor ? <ProfileProducts slug={comercio.slug} nombre={comercio.nombre} version={editor.catalogVersion} imageVersion={imageVersion} onCreateProduct={editor.onCreateProduct} /> : <section className="business-card"><h2>Productos de {comercio.nombre}</h2>
             {comercio.products?.length ? <div className="business-services-grid">{comercio.products.map((product) => <article className="business-service business-product" key={product.id}><ProductPhoto slug={comercio.slug} product={product} version={imageVersion} className="product-photo-large" /><h3>{product.nombre}</h3>{product.descripcion && <p>{product.descripcion}</p>}<strong className="business-product-price">{formatPrice(product.precio)} <small>ARS</small></strong><Button icon={<WhatsAppOutlined />} href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hola ${comercio.nombre}, quisiera consultar por el producto: ${product.nombre}.`)}`} target="_blank" rel="noreferrer">Consultar producto</Button></article>)}</div> : <div className="business-section-empty"><Empty image={<ShoppingOutlined />} description={<p>Todavía no hay productos publicados. Podés consultar disponibilidad y precios directamente con el lubricentro.</p>}><Button type="primary" icon={<WhatsAppOutlined />} href={productContact} target="_blank" rel="noreferrer">Consultar productos</Button></Empty></div>}
           </section>)}
           {tab === 'servicios' && (editor ? <ServiceSettings slug={comercio.slug} version={editor.catalogVersion} onAdd={() => editor.onTabChange('servicios')} showActions={false} /> : <section className="business-card"><h2>Servicios de {comercio.nombre}</h2>
-            {comercio.services?.length ? <div className="business-services-grid">{comercio.services.map((service) => <article className="business-service" key={service.id}><span className="business-card-icon"><ToolOutlined /></span><h3>{service.nombre}</h3>{service.descripcion && <p>{service.descripcion}</p>}<Button icon={<WhatsAppOutlined />} href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hola ${comercio.nombre}, quisiera consultar por el servicio: ${service.nombre}.`)}`} target="_blank" rel="noreferrer">Consultar</Button></article>)}</div> : <div className="business-section-empty"><Empty image={<ToolOutlined />} description={<p>El comercio todavía no publicó sus servicios. Escribinos para conocer las opciones disponibles para tu vehículo.</p>}><Button type="primary" icon={<WhatsAppOutlined />} href={contact} target="_blank" rel="noreferrer">Consultar servicios</Button></Empty></div>}
+            {comercio.services?.length ? <div className="business-services-grid">{comercio.services.map((service) => <article className="business-service" key={service.id}><span className="business-card-icon" aria-hidden="true">{service.emoji || '🔧'}</span><h3>{service.nombre}</h3>{service.descripcion && <p>{service.descripcion}</p>}<Button icon={<WhatsAppOutlined />} href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hola ${comercio.nombre}, quisiera consultar por el servicio: ${service.nombre}.`)}`} target="_blank" rel="noreferrer">Consultar</Button></article>)}</div> : <div className="business-section-empty"><Empty image={<ToolOutlined />} description={<p>El comercio todavía no publicó sus servicios. Escribinos para conocer las opciones disponibles para tu vehículo.</p>}><Button type="primary" icon={<WhatsAppOutlined />} href={contact} target="_blank" rel="noreferrer">Consultar servicios</Button></Empty></div>}
           </section>)}
         </div>
       </div>

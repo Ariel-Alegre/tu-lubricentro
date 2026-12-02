@@ -3,11 +3,23 @@ import BusinessProfile from '../business-profile';
 import ProductsPanel from './products-panel';
 import CustomersPanel from './customers-panel';
 import ServicesPanel from './services-panel';
+import ContactPanel from './contact-panel';
+import HoursPanel from './hours-panel';
 import { useTenantPanel } from './tenant-panel-context';
+import { usePathname } from 'next/navigation';
+import { tenantView, type TenantView } from '../../lib/tenant-navigation';
+import { useEffect } from 'react';
 
-export default function TenantContent({ view }: { view: 'profile' | 'products' | 'customers' | 'services' }) {
+const titles: Record<TenantView, string> = { profile: 'Mi lubricentro', products: 'Productos', customers: 'Clientes e historial', services: 'Servicios', contact: 'Contactanos y encontranos', hours: 'Horario de atención' };
+
+export default function TenantContent({ view: initialView }: { view: TenantView }) {
   const panel = useTenantPanel();
   const { tenant, onOpenMenu, onLogout } = panel;
+  const pathname = usePathname();
+  const view = tenantView(pathname, tenant.slug) ?? initialView;
+  useEffect(() => { document.title = `${titles[view]} | Tu Lubricentro`; }, [view]);
+  if (view === 'contact') return <ContactPanel />;
+  if (view === 'hours') return <HoursPanel />;
   if (view === 'services') return <ServicesPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} />;
   if (view === 'products') return <ProductsPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} createRequested={panel.createProductRequested} onCreationHandled={panel.onProductCreationHandled} />;
   if (view === 'customers') return <CustomersPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.customersVersion} catalogVersion={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} />;

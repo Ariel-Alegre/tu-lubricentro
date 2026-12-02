@@ -5,7 +5,7 @@ import PublicProfile from './public-profile';
 import type { Product } from '../lib/products';
 import './lubricentro.css';
 
-type Comercio = { nombre: string; slug: string; telefono: string; direccion: string; ciudad: string; provincia: string; hasCover?: boolean; hasProfile?: boolean; services?: { id: string; nombre: string; descripcion: string }[]; products?: Product[] };
+type Comercio = { nombre: string; slug: string; telefono: string; direccion: string; ciudad: string; provincia: string; hasCover?: boolean; hasProfile?: boolean; services?: { id: string; nombre: string; descripcion: string; emoji?: string }[]; products?: Product[] };
 
 async function Lubricentro({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

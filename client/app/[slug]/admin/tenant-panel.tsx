@@ -1,6 +1,6 @@
 'use client';
 import { Alert, Button, ConfigProvider, Drawer, Menu, Spin } from 'antd';
-import { AppstoreOutlined, ShoppingOutlined, TeamOutlined, ToolOutlined, LockOutlined, SettingOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, ShoppingOutlined, TeamOutlined, ToolOutlined, LockOutlined, SettingOutlined, EnvironmentOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -10,6 +10,7 @@ import './tenant-panel.css';
 import '../lubricentro.css';
 import { TenantPanelContext } from './tenant-panel-context';
 import ChangePassword from './change-password';
+import { tenantView } from '../../lib/tenant-navigation';
 
 export default function TenantPanel({ tenant: initialTenant, children }: { tenant: Tenant; children: ReactNode }) {
   const router = useRouter();
@@ -25,16 +26,15 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState('');
   const slug = initialTenant.slug;
-  const view = pathname === `/${slug}/admin/productos` ? 'products' : pathname === `/${slug}/admin` || pathname === `/${slug}/admin/clientes` ? 'customers' : pathname === `/${slug}/admin/servicios` ? 'services' : 'profile';
+  const view = tenantView(pathname, slug) ?? 'profile';
 
-  useEffect(() => {
-    if (!connected) return;
-    router.prefetch(`/${slug}/admin`);
-    router.prefetch(`/${slug}/admin/productos`);
-    router.prefetch(`/${slug}/admin/clientes`);
-    router.prefetch(`/${slug}/admin/mi-lubricentro`);
-    router.prefetch(`/${slug}/admin/servicios`);
-  }, [connected, slug, router]);
+  function navigate(path: string) {
+    // Todas las secciones comparten el panel y consultan sus datos con la sesión vigente.
+    // La History API de Next actualiza usePathname sin esperar otro render del servidor.
+    if (!tenantView(path, slug)) return;
+    if (window.location.pathname !== path) window.history.pushState(null, '', path);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -124,23 +124,30 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
 
   const navigation = <>
     <div className="tenant-brand"><Image src="/tu-lubricentro-logo.png" alt="" width={44} height={44} /><strong>Tu Lubricentro</strong></div>
-    <Menu theme="light" className="tenant-navigation-menu" mode="inline" selectedKeys={[view === 'products' ? 'productos' : view === 'customers' ? 'clientes' : view === 'services' ? 'servicios' : 'inicio']} onClick={({ key }) => {
+    <Menu theme="light" className="tenant-navigation-menu" mode="inline" selectedKeys={view === 'profile' ? [] : [view === 'products' ? 'productos' : view === 'customers' ? 'clientes' : view === 'contact' ? 'contacto' : view === 'hours' ? 'horarios' : 'servicios']} onClick={({ key }) => {
       setMobileMenuOpen(false);
-      if (key === 'productos') router.push(`/${slug}/admin/productos`);
-      else if (key === 'clientes') router.push(`/${slug}/admin`);
-      else if (key === 'servicios') router.push(`/${slug}/admin/servicios`);
+      if (key === 'productos') navigate(`/${slug}/admin/productos`);
+      else if (key === 'clientes') navigate(`/${slug}/admin`);
+      else if (key === 'servicios') navigate(`/${slug}/admin/servicios`);
+      else if (key === 'contacto') navigate(`/${slug}/admin/contacto`);
+      else if (key === 'horarios') navigate(`/${slug}/admin/horarios`);
       else if (key === 'password') setPasswordOpen(true);
-      else { setActiveTab('servicios'); if (view !== 'profile') router.push(`/${slug}/admin/mi-lubricentro`); }
     }} items={[
-      { key: 'inicio', label: 'Mi lubricentro', icon: <AppstoreOutlined /> },
       { key: 'clientes', label: 'Clientes', icon: <TeamOutlined /> },
       { key: 'productos', label: 'Productos', icon: <ShoppingOutlined /> },
       { key: 'servicios', label: 'Servicios', icon: <ToolOutlined /> },
+      { key: 'contacto', label: 'Contactanos y encontranos', icon: <EnvironmentOutlined />, className: 'tenant-contact-menu-item' },
+      { key: 'horarios', label: 'Horario de atención', icon: <ClockCircleOutlined /> },
       { key: 'configuracion', label: 'Configuración', icon: <SettingOutlined />, children: [
         { key: 'password', label: 'Cambiar contraseña', icon: <LockOutlined /> },
       ] },
     ]} />
     <div className="tenant-sidebar-bottom">
+      <Menu theme="light" className="tenant-navigation-menu" mode="inline" selectedKeys={view === 'profile' ? ['inicio'] : []} onClick={() => {
+        setMobileMenuOpen(false);
+        setActiveTab('servicios');
+        if (view !== 'profile') navigate(`/${slug}/admin/mi-lubricentro`);
+      }} items={[{ key: 'inicio', label: 'Mi lubricentro', icon: <AppstoreOutlined /> }]} />
       <div className="tenant-sidebar-footer"><strong>{tenant.nombre}</strong><span>Panel administrativo</span></div>
     </div>
   </>;
@@ -153,8 +160,8 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
     <div className="tenant-shell" hidden={!connected} inert={!connected} style={!connected ? { display: 'none' } : undefined}>
       <aside className="tenant-sidebar tenant-admin-sidebar" aria-label="Menú administrativo">{navigation}</aside>
       <Drawer placement="left" size={270} title="Menú administrativo" open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}>{navigation}</Drawer>
-      <TenantPanelContext.Provider value={{ tenant, imageVersion, customersVersion, catalogVersion, activeTab, createProductRequested, onCreateProduct: () => { setCreateProductRequested(true); router.push(`/${slug}/admin/productos`); }, onProductCreationHandled: () => setCreateProductRequested(false), onTabChange: (tab) => {
-          if (tab === 'servicios' || tab === 'productos') router.push(`/${slug}/admin/${tab}`);
+      <TenantPanelContext.Provider value={{ tenant, imageVersion, customersVersion, catalogVersion, activeTab, createProductRequested, onCreateProduct: () => { setCreateProductRequested(true); navigate(`/${slug}/admin/productos`); }, onProductCreationHandled: () => setCreateProductRequested(false), onTabChange: (tab) => {
+          if (tab === 'servicios' || tab === 'productos') navigate(`/${slug}/admin/${tab}`);
           else setActiveTab(tab);
         }, onOpenMenu: () => setMobileMenuOpen(true), onLogout: logout, onImageUpdated: (account) => {
           setTenant(account); setImageVersion((current) => current + 1);

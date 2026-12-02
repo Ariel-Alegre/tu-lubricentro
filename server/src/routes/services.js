@@ -3,6 +3,7 @@ const { requireTenant } = require('../tenant-auth');
 const store = require('../lubricentros-store');
 const { publishProfileChange } = require('../realtime');
 const router = Router({ mergeParams: true });
+const serviceEmojis = new Set(['🔧', '🛢️', '🚗', '🔋', '⚙️', '🛞', '🧰', '💧', '❄️', '🧽']);
 router.use(requireTenant);
 
 router.get('/', async (req, res) => {
@@ -11,13 +12,16 @@ router.get('/', async (req, res) => {
 });
 
 async function save(req, res) {
-  const { nombre, descripcion = '' } = req.body || {};
+  const { nombre, descripcion = '', emoji } = req.body || {};
   if (typeof nombre !== 'string' || !nombre.trim() || nombre.length > 120 || typeof descripcion !== 'string' || descripcion.length > 1000) {
     return res.status(400).json({ message: 'Ingresá un nombre de hasta 120 caracteres y una descripción de hasta 1000' });
   }
   if (req.params.id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) return res.status(400).json({ message: 'Identificador inválido' });
+  if (emoji !== undefined && !serviceEmojis.has(emoji)) return res.status(400).json({ message: 'Elegí uno de los emojis disponibles para el servicio' });
   try {
     const data = { nombre: nombre.trim(), descripcion: descripcion.trim() };
+    if (emoji !== undefined) data.emoji = emoji;
+    else if (!req.params.id) data.emoji = '🔧';
     const record = req.params.id ? await store.updateService(req.tenant, req.params.id, data) : await store.createService(req.tenant, data);
     if (!record) return res.status(404).json({ message: 'No se encontró el servicio o tu acceso cambió' });
     publishProfileChange(req.tenant.id, req.tenant.slug, true, 'services');

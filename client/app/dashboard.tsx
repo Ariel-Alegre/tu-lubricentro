@@ -490,7 +490,6 @@ export default function Dashboard() {
         size={560}
         open={drawerOpen}
         onClose={closeDrawer}
-        forceRender
         footer={
           <div className={styles.drawerFooter}>
             <Button onClick={closeDrawer}>Cancelar</Button>
