@@ -8,6 +8,9 @@ type PanelContext = {
   customersVersion: number;
   catalogVersion: number;
   activeTab: string;
+  createProductRequested: boolean;
+  onCreateProduct: () => void;
+  onProductCreationHandled: () => void;
   onTabChange: (tab: string) => void;
   onOpenMenu: () => void;
   onLogout: () => Promise<void>;

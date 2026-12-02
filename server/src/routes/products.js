@@ -30,6 +30,16 @@ async function save(req, res) {
   } catch { res.status(503).json({ message: 'No se pudo guardar el producto' }); }
 }
 router.post('/', save);
+router.post('/import', async (req, res) => {
+  let rows;
+  try { rows = require('../product-import').normalizeImport(req.body?.products); }
+  catch (error) { return res.status(400).json({ message: error.message }); }
+  try {
+    const result = await store.importProducts(req.tenant, rows);
+    publishProfileChange(req.tenant.id, req.tenant.slug, true, 'products');
+    res.set('Cache-Control', 'no-store').json(result);
+  } catch (error) { res.status(error.status || 503).json({ message: error.status ? error.message : 'No se pudo importar la planilla. No se guardaron cambios.' }); }
+});
 router.put('/:id', save);
 router.post('/:id/image', async (req, res, next) => {
   if (!validId(req.params.id)) return res.status(400).json({ message: 'Identificador inválido' });

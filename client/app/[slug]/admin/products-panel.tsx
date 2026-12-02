@@ -4,15 +4,16 @@ import type { TableProps } from 'antd';
 import { CameraOutlined, DeleteOutlined, EditOutlined, EyeOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatPrice, type Product } from '../../lib/products';
 import './products.css';
 import ProductPhoto from '../../components/product-photo';
+import ProductExcel from './product-excel';
 
 type Values = { nombre: string; descripcion: string; precio: string; stock: number };
 
-export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, onLogout }: { slug: string; nombre: string; version?: number; onOpenMenu: () => void; onLogout: () => void }) {
+export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, onLogout, createRequested = false, onCreationHandled }: { slug: string; nombre: string; version?: number; onOpenMenu: () => void; onLogout: () => void; createRequested?: boolean; onCreationHandled?: () => void }) {
   const router = useRouter();
   const [form] = Form.useForm<Values>();
   const [products, setProducts] = useState<Product[]>([]);
@@ -45,12 +46,16 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
     return () => controller.abort();
   }, [slug, router, reload, version]);
 
-  function edit(product: Product | null) {
+  const edit = useCallback((product: Product | null) => {
     selectedPhoto.current = null; setPhoto(null); setPreview('');
     setEditing(product); setFormError(''); form.resetFields();
     if (product) form.setFieldsValue({ nombre: product.nombre, descripcion: product.descripcion, precio: String(product.precio), stock: product.stock ?? 0 });
     setOpen(true);
-  }
+  }, [form]);
+  useEffect(() => {
+    if (!createRequested) return;
+    startTransition(() => { edit(null); onCreationHandled?.(); });
+  }, [createRequested, edit, onCreationHandled]);
   function choosePhoto(file: File) {
     if (file.size > 5 * 1024 * 1024 || (file.type && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
       setFormError('Usá una foto JPG, PNG o WebP de hasta 5 MB'); return Upload.LIST_IGNORE;
@@ -122,6 +127,7 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
     <main className="tenant-products-content">
       <div className="tenant-products-title"><div><span>CATÁLOGO DE {nombre.toUpperCase()}</span><h1>Productos</h1><p>Administrá los productos, precios y stock de tu lubricentro.</p></div><Button type="primary" icon={<PlusOutlined />} onClick={() => edit(null)} disabled={loading || Boolean(error)}>Agregar producto</Button></div>
       {error && <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} style={{ marginBottom: 24 }} />}
+      <ProductExcel slug={slug} products={products} disabled={loading || Boolean(error)} onImported={() => setReload((value) => value + 1)} />
       <Card className="tenant-products-list" styles={{ body: { padding: 0 } }}>
         <div className="tenant-products-toolbar"><div><h2>Todos los productos</h2><p>{loading ? 'Cargando catálogo...' : `${products.length} ${products.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p></div><Input allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Buscar por nombre o descripción" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
         {!error && <><div className="tenant-products-table"><Table<Product> rowKey="id" columns={columns} dataSource={filtered} loading={loading} pagination={{ pageSize: 10, hideOnSinglePage: true }} locale={{ emptyText: empty }} /></div><div className="tenant-products-mobile">{loading ? <p>Cargando productos...</p> : filtered.length ? filtered.map((product) => <article className="tenant-product-card" key={product.id}><ProductPhoto slug={slug} product={product} version={imageVersion + version} className="product-photo-large" /><div className="tenant-product-name"><strong>{product.nombre}</strong><p>{product.descripcion}</p></div><span className="tenant-product-price">{formatPrice(product.precio)} <small>ARS</small></span><div className="tenant-product-stock">Stock: {stockLabel(product)}</div>{actions(product)}</article>) : empty}</div></>}

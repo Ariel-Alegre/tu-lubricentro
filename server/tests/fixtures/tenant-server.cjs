@@ -18,6 +18,12 @@ const accounts = ['el-cano', 'lorenzo'].map((slug, index) => ({
 store.findAccountById = async (id) => accounts.find((item) => item.id === id);
 store.findAccountBySlug = async (slug) => accounts.find((item) => item.slug === slug);
 store.findAccountByEmail = async (email) => accounts.find((item) => item.email === email);
+store.savePhone = async (current, telefono) => {
+  const account = accounts.find((item) => item.id === current.id && item.estado === 'Activo' && item.auth_version === current.auth_version);
+  if (!account) return undefined;
+  account.telefono = telefono;
+  return publicAccount(account);
+};
 store.setTemporarilyClosed = async (current, temporarilyClosed) => {
   const account = accounts.find((item) => item.id === current.id && item.estado === 'Activo' && item.auth_version === current.auth_version);
   if (!account) return undefined;

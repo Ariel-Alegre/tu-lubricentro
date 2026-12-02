@@ -32,6 +32,20 @@ test('ubicación: alta sin dirección, enlaces Maps por comercio, edición root 
     const profile = await socket('/public', { slug: 'el-cano' }, 'profile:ready');
     const { ticket } = await (await req('/api/admin/socket', {}, root.token)).json();
     const rootSocket = await socket('/root', { ticket }, 'root:ready');
+    const contactPath = '/api/tenant/el-cano/contact';
+    assert.equal((await req(contactPath, { telefono: '1161234567' })).status, 401);
+    assert.equal((await req(contactPath, { telefono: '1161234567' }, otherToken)).status, 403);
+    for (const telefono of [null, 123, '', 'abc1161234567', '12345', '01161234567', '1'.repeat(41)]) {
+      assert.equal((await req(contactPath, { telefono }, token)).status, 400);
+    }
+    const contactPublicChange = once(profile, 'profile:changed', { signal: AbortSignal.timeout(5000) });
+    const contactRootChange = once(rootSocket, 'lubricentros:changed', { signal: AbortSignal.timeout(5000) });
+    response = await req(contactPath, { telefono: '+54 9 (11) 6123-4567' }, token);
+    assert.equal(response.status, 200); assert.equal((await response.json()).telefono, '+5491161234567');
+    await contactPublicChange; await contactRootChange;
+    assert.equal((await store.findBySlug('el-cano')).telefono, '+5491161234567');
+    assert.equal((await store.findBySlug('lorenzo')).telefono, data.telefono);
+    assert.equal((await store.findAccountById(created.id)).auth_version, account.auth_version);
     const path = '/api/tenant/el-cano/location';
     assert.equal((await req(path, { mapsUrl: '' })).status, 401);
     assert.equal((await req(path, { mapsUrl: '' }, otherToken)).status, 403);

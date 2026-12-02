@@ -9,7 +9,7 @@ export default function TenantContent({ view }: { view: 'profile' | 'products' |
   const panel = useTenantPanel();
   const { tenant, onOpenMenu, onLogout } = panel;
   if (view === 'services') return <ServicesPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} />;
-  if (view === 'products') return <ProductsPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} />;
+  if (view === 'products') return <ProductsPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} createRequested={panel.createProductRequested} onCreationHandled={panel.onProductCreationHandled} />;
   if (view === 'customers') return <CustomersPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.customersVersion} catalogVersion={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} />;
   return <BusinessProfile comercio={tenant} editor={panel} />;
 }

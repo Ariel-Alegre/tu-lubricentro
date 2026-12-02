@@ -1,4 +1,6 @@
 .tenant-products-content { max-width: 1300px; margin: 0 auto; padding: 36px; }
+.tenant-excel { margin-bottom: 24px; }
+.tenant-excel > .ant-alert { margin-top: 16px; }
 .tenant-products-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
 .tenant-products-title > div { min-width: 0; }
 .tenant-products-title > div > span { color: #155fa0; font-size: 12px; font-weight: 700; letter-spacing: .08em; overflow-wrap: anywhere; }

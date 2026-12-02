@@ -80,6 +80,10 @@ async function transaction(work) {
 }
 
 module.exports = {
+  async savePhone(account, telefono) {
+    return (await (await database()).query(`UPDATE panel_lubricentros SET telefono=$1
+      WHERE id=$2 AND estado='Activo' AND auth_version=$3 RETURNING ${PUBLIC_COLUMNS}`, [telefono, account.id, account.auth_version])).rows[0];
+  },
   async setTemporarilyClosed(account, closed) {
     return (await (await database()).query(`UPDATE panel_lubricentros SET temporarily_closed=$1
       WHERE id=$2 AND estado='Activo' AND auth_version=$3 RETURNING ${PUBLIC_COLUMNS}`, [closed, account.id, account.auth_version])).rows[0];
@@ -113,6 +117,25 @@ module.exports = {
     return (await (await database()).query(`INSERT INTO lubricentro_productos (id, lubricentro_id, nombre, descripcion, precio, stock)
       SELECT $1, id, $2, $3, $4, $7 FROM panel_lubricentros WHERE id=$5 AND estado='Activo' AND auth_version=$6
       RETURNING ${PRODUCT_COLUMNS}`, [randomUUID(), data.nombre, data.descripcion, data.precio, account.id, account.auth_version, data.stock ?? 0])).rows[0];
+  },
+  async importProducts(account, products) {
+    return transaction(async (client) => {
+      const active = (await client.query("SELECT id FROM panel_lubricentros WHERE id=$1 AND estado='Activo' AND auth_version=$2 FOR UPDATE", [account.id, account.auth_version])).rows[0];
+      if (!active) { const error = new Error('Tu acceso cambió. Volvé a iniciar sesión.'); error.status = 403; throw error; }
+      let created = 0; let updated = 0;
+      for (const product of products) {
+        const values = [product.nombre, product.descripcion, product.precio, product.stock, account.id];
+        if (product.id) {
+          const saved = await client.query('UPDATE lubricentro_productos SET nombre=$1, descripcion=$2, precio=$3, stock=$4 WHERE lubricentro_id=$5 AND id=$6 RETURNING id', [...values, product.id]);
+          if (!saved.rows.length) { const error = new Error(`El producto ${product.nombre} no existe en este comercio. Revisá su ID.`); error.status = 400; throw error; }
+          updated++;
+        } else {
+          await client.query('INSERT INTO lubricentro_productos (nombre, descripcion, precio, stock, lubricentro_id, id) VALUES ($1,$2,$3,$4,$5,$6)', [...values, require('crypto').randomUUID()]);
+          created++;
+        }
+      }
+      return { created, updated };
+    });
   },
   async updateProduct(account, id, data) {
     return (await (await database()).query(`UPDATE lubricentro_productos p SET nombre=$1, descripcion=$2, precio=$3, stock=COALESCE($7, p.stock) FROM panel_lubricentros l

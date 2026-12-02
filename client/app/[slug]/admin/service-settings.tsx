@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 type Service = { id: string; nombre: string; descripcion: string };
 type Values = Pick<Service, 'nombre' | 'descripcion'>;
 
-export default function ServiceSettings({ slug, version = 0 }: { slug: string; version?: number }) {
+export default function ServiceSettings({ slug, version = 0, onAdd, showActions = true }: { slug: string; version?: number; onAdd?: () => void; showActions?: boolean }) {
   const router = useRouter();
   const [form] = Form.useForm<Values>();
   const [services, setServices] = useState<Service[]>([]);
@@ -67,11 +67,11 @@ export default function ServiceSettings({ slug, version = 0 }: { slug: string; v
   }
 
   return <Card className="tenant-service-settings" id="tenant-services" title={<><ToolOutlined /> Servicios que realizás</>}>
-    <div className="tenant-service-heading"><p>Agregá los trabajos que ofrece tu lubricentro. Se mostrarán en la sección Servicios de tu página pública.</p><Button type="primary" icon={<PlusOutlined />} onClick={() => edit(null)} disabled={loading || Boolean(error)}>Agregar servicio</Button></div>
+    <div className="tenant-service-heading"><p>Agregá los trabajos que ofrece tu lubricentro. Se mostrarán en la sección Servicios de tu página pública.</p><Button type="primary" icon={<PlusOutlined />} onClick={onAdd ?? (() => edit(null))} disabled={!onAdd && (loading || Boolean(error))}>Agregar servicio</Button></div>
     {error && <Alert type="error" title={error} showIcon action={<Button onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} />}
     {loading ? <div className="tenant-service-loading"><Spin /></div> : !error && (services.length ? <div className="tenant-service-list">{services.map((service) => <article key={service.id}>
       <div><h3>{service.nombre}</h3>{service.descripcion && <p>{service.descripcion}</p>}</div>
-      <div className="tenant-service-actions"><Button icon={<EditOutlined />} aria-label={`Editar ${service.nombre}`} onClick={() => edit(service)} disabled={deleting !== null}>Editar</Button><Popconfirm title="¿Eliminar este servicio?" description="Dejará de mostrarse en tu página pública." onConfirm={() => remove(service)} okText="Eliminar" cancelText="Cancelar"><Button danger icon={<DeleteOutlined />} loading={deleting === service.id} disabled={deleting !== null} aria-label={`Eliminar ${service.nombre}`}>Eliminar</Button></Popconfirm></div>
+      {showActions && <div className="tenant-service-actions"><Button icon={<EditOutlined />} aria-label={`Editar ${service.nombre}`} onClick={() => edit(service)} disabled={deleting !== null}>Editar</Button><Popconfirm title="¿Eliminar este servicio?" description="Dejará de mostrarse en tu página pública." onConfirm={() => remove(service)} okText="Eliminar" cancelText="Cancelar"><Button danger icon={<DeleteOutlined />} loading={deleting === service.id} disabled={deleting !== null} aria-label={`Eliminar ${service.nombre}`}>Eliminar</Button></Popconfirm></div>}
     </article>)}</div> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Todavía no agregaste servicios." />)}
     <Modal className="tenant-service-modal" title={editing ? 'Editar servicio' : 'Agregar servicio'} open={open} forceRender onCancel={() => { if (!saving) setOpen(false); }} onOk={() => form.submit()} confirmLoading={saving} okText={editing ? 'Guardar cambios' : 'Agregar servicio'} cancelText="Cancelar" cancelButtonProps={{ disabled: saving }}>
       {formError && <Alert type="error" title={formError} showIcon style={{ marginBottom: 20 }} />}

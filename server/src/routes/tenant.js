@@ -52,6 +52,20 @@ router.post('/:slug/hours', requireTenant, async (req, res) => {
     res.set('Cache-Control', 'no-store').json(account);
   } catch { res.status(503).json({ message: 'No se pudieron guardar los horarios' }); }
 });
+router.post('/:slug/contact', requireTenant, async (req, res) => {
+  const raw = req.body?.telefono;
+  if (typeof raw !== 'string' || raw.length > 40 || !/^\+?[\d\s()-]+$/.test(raw.trim())) return res.status(400).json({ message: 'Ingresá un número de celular válido' });
+  const digits = raw.replace(/\D/g, '');
+  if (!/^[1-9]\d{9,14}$/.test(digits)) return res.status(400).json({ message: 'Usá código de área sin 0 ni 15, o el número internacional con código de país' });
+  const telefono = raw.trim().startsWith('+') ? `+${digits}` : digits;
+  try {
+    const account = await store.savePhone(req.tenant, telefono);
+    if (!account) return res.status(403).json({ message: 'Tu acceso cambió. Volvé a iniciar sesión.' });
+    publishProfileChange(req.tenant.id, req.tenant.slug);
+    publishRootChange();
+    res.set('Cache-Control', 'no-store').json(account);
+  } catch { res.status(503).json({ message: 'No se pudo guardar el número de WhatsApp' }); }
+});
 router.post('/:slug/location', requireTenant, async (req, res) => {
   const raw = req.body?.mapsUrl;
   if (typeof raw !== 'string' || raw.length > 4096) return res.status(400).json({ message: 'Ingresá un enlace de Google Maps válido' });

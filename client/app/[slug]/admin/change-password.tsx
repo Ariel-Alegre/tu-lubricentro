@@ -34,7 +34,7 @@ export default function ChangePassword({ slug, open, onClose }: { slug: string; 
     finally { setSaving(false); }
   }
 
-  return <Modal className="tenant-password-modal" title="Cambiar contraseña" open={open} forceRender onCancel={close} onOk={() => form.submit()} okText="Guardar contraseña" cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} closable={!saving} mask={{ closable: !saving }}>
+  return <Modal className="tenant-password-modal" title="Cambiar contraseña" open={open} onCancel={close} onOk={() => form.submit()} okText="Guardar contraseña" cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} closable={!saving} mask={{ closable: !saving }}>
     <p style={{ color: '#718096', marginBottom: 20 }}>Al guardar se cerrarán las sesiones abiertas de este lubricentro. Volvé a ingresar con tu nueva contraseña.</p>
     {error && <Alert type="error" showIcon title={error} style={{ marginBottom: 20 }} />}
     <Form form={form} layout="vertical" onFinish={save} requiredMark={false} disabled={saving}>

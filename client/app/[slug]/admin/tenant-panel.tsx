@@ -18,7 +18,8 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
   const [imageVersion, setImageVersion] = useState(0);
   const [customersVersion, setCustomersVersion] = useState(0);
   const [catalogVersion, setCatalogVersion] = useState(0);
-  const [activeTab, setActiveTab] = useState('inicio');
+  const [activeTab, setActiveTab] = useState('servicios');
+  const [createProductRequested, setCreateProductRequested] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [connected, setConnected] = useState(false);
@@ -129,7 +130,7 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
       else if (key === 'clientes') router.push(`/${slug}/admin`);
       else if (key === 'servicios') router.push(`/${slug}/admin/servicios`);
       else if (key === 'password') setPasswordOpen(true);
-      else { setActiveTab('inicio'); if (view !== 'profile') router.push(`/${slug}/admin/mi-lubricentro`); }
+      else { setActiveTab('servicios'); if (view !== 'profile') router.push(`/${slug}/admin/mi-lubricentro`); }
     }} items={[
       { key: 'inicio', label: 'Mi lubricentro', icon: <AppstoreOutlined /> },
       { key: 'clientes', label: 'Clientes', icon: <TeamOutlined /> },
@@ -152,7 +153,10 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
     <div className="tenant-shell" hidden={!connected} inert={!connected} style={!connected ? { display: 'none' } : undefined}>
       <aside className="tenant-sidebar tenant-admin-sidebar" aria-label="Menú administrativo">{navigation}</aside>
       <Drawer placement="left" size={270} title="Menú administrativo" open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}>{navigation}</Drawer>
-      <TenantPanelContext.Provider value={{ tenant, imageVersion, customersVersion, catalogVersion, activeTab, onTabChange: setActiveTab, onOpenMenu: () => setMobileMenuOpen(true), onLogout: logout, onImageUpdated: (account) => {
+      <TenantPanelContext.Provider value={{ tenant, imageVersion, customersVersion, catalogVersion, activeTab, createProductRequested, onCreateProduct: () => { setCreateProductRequested(true); router.push(`/${slug}/admin/productos`); }, onProductCreationHandled: () => setCreateProductRequested(false), onTabChange: (tab) => {
+          if (tab === 'servicios' || tab === 'productos') router.push(`/${slug}/admin/${tab}`);
+          else setActiveTab(tab);
+        }, onOpenMenu: () => setMobileMenuOpen(true), onLogout: logout, onImageUpdated: (account) => {
           setTenant(account); setImageVersion((current) => current + 1);
         } }}>
         <div className="tenant-main">{children}</div>
