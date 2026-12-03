@@ -3,7 +3,7 @@
 import { Button } from 'antd';
 import { EyeOutlined, LogoutOutlined, MenuOutlined } from '@ant-design/icons';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '../../components/static-link';
 import ContactSettings from './contact-settings';
 import LocationSettings from './location-settings';
 import { useTenantPanel } from './tenant-panel-context';

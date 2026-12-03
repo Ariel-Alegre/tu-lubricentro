@@ -1,9 +1,10 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 
 import { Alert, Button, Checkbox, Form, Input } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import { weekDays, type OpeningDay } from '../../lib/opening-hours';
 import type { Tenant } from '../../lib/tenant-session';
 import './hours-settings.css';

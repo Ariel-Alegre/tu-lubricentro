@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node scripts/run-static.mjs dev",
+    "build": "node scripts/run-static.mjs build",
+    "start": "node scripts/serve-static.mjs",
     "lint": "eslint"
   },
   "dependencies": {

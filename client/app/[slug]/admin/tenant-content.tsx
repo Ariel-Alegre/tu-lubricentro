@@ -8,7 +8,7 @@ import HoursPanel from './hours-panel';
 import SalesPanel from './sales-panel';
 import StatisticsPanel from './statistics-panel';
 import { useTenantPanel } from './tenant-panel-context';
-import { usePathname } from 'next/navigation';
+import { usePathname } from '../../lib/static-navigation';
 import { tenantView, type TenantView } from '../../lib/tenant-navigation';
 import { useEffect } from 'react';
 

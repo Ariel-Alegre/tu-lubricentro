@@ -1,9 +1,10 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 import { Alert, Button, ConfigProvider, Drawer, Menu } from 'antd';
 import { AppstoreOutlined, ShoppingOutlined, ShoppingCartOutlined, BarChartOutlined, TeamOutlined, ToolOutlined, LockOutlined, SettingOutlined, EnvironmentOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import { useEffect, useState, type ReactNode } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter } from '../../lib/static-navigation';
 import { io, Socket } from 'socket.io-client';
 import type { Tenant } from '../../lib/tenant-session';
 import './tenant-panel.css';
@@ -23,7 +24,7 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
   const [createProductRequested, setCreateProductRequested] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
-  // ProtectedLayout ya validó esta sesión en el servidor antes de enviar el panel.
+  // El acceso se valida contra la API antes de montar el panel.
   const [accessAllowed, setAccessAllowed] = useState(true);
   const [error, setError] = useState('');
   const slug = initialTenant.slug;
@@ -31,9 +32,9 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
 
   function navigate(path: string) {
     // Todas las secciones comparten el panel y consultan sus datos con la sesión vigente.
-    // La History API de Next actualiza usePathname sin esperar otro render del servidor.
+    // La navegación local conserva el panel y su conexión en tiempo real.
     if (!tenantView(path, slug)) return;
-    if (window.location.pathname !== path) window.history.pushState(null, '', path);
+    if (window.location.pathname !== path) router.push(path, { scroll: false });
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 

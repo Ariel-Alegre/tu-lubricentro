@@ -2,6 +2,7 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const bodyParser = require('body-parser');
 const morgan = require('morgan');
+const cors = require('cors');
 const routes = require('./routes/index.js');
 
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
@@ -10,21 +11,21 @@ const server = express();
 
 server.name = 'API';
 
-
+// Antes de parsers y autenticación: OPTIONS no debe exigir un token de sesión.
+// El cliente estático usa Authorization, sin cookies entre dominios.
+server.use(cors({
+  origin: '*',
+  methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Origin', 'X-Requested-With', 'Content-Type', 'Accept', 'Authorization'],
+  credentials: false,
+  maxAge: 600,
+  optionsSuccessStatus: 204,
+}));
 server.use(bodyParser.urlencoded({ extended: true, limit: '64kb', parameterLimit: 100 }));
 // Admite las planillas de 1000 productos y evita procesar cuerpos de hasta 50 MB.
 server.use(bodyParser.json({ limit: '8mb' }));
 server.use(cookieParser());
 server.use(morgan('dev', { skip: (req) => req.originalUrl.startsWith('/api/history/') }));
-server.use((req, res, next) => {
-  
-  res.header('Access-Control-Allow-Origin', '*'); // update to match the domain you will make the request from
-  res.header('Access-Control-Allow-Credentials', 'true');
-  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
-  res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, DELETE');
-  next();
-});
-
 server.get('/health', (req, res) => res.json({ status: 'ok' }));
 server.use('/', routes);
 

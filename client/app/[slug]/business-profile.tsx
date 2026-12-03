@@ -1,6 +1,7 @@
 'use client';
 import Image from 'next/image';
-import Link from 'next/link';
+import { apiUrl } from '../lib/static-api';
+import Link from '../components/static-link';
 import { useState } from 'react';
 import { Button, ConfigProvider, Empty, Tabs } from 'antd';
 import { ClockCircleOutlined, EnvironmentOutlined, InfoCircleOutlined, HistoryOutlined, LogoutOutlined, EyeOutlined, MenuOutlined, PhoneOutlined, ShopOutlined, WhatsAppOutlined, ToolOutlined, ShareAltOutlined, CheckOutlined } from '@ant-design/icons';
@@ -13,6 +14,8 @@ import OpeningHours from '../components/opening-hours';
 import type { BusinessHours } from '../lib/opening-hours';
 import BusinessStatus from '../components/business-status';
 import ProfileProducts from './admin/profile-products';
+import StructuredData from '../components/structured-data';
+import { canonicalUrl } from '../lib/seo';
 
 export type Comercio = BusinessHours & { nombre: string; slug: string; telefono: string; direccion: string; ciudad: string; provincia: string; mapsUrl?: string; reviewsUrl?: string; hasCover?: boolean; hasProfile?: boolean; services?: { id: string; nombre: string; descripcion: string; emoji?: string }[]; products?: Product[] };
 
@@ -30,7 +33,7 @@ export default function BusinessProfile({ comercio, editor, publicImageVersion =
   const [profileFailedVersion, setProfileFailedVersion] = useState(-1);
   const customCover = comercio.hasCover && coverFailedVersion !== imageVersion;
   const customProfile = comercio.hasProfile && profileFailedVersion !== imageVersion;
-  const media = (kind: string) => `/api/public/lubricentros/${comercio.slug}/images/${kind}?v=${imageVersion}`;
+  const media = (kind: string) => apiUrl(`/api/public/lubricentros/${comercio.slug}/images/${kind}?v=${imageVersion}`);
   const coverSrc = customCover ? media('cover') : '/lubricentro-cover.png';
   const profileSrc = customProfile ? media('profile') : '/tu-lubricentro-logo.png';
   const digits = comercio.telefono.replace(/\D/g, '');
@@ -56,9 +59,10 @@ export default function BusinessProfile({ comercio, editor, publicImageVersion =
 
   return <ConfigProvider theme={{ token: { colorPrimary: '#155fa0', borderRadius: 10, fontSize: 16, fontFamily: 'var(--font-geist-sans), Arial, sans-serif' } }}>
     <main className={`business-page${editor ? ' business-page-editor' : ''}`}>
-      <header className="business-topbar"><div className="business-topbar-inner">
+      {!editor && <StructuredData data={{ '@context': 'https://schema.org', '@type': 'AutoRepair', name: comercio.nombre, url: canonicalUrl(`/${comercio.slug}`), telephone: comercio.telefono, ...(comercio.hasProfile ? { image: media('profile') } : {}), ...(maps ? { hasMap: maps } : {}), ...([comercio.direccion, comercio.ciudad, comercio.provincia].some(Boolean) ? { address: { '@type': 'PostalAddress', ...(comercio.direccion ? { streetAddress: comercio.direccion } : {}), ...(comercio.ciudad ? { addressLocality: comercio.ciudad } : {}), ...(comercio.provincia ? { addressRegion: comercio.provincia } : {}) } } : {}) }} />}
+      <header className={`business-topbar${editor ? '' : ' business-topbar-public'}`}><div className="business-topbar-inner">
         <div className="business-platform-brand">{editor && <Button className="business-mobile-menu-button" type="text" icon={<MenuOutlined />} aria-label="Abrir menú administrativo" onClick={editor.onOpenMenu} />}<Image src="/tu-lubricentro-logo.png" alt="" width={36} height={36} /><strong>Tu Lubricentro</strong></div>
-        {editor ? <div className="business-editor-top-actions"><Link href={`/${comercio.slug}`} target="_blank" className="business-admin-link"><EyeOutlined /><span>Ver perfil público</span></Link><Button icon={<LogoutOutlined />} onClick={editor.onLogout}>Salir</Button></div> : <Link href={`/${comercio.slug}/login`} className="business-client-history-link"><HistoryOutlined /><span>Consultar mi historial</span></Link>}
+        {editor ? <div className="business-editor-top-actions"><Link href={`/${comercio.slug}`} target="_blank" className="business-admin-link"><EyeOutlined /><span>Ver perfil público</span></Link><Button icon={<LogoutOutlined />} onClick={editor.onLogout}>Salir</Button></div> : <div className="business-public-top-actions"><Link href="/lubricentros" className="business-back-link" aria-label="Volver al listado de lubricentros">Volver</Link><Link href={`/${comercio.slug}/login`} className="business-client-history-link"><HistoryOutlined /><span>Mi historial</span></Link></div>}
       </div></header>
 
       <div className="business-profile-head">

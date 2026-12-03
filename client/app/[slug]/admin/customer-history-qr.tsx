@@ -1,9 +1,10 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Alert, Button, Input, Modal, QRCode, Spin } from 'antd';
 import { CheckOutlined, CopyOutlined, DownloadOutlined, PrinterOutlined, QrcodeOutlined } from '@ant-design/icons';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import { sharedHistoryPath } from '../../lib/shared-history';
 import './customer-history-qr.css';
 

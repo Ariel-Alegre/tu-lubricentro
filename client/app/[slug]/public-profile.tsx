@@ -1,13 +1,23 @@
 'use client';
+import './lubricentro.css';
+import { apiFetch as fetch } from '../lib/static-api';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../lib/static-navigation';
 import { io } from 'socket.io-client';
 import BusinessProfile, { type Comercio } from './business-profile';
+import { updateClientSeo } from '../lib/seo';
 
 export default function PublicProfile({ initial, socketUrl }: { initial: Comercio; socketUrl: string }) {
   const router = useRouter();
   const [profile, setProfile] = useState<Comercio | null>(initial);
   const [version, setVersion] = useState(0);
+  useEffect(() => {
+    if (profile) updateClientSeo(`/${profile.slug}`, profile);
+    else {
+      document.title = 'Lubricentro no disponible | Tu Lubricentro';
+      document.head.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, nofollow');
+    }
+  }, [profile]);
   useEffect(() => {
     let stopped = false;
     let dirty = false;

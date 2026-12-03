@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
   const root = await browser((await tabs()).find((t) => t.type === 'page' && t.url.includes('3102')));
   async function open(path) { const { targetId } = await root.call('Target.createTarget', { url: 'http://localhost:3102' + path }); return browser((await tabs()).find((t) => t.id === targetId)); }
   try {
-    await root.call('Page.navigate', { url: 'http://localhost:3102/login' }); await root.wait('Boolean(document.querySelector("form"))');
+    await root.call('Page.navigate', { url: 'http://localhost:3102/root/login' }); await root.wait('Boolean(document.querySelector("form"))');
     await root.ev(`(async()=>{const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'root@example.test',password:'root-test-password'})});if(!r.ok)throw Error('root login')})()`);
     await root.call('Page.navigate', { url: 'http://localhost:3102/admin' }); await root.wait('document.querySelectorAll(".desktopTable .ant-table-row").length===2');
     await root.ev('[...document.querySelectorAll("button")].find(x=>x.textContent.includes("Nuevo lubricentro")).click()');

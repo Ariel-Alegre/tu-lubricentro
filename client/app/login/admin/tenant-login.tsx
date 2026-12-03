@@ -1,9 +1,11 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 import { Alert, Button, ConfigProvider, Form, Input } from 'antd';
 import { LockOutlined, MailOutlined, ShopOutlined, SafetyCertificateOutlined, SyncOutlined } from '@ant-design/icons';
 import Image from 'next/image';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from '../../lib/static-navigation';
 import { useState } from 'react';
+import Link from '../../components/static-link';
 import './tenant-login.css';
 
 export default function TenantLogin() {
@@ -59,6 +61,7 @@ export default function TenantLogin() {
             <Button type="primary" block htmlType="submit" loading={loading}>Ingresar a mi panel</Button>
           </Form>
           <div className="tenant-access-security"><SafetyCertificateOutlined /><span>Acceso exclusivo para lubricentros habilitados</span></div>
+          <section className="tenant-access-trial" aria-labelledby="tenant-trial-title"><h2 id="tenant-trial-title">¿Todavía no tenés un sistema?</h2><p>Probá Tu Lubricentro <strong>gratis por 7 días</strong>. Conocé las funciones y completá el formulario para solicitar tu acceso.</p><Link href="/prueba-gratis">Solicitar prueba gratis</Link></section>
           <div className="tenant-access-help"><strong>¿Necesitás ayuda para ingresar?</strong><p>Contactá al administrador de la plataforma para revisar o habilitar tu acceso.</p></div>
         </div>
         <footer className="tenant-access-footer">Tu Lubricentro <span>·</span> Administración de comercios</footer>

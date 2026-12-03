@@ -1,9 +1,10 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 
 import { Alert, Button, Card, Form, Input } from 'antd';
 import { EnvironmentOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import type { Tenant } from '../../lib/tenant-session';
 
 export default function LocationSettings({ slug, mapsUrl = '', onUpdate }: { slug: string; mapsUrl?: string; onUpdate: (tenant: Tenant) => void }) {

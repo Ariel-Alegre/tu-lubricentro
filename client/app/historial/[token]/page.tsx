@@ -1,3 +1,4 @@
+import LoadingView from '../../components/loading-view';
 import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { API_URL } from '../../lib/admin-session';
@@ -14,5 +15,5 @@ async function History({ params }: { params: Promise<{ token: string }> }) {
   return <SharedHistoryView token={token} initial={initial} initialError={error} socketUrl={process.env.SOCKET_PUBLIC_URL || API_URL} />;
 }
 export default function SharedHistoryPage(props: { params: Promise<{ token: string }> }) {
-  return <Suspense fallback={<div className="dashboard-loading">Cargando historial...</div>}><History {...props} /></Suspense>;
+  return <Suspense fallback={<LoadingView variant="history" />}><History {...props} /></Suspense>;
 }

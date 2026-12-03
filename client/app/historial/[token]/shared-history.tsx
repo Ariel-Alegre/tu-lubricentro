@@ -1,6 +1,8 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useRouter } from '../../lib/static-navigation';
+import Link from '../../components/static-link';
 import Image from 'next/image';
 import { io } from 'socket.io-client';
 import { CalendarOutlined, CarOutlined, DashboardOutlined, HistoryOutlined, ShoppingOutlined } from '@ant-design/icons';
@@ -10,14 +12,15 @@ import { visitDate } from '../../lib/customers';
 import './shared-history.css';
 
 export default function SharedHistoryView({ token, slug, plate, initial, initialError, socketUrl }: { token?: string; slug?: string; plate?: string; initial: SharedHistory | null; initialError: string; socketUrl: string }) {
+  const router = useRouter();
   const [history, setHistory] = useState(initial);
   const [error, setError] = useState(initialError);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     if (!history) return;
     const canonical = sharedHistoryPath(history.slug, history.patente);
-    if (window.location.pathname + window.location.search !== canonical) window.history.replaceState(null, '', canonical);
-  }, [history]);
+    if (window.location.pathname + window.location.search !== canonical) router.replace(canonical, { scroll: false });
+  }, [history, router]);
   useEffect(() => {
     let stopped = false; let running = false; let dirty = false; let generation = 0;
     let timer: ReturnType<typeof setTimeout> | undefined; let reconnect: ReturnType<typeof setTimeout> | undefined;

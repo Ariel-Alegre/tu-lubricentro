@@ -1,8 +1,9 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 import { Alert, Button, Modal, Space, Table, Upload } from 'antd';
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import type { Product } from '../../lib/products';
 import { productWorkbook, readProductWorkbook, type ImportProduct } from '../../lib/product-excel';
 

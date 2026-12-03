@@ -1,3 +1,4 @@
+import LoadingView from '../../components/loading-view';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { API_URL } from '../../lib/admin-session';
@@ -20,5 +21,5 @@ async function Login({ params }: { params: Promise<{ slug: string }> }) {
 }
 
 export default function LoginPage(props: { params: Promise<{ slug: string }> }) {
-  return <Suspense fallback={<div className="dashboard-loading">Cargando acceso...</div>}><Login {...props} /></Suspense>;
+  return <Suspense fallback={<LoadingView variant="access" />}><Login {...props} /></Suspense>;
 }

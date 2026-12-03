@@ -1,4 +1,6 @@
 "use client";
+import { apiFetch as fetch } from './lib/static-api';
+import { ContentSkeleton } from './components/loading-view';
 
 import {
   AppstoreOutlined,
@@ -38,8 +40,8 @@ import {
 } from "antd";
 import type { TableProps } from "antd";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import Link from 'next/link';
+import { useRouter } from "./lib/static-navigation";
+import Link from './components/static-link';
 import Image from 'next/image';
 import { useRootRealtime } from './lib/use-root-realtime';
 import "./dashboard.css";
@@ -281,7 +283,7 @@ export default function Dashboard() {
         </div>
         <Button className={styles.logoutButton} type="text" aria-label="Cerrar sesión" icon={<LogoutOutlined />} onClick={async () => {
           const response = await fetch('/api/admin/logout', { method: 'POST' });
-          if (response.ok) { router.replace('/login'); router.refresh(); }
+          if (response.ok) { router.replace('/'); router.refresh(); }
           else message.error('No se pudo cerrar sesión');
         }} />
       </div>
@@ -399,7 +401,7 @@ export default function Dashboard() {
                 />
               </div>
               <div className={`${styles.tableWrap} ${styles.desktopTable}`}>
-                <Table<Lubricentro>
+                {loading && lubricentros.length === 0 ? <ContentSkeleton /> : <Table<Lubricentro>
                   loading={loading}
                   rowKey="id"
                   columns={columns}
@@ -425,11 +427,11 @@ export default function Dashboard() {
                       </Empty>
                     ),
                   }}
-                />
+                />}
               </div>
 
               <div className={styles.mobileList}>
-                {filteredLubricentros.length ? (
+                {loading && lubricentros.length === 0 ? <ContentSkeleton variant="cards" /> : filteredLubricentros.length ? (
                   filteredLubricentros.map((lubricentro) => (
                     <article className={styles.mobileCard} key={lubricentro.id}>
                       <div className={styles.mobileCardHeader}>
@@ -462,7 +464,7 @@ export default function Dashboard() {
                 ) : (
                   <Empty
                     image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={loading ? 'Cargando lubricentros...' : loadError ? 'Listado no disponible' : search ? "No encontramos resultados." : "Todavía no registraste ningún lubricentro."}
+                    description={loadError ? 'Listado no disponible' : search ? "No encontramos resultados." : "Todavía no registraste ningún lubricentro."}
                   >
                     {!search && (
                       <Button type="primary" onClick={openCreate}>
@@ -521,7 +523,7 @@ export default function Dashboard() {
             { required: true, message: 'Ingresá la dirección del lubricentro' },
             { min: 2, max: 63, message: 'Usá entre 2 y 63 caracteres' },
             { pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/, message: 'Usá letras minúsculas, números y guiones entre palabras' },
-            { validator: (_, value) => ['login', 'api', 'admin', 'panel', 'health', 'logout', 'favicon', 'robots', 'sitemap'].includes(value) ? Promise.reject(new Error('Esa dirección está reservada')) : Promise.resolve() },
+            { validator: (_, value) => ['login', 'api', 'admin', 'panel', 'health', 'logout', 'favicon', 'robots', 'sitemap', 'historial', 'lubricentros', 'root', 'prueba-gratis'].includes(value) ? Promise.reject(new Error('Esa dirección está reservada')) : Promise.resolve() },
           ]}>
             <Input addonBefore="/" placeholder="el-cano" maxLength={63} autoComplete="off" />
           </Form.Item>

@@ -1,8 +1,9 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 
 import { Alert, Form, Input, Modal } from 'antd';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 
 type Values = { currentPassword: string; newPassword: string; confirmPassword: string };
 

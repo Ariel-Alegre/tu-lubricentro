@@ -1,4 +1,5 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 import { Alert, Button, Card, DatePicker, Empty, Skeleton, Table, Tag } from 'antd';
 import { BarChartOutlined, CalendarOutlined, DollarOutlined, EyeOutlined, LogoutOutlined, MenuOutlined, ShoppingCartOutlined, ShoppingOutlined, ToolOutlined } from '@ant-design/icons';
 import dateLocale from 'antd/es/date-picker/locale/es_ES';
@@ -6,8 +7,8 @@ import dayjs, { type Dayjs } from 'dayjs';
 import 'dayjs/locale/es';
 import { startTransition, useEffect, useState } from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link from '../../components/static-link';
+import { useRouter } from '../../lib/static-navigation';
 import { useTenantPanel } from './tenant-panel-context';
 import { formatPrice } from '../../lib/products';
 import { paymentLabel, type PaymentMethod } from '../../lib/customers';

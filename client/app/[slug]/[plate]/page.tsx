@@ -1,3 +1,4 @@
+import LoadingView from '../../components/loading-view';
 import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { API_URL } from '../../lib/admin-session';
@@ -16,5 +17,5 @@ async function History({ params }: Props) {
   return <SharedHistoryView key={`${slug}:${plate}`} slug={slug} plate={plate.toUpperCase()} initial={initial} initialError={error} socketUrl={process.env.SOCKET_PUBLIC_URL || API_URL} />;
 }
 export default function VehicleHistoryPage(props: Props) {
-  return <Suspense fallback={<div className="dashboard-loading">Cargando historial...</div>}><History {...props} /></Suspense>;
+  return <Suspense fallback={<LoadingView variant="history" />}><History {...props} /></Suspense>;
 }

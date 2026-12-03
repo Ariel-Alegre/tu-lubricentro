@@ -3,7 +3,7 @@
 import { Button } from 'antd';
 import { EyeOutlined, LogoutOutlined, MenuOutlined } from '@ant-design/icons';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '../../components/static-link';
 import ServiceSettings from './service-settings';
 import './products.css';
 

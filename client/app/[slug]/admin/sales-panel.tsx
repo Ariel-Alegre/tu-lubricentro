@@ -1,11 +1,13 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
+import { ContentSkeleton } from '../../components/loading-view';
 import { Alert, Button, Card, Empty, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
 import type { InputRef } from 'antd';
 import { DeleteOutlined, EyeOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '../../components/static-link';
 import { startTransition, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import { useTenantPanel } from './tenant-panel-context';
 import { formatPrice, searchProducts, type Product } from '../../lib/products';
 import { amountInCents, paymentLabel, paymentMethods, type PaymentMethod } from '../../lib/customers';
@@ -109,12 +111,12 @@ export default function SalesPanel() {
         <Card title="Elegí los productos" className="sales-catalog">
           <Input.Search ref={scan} value={search} onChange={(event) => setSearch(event.target.value)} onSearch={scanCode} allowClear placeholder="Nombre, marca, referencia o escanear etiqueta" aria-label="Buscar producto para vender" disabled={disabled} />
           <p className="sales-help">Buscá y agregá un producto, o escaneá su etiqueta con tu lector y presioná Enter.</p>
-          <Table<Product> rowKey="id" dataSource={searchProducts(products, search)} loading={loading} size="small" pagination={{ pageSize: 8, hideOnSinglePage: true }} columns={[
+          {loading && products.length === 0 ? <ContentSkeleton /> : <Table<Product> rowKey="id" dataSource={searchProducts(products, search)} loading={loading} size="small" pagination={{ pageSize: 8, hideOnSinglePage: true }} columns={[
             { title: 'Producto', render: (_, product) => <div><strong>{product.nombre}</strong><ProductDetails product={product} /><small className="sales-code">{product.barcode}</small><small className="sales-mobile-details">{formatPrice(product.precio)} · Stock: {product.stock || 0}</small></div> },
             { title: 'Precio', dataIndex: 'precio', responsive: ['md'], render: (value: string) => formatPrice(value) },
             { title: 'Stock', responsive: ['md'], render: (_, product) => <Tag color={product.stock ? 'blue' : 'red'}>{product.stock || 0}</Tag> },
             { title: '', render: (_, product) => <Button className="sales-add-button" icon={<PlusOutlined />} onClick={() => add(product)} disabled={disabled || !product.stock || Boolean(loadError)} aria-label={`Vender ${product.nombre}`}>Añadir a la venta</Button> },
-          ]} />
+          ]} />}
         </Card>
         <Card title={<><ShoppingCartOutlined /> Nueva venta</>} className="sales-cart">
           {!cart.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Agregá productos para comenzar." /> : cart.map((item) => <div className="sales-item" key={item.productId}>

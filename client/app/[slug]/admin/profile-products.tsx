@@ -1,9 +1,11 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
+import { ContentSkeleton } from '../../components/loading-view';
 
-import { Alert, Button, Empty, Spin, Tag } from 'antd';
+import { Alert, Button, Empty, Tag } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import ProductDetails from '../../components/product-details';
 import ProductPhoto from '../../components/product-photo';
 import { formatPrice, type Product } from '../../lib/products';
@@ -27,7 +29,7 @@ export default function ProfileProducts({ slug, nombre, version, imageVersion, o
 
   return <section className="business-card profile-products">
     <div className="profile-products-heading"><h2>Productos de {nombre}</h2><Button type="primary" icon={<PlusOutlined />} onClick={onCreateProduct}>Nuevo producto</Button></div>
-    {error ? <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setRetry((value) => value + 1); }}>Reintentar</Button>} /> : loading ? <div className="profile-products-loading"><Spin description="Cargando productos..." /></div> : products.length ? <div className="business-services-grid">{products.map((product) => <article className="business-service business-product" key={product.id}>
+    {error ? <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setRetry((value) => value + 1); }}>Reintentar</Button>} /> : loading ? <ContentSkeleton variant="cards" /> : products.length ? <div className="business-services-grid">{products.map((product) => <article className="business-service business-product" key={product.id}>
       <ProductPhoto slug={slug} product={product} version={imageVersion + version} className="product-photo-large" />
       <h3>{product.nombre}</h3><ProductDetails product={product} />{product.descripcion && <p>{product.descripcion}</p>}
       <strong className="business-product-price">{formatPrice(product.precio)} <small>ARS</small></strong>

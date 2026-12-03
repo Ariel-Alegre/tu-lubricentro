@@ -18,7 +18,7 @@ const sharp = require('sharp');
     await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
     const root = await (await req('/api/admin/login', 'POST', { email: 'root@example.test', password: 'root-test-password' })).json();
     const tenant = await (await req('/api/tenant/login', 'POST', { email: 'el-cano@example.test', password: '123456' })).json();
-    await call('Page.navigate', { url: 'http://localhost:3102/login' }); await wait('Boolean(document.querySelector("form"))');
+    await call('Page.navigate', { url: 'http://localhost:3102/root/login' }); await wait('Boolean(document.querySelector("form"))');
     await ev(`(async()=>{const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'root@example.test',password:'root-test-password'})});if(!r.ok)throw Error('login root')})()`);
     await call('Page.navigate', { url: 'http://localhost:3102/admin' }); await wait('document.querySelectorAll(".desktopTable .ant-table-row").length===2');
     await ev('window.__rootLive="same-document"');

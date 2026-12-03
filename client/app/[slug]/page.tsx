@@ -1,3 +1,4 @@
+import LoadingView from '../components/loading-view';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { API_URL } from '../lib/admin-session';
@@ -23,5 +24,5 @@ async function Lubricentro({ params }: { params: Promise<{ slug: string }> }) {
 }
 
 export default function LubricentroPage(props: { params: Promise<{ slug: string }> }) {
-  return <Suspense fallback={<div className="dashboard-loading">Cargando lubricentro...</div>}><Lubricentro {...props} /></Suspense>;
+  return <Suspense fallback={<LoadingView variant="profile" />}><Lubricentro {...props} /></Suspense>;
 }

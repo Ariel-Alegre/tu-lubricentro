@@ -95,7 +95,7 @@ module.exports = {
     const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
     const where = "estado='Activo' AND (nombre ILIKE $1 OR ciudad ILIKE $1 OR provincia ILIKE $1)";
     const total = Number((await db.query(`SELECT COUNT(*) AS total FROM panel_lubricentros WHERE ${where}`, [pattern])).rows[0].total);
-    const rows = (await db.query(`SELECT nombre, slug, ciudad, provincia, (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile"
+    const rows = (await db.query(`SELECT nombre, slug, ciudad, provincia, (cover_image_key IS NOT NULL OR cover_image IS NOT NULL) AS "hasCover", (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile"
       FROM panel_lubricentros WHERE ${where} ORDER BY LOWER(nombre), slug LIMIT 12 OFFSET $2`, [pattern, (page - 1) * 12])).rows;
     return { rows, total, page, pageSize: 12 };
   },

@@ -1,8 +1,10 @@
 'use client';
-import { Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Radio, Spin } from 'antd';
+import { apiFetch as fetch } from '../../lib/static-api';
+import { ContentSkeleton } from '../../components/loading-view';
+import { Alert, Button, Card, Empty, Form, Input, Modal, Popconfirm, Radio } from 'antd';
 import { DeleteOutlined, EditOutlined, PlusOutlined, ToolOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import { serviceEmojis } from '../../lib/service-emojis';
 
 type Service = { id: string; nombre: string; descripcion: string; emoji?: string };
@@ -70,7 +72,7 @@ export default function ServiceSettings({ slug, version = 0, onAdd, showActions 
   return <Card className="tenant-service-settings" id="tenant-services" title={<><ToolOutlined /> Servicios que realizás</>}>
     <div className="tenant-service-heading"><p>Agregá los trabajos que ofrece tu lubricentro. Se mostrarán en la sección Servicios de tu página pública.</p><Button type="primary" icon={<PlusOutlined />} onClick={onAdd ?? (() => edit(null))} disabled={!onAdd && (loading || Boolean(error))}>Agregar servicio</Button></div>
     {error && <Alert type="error" title={error} showIcon action={<Button onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} />}
-    {loading ? <div className="tenant-service-loading"><Spin /></div> : !error && (services.length ? <div className="tenant-service-list">{services.map((service) => <article key={service.id}>
+    {loading ? <ContentSkeleton variant="history" /> : !error && (services.length ? <div className="tenant-service-list">{services.map((service) => <article key={service.id}>
       <div><h3><span aria-hidden="true">{service.emoji || '🔧'}</span> {service.nombre}</h3>{service.descripcion && <p>{service.descripcion}</p>}</div>
       {showActions && <div className="tenant-service-actions"><Button icon={<EditOutlined />} aria-label={`Editar ${service.nombre}`} onClick={() => edit(service)} disabled={deleting !== null}>Editar</Button><Popconfirm title="¿Eliminar este servicio?" description="Dejará de mostrarse en tu página pública." onConfirm={() => remove(service)} okText="Eliminar" cancelText="Cancelar"><Button danger icon={<DeleteOutlined />} loading={deleting === service.id} disabled={deleting !== null} aria-label={`Eliminar ${service.nombre}`}>Eliminar</Button></Popconfirm></div>}
     </article>)}</div> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Todavía no agregaste servicios." />)}

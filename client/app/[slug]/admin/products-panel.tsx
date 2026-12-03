@@ -1,11 +1,13 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
+import { ContentSkeleton } from '../../components/loading-view';
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Table, Tag, Upload } from 'antd';
 import type { InputRef, TableProps } from 'antd';
 import { CameraOutlined, DeleteOutlined, EditOutlined, EyeOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '../../components/static-link';
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import { formatPrice, searchProducts, type Product } from '../../lib/products';
 import './products.css';
 import ProductPhoto from '../../components/product-photo';
@@ -134,8 +136,8 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
       {error && <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} style={{ marginBottom: 24 }} />}
       <ProductExcel slug={slug} products={products} disabled={loading || Boolean(error)} onImported={() => setReload((value) => value + 1)} />
       <Card className="tenant-products-list" styles={{ body: { padding: 0 } }}>
-        <div className="tenant-products-toolbar"><div><h2>Todos los productos</h2><p>{loading ? 'Cargando catálogo...' : `${products.length} ${products.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p><Button onClick={() => searchInput.current?.focus({ cursor: 'all' })}>Escanear etiqueta</Button><p>Usá un lector USB o Bluetooth que escriba el código como teclado.</p></div><Input ref={searchInput} allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Nombre, marca, referencia, vehículo o código" value={search} onChange={(event) => setSearch(event.target.value)} onPressEnter={() => searchInput.current?.select()} /></div>
-        {!error && <><div className="tenant-products-table"><Table<Product> rowKey="id" columns={columns} dataSource={filtered} loading={loading} pagination={{ pageSize: 10, hideOnSinglePage: true }} locale={{ emptyText: empty }} /></div><div className="tenant-products-mobile">{loading ? <p>Cargando productos...</p> : filtered.length ? filtered.map((product) => <article className="tenant-product-card" key={product.id}><ProductPhoto slug={slug} product={product} version={imageVersion + version} className="product-photo-large" /><div className="tenant-product-name"><strong>{product.nombre}</strong><ProductDetails product={product} /><p>{product.descripcion}</p></div><span className="tenant-product-price">{formatPrice(product.precio)} <small>ARS</small></span><div className="tenant-product-stock">Stock: {stockLabel(product)}</div>{actions(product)}</article>) : empty}</div></>}
+        <div className="tenant-products-toolbar"><div><h2>Todos los productos</h2><p>{loading ? 'Catálogo de productos' : `${products.length} ${products.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p><Button onClick={() => searchInput.current?.focus({ cursor: 'all' })}>Escanear etiqueta</Button><p>Usá un lector USB o Bluetooth que escriba el código como teclado.</p></div><Input ref={searchInput} allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Nombre, marca, referencia, vehículo o código" value={search} onChange={(event) => setSearch(event.target.value)} onPressEnter={() => searchInput.current?.select()} /></div>
+        {!error && <><div className="tenant-products-table">{loading && products.length === 0 ? <ContentSkeleton /> : <Table<Product> rowKey="id" columns={columns} dataSource={filtered} loading={loading} pagination={{ pageSize: 10, hideOnSinglePage: true }} locale={{ emptyText: empty }} />}</div><div className="tenant-products-mobile">{loading ? <ContentSkeleton variant="cards" /> : filtered.length ? filtered.map((product) => <article className="tenant-product-card" key={product.id}><ProductPhoto slug={slug} product={product} version={imageVersion + version} className="product-photo-large" /><div className="tenant-product-name"><strong>{product.nombre}</strong><ProductDetails product={product} /><p>{product.descripcion}</p></div><span className="tenant-product-price">{formatPrice(product.precio)} <small>ARS</small></span><div className="tenant-product-stock">Stock: {stockLabel(product)}</div>{actions(product)}</article>) : empty}</div></>}
       </Card>
     </main>
     <Modal className="tenant-product-modal" title={editing ? 'Editar producto' : 'Agregar producto'} open={open} onCancel={() => { if (!saving) setOpen(false); }} onOk={() => form.submit()} okText={editing ? 'Guardar cambios' : 'Agregar producto'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }}>

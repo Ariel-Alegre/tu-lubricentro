@@ -1,3 +1,4 @@
+import LoadingView from '../../components/loading-view';
 import { Suspense, type ReactNode } from 'react';
 import { redirect, notFound } from 'next/navigation';
 import { connection } from 'next/server';
@@ -15,5 +16,5 @@ async function ProtectedLayout({ children, params }: Props) {
   return <TenantPanel key={tenant.id} tenant={tenant}>{children}</TenantPanel>;
 }
 export default function AdminLayout(props: Props) {
-  return <Suspense fallback={<div className="tenant-initial-loading" role="status" aria-label="Cargando panel"><span /><span /><span /></div>}><ProtectedLayout {...props} /></Suspense>;
+  return <Suspense fallback={<LoadingView variant="panel" />}><ProtectedLayout {...props} /></Suspense>;
 }

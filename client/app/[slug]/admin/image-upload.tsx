@@ -1,8 +1,9 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 import { Button, Upload, message } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import type { Tenant } from '../../lib/tenant-session';
 
 export default function ImageUpload({ slug, kind, onUpdate }: { slug: string; kind: 'cover' | 'profile'; onUpdate: (tenant: Tenant) => void }) {

@@ -39,6 +39,10 @@
 .tenant-access-help p { color: #91a0b1; font-size: 13px; line-height: 1.65; margin: 8px 0 0; }
 .tenant-access-footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; color: #9ca8b7; font-size: 12px; text-align: center; }
 .tenant-access-alert { margin-bottom: 24px; }
+.tenant-access-trial { margin-top: 28px; padding: 22px; border: 1px solid #dce9f4; border-radius: 12px; background: #f3f8fc; }
+.tenant-access-trial h2 { margin: 0 0 9px; color: #254b6b; font-size: 18px; font-weight: 650; line-height: 1.4; letter-spacing: -.4px; }
+.tenant-access-trial p { margin: 0; color: #6b8195; font-size: 14px; line-height: 1.75; }.tenant-access-trial strong { color: #155fa0; font-weight: 650; }
+.tenant-access-trial a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; padding: 10px 14px; border: 1px solid #c6dced; border-radius: 8px; background: #fff; color: #155fa0; font-size: 14px; font-weight: 600; text-decoration: none; }.tenant-access-trial a:hover { color: #104d83; background: #e6f1fa; }.tenant-access-trial a:focus-visible { outline: 3px solid #83b9ec; outline-offset: 3px; }
 @media (min-width: 1500px) { .tenant-access-story { padding-left: max(72px, calc((100vw - 1400px) / 2)); } }
 @media (max-width: 1000px) { .tenant-access-story { padding: 36px; } .tenant-access-form-side { padding-inline: 28px; } .tenant-access-pitch h2 { font-size: 36px; } }
 @media (max-width: 760px) {
@@ -57,3 +61,4 @@
   .tenant-access-intro { margin-bottom: 28px; }
 }
 @media (max-width: 360px) { .tenant-access-story, .tenant-access-form-side { padding-inline: 20px; } .tenant-access h1 { font-size: 27px; } }
+@media (max-width: 760px) { .tenant-access-form-side { padding-bottom: 90px; }.tenant-access-trial { padding: 20px; }.tenant-access-trial a { width: 100%; } }

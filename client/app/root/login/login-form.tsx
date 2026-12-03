@@ -1,10 +1,11 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 
 import { Alert, Button, Card, ConfigProvider, Form, Input } from 'antd';
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '../../lib/static-navigation';
 import './login.css';
 
 export default function LoginForm() {

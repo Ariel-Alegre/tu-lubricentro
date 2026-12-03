@@ -1,6 +1,9 @@
 .lubricentro-site { min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: #f0f3f7; color: #172b3e; }
 .lubricentro-site section { max-width: 600px; padding: 32px; background: #fff; border-radius: 16px; }
 .business-page { min-height: 100dvh; background: #f0f3f7; color: #1d2c40; padding-bottom: 60px; }
+.business-back-link { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 18px; border: 1px solid #ccdce9; border-radius: 8px; background: #fff; color: #155fa0; font-size: 14px; font-weight: 600; text-decoration: none; }
+.business-back-link:hover { color: #104d83; background: #eaf3fb; }
+.business-back-link:focus-visible { outline: 3px solid #83b9ec; outline-offset: 3px; }
 .business-topbar { height: 68px; background: #fff; border-bottom: 1px solid #e1e7ef; }
 .business-topbar-inner { max-width: 1200px; height: 100%; margin: auto; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .business-platform-brand { display: flex; align-items: center; gap: 10px; color: #155fa0; font-size: 19px; letter-spacing: -.03em; }
@@ -132,3 +135,12 @@
 }
 @media (max-width: 760px) { .business-image-upload-cover { right: 16px; bottom: 16px; } .business-image-upload-cover .business-image-edit-button { font-size: 12px; min-height: 38px; padding: 6px 10px; } .business-editor-notice { padding: 14px 16px; } .business-editor-top-actions { gap: 12px; } .business-editor-top-actions .business-admin-link span { display: none; } .business-image-upload-profile .business-image-edit-button { width: 36px; height: 36px; min-height: 36px; font-size: 18px; } }
 @media (max-width: 380px) { .business-identity { gap: 12px; padding-inline: 16px; } .business-avatar-wrap { width: 82px; height: 82px; flex-basis: 82px; } .business-avatar { width: 82px; height: 82px; } .business-name h1 { font-size: 23px; } .business-body { margin-inline: 12px; } .business-cover-copy > strong { font-size: 26px; } }
+
+.business-public-top-actions { display: flex; align-items: center; gap: 10px; }
+.business-topbar.business-topbar-public { height: auto; min-height: 68px; }
+.business-topbar-public .business-topbar-inner { min-height: 68px; padding-block: 12px; }
+@media (max-width: 600px) {
+  .business-topbar-public .business-topbar-inner { flex-wrap: wrap; gap: 12px; padding: 14px 16px; }
+  .business-public-top-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
+  .business-public-top-actions > a { width: 100%; max-width: none; min-height: 40px; font-size: 14px; }
+}

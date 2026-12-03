@@ -16,6 +16,9 @@
 # next.js
 /.next/
 /out/
+/static-app/.next/
+/static-app/out/
+/static-app/public/
 
 # production
 /build

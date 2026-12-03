@@ -1,9 +1,10 @@
 'use client';
+import { apiFetch as fetch } from '../../lib/static-api';
 
 import { Alert, Button, ConfigProvider, Form, Input } from 'antd';
 import { ArrowLeftOutlined, CarOutlined, HistoryOutlined } from '@ant-design/icons';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import Link from '../../components/static-link';
+import { useRouter } from '../../lib/static-navigation';
 import { useState } from 'react';
 import { normalizePlate } from '../../lib/customers';
 import { sharedHistoryPath } from '../../lib/shared-history';
