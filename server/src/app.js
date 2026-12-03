@@ -11,8 +11,9 @@ const server = express();
 server.name = 'API';
 
 
-server.use(bodyParser.urlencoded({ extended: true, limit: '50mb' }));
-server.use(bodyParser.json({ limit: '50mb' }));
+server.use(bodyParser.urlencoded({ extended: true, limit: '64kb', parameterLimit: 100 }));
+// Admite las planillas de 1000 productos y evita procesar cuerpos de hasta 50 MB.
+server.use(bodyParser.json({ limit: '8mb' }));
 server.use(cookieParser());
 server.use(morgan('dev', { skip: (req) => req.originalUrl.startsWith('/api/history/') }));
 server.use((req, res, next) => {

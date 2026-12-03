@@ -5,11 +5,12 @@ const assert = require('node:assert/strict');
   const tabs = await (await fetch('http://127.0.0.1:9449/json')).json();
   const ws = new WebSocket(tabs.find((tab) => tab.type === 'page' && tab.url.includes('3102')).webSocketDebuggerUrl);
   await new Promise((resolve) => { ws.onopen = resolve; });
-  let id = 0; let sockets = 0; let tickets = 0; let serverNavigations = 0;
+  let id = 0; let sockets = 0; let tickets = 0; let serverNavigations = 0; let sessionReady = false;
   const pending = new Map();
   ws.onmessage = (event) => {
     const m = JSON.parse(event.data);
     if (m.method === 'Network.webSocketCreated') sockets++;
+    if (m.method === 'Network.webSocketFrameReceived' && m.params.response.payloadData.includes('session:ready')) sessionReady = true;
     if (m.method === 'Network.requestWillBeSent' && m.params.request.url.includes('/api/tenant/el-cano/socket')) tickets++;
     if (m.method === 'Network.requestWillBeSent') {
       const url = new URL(m.params.request.url);
@@ -53,7 +54,9 @@ const assert = require('node:assert/strict');
     await ev(`(()=>{for(const [name,value] of [['email','el-cano@example.test'],['password','123456']]){const input=document.querySelector('form #'+name);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));}document.querySelector('form button[type=submit]').click()})()`);
     await wait('location.pathname==="/el-cano/admin" && document.querySelector(".tenant-main h1")?.textContent.includes("Clientes")');
     await wait('document.querySelector(".tenant-admin-sidebar")?.getBoundingClientRect().width>0');
-    assert.equal(await ev(`(async()=>{const html=await (await fetch('/el-cano/admin')).text();return html.includes('class="tenant-main"')&&html.includes('business-page-editor')&&html.includes('inert=')})()`), true, 'el HTML inicial incluye la página protegida y el panel sin interacción hasta conectar');
+    assert.equal(await ev(`(async()=>{const html=await (await fetch('/el-cano/admin')).text();const doc=new DOMParser().parseFromString(html,'text/html');const panel=doc.querySelector('.tenant-shell');return Boolean(panel)&&!panel.hasAttribute('hidden')&&!panel.hasAttribute('inert')&&html.includes('class="tenant-main"')})()`), true, 'el servidor entrega el panel visible después de validar la sesión');
+    for (let i = 0; i < 100 && !sessionReady; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.ok(sessionReady);
     initialSockets = sockets; initialTickets = tickets;
     await ev(`window.__sidebar=document.querySelector('.tenant-admin-sidebar');window.__verificationFlashes=0;window.__observer=new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes)if(n.nodeType===1&&(n.matches('.tenant-pending,.dashboard-loading')||n.querySelector('.tenant-pending,.dashboard-loading')))window.__verificationFlashes++});window.__observer.observe(document.body,{childList:true,subtree:true})`);
     await call('Network.emulateNetworkConditions', { offline: false, latency: 1000, downloadThroughput: -1, uploadThroughput: -1 });

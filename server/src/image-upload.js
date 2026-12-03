@@ -1,5 +1,8 @@
 const multer = require('multer');
 const sharp = require('sharp');
+// Reducir caché nativa y trabajo paralelo por imagen en contenedores pequeños.
+sharp.cache({ memory: 8, files: 0, items: 50 });
+sharp.concurrency(1);
 const bucket = require('./bucket');
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0 } }).single('image');
 

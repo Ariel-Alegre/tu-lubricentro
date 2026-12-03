@@ -15,5 +15,5 @@ async function ProtectedLayout({ children, params }: Props) {
   return <TenantPanel key={tenant.id} tenant={tenant}>{children}</TenantPanel>;
 }
 export default function AdminLayout(props: Props) {
-  return <Suspense fallback={<div className="dashboard-loading">Verificando acceso...</div>}><ProtectedLayout {...props} /></Suspense>;
+  return <Suspense fallback={<div className="tenant-initial-loading" role="status" aria-label="Cargando panel"><span /><span /><span /></div>}><ProtectedLayout {...props} /></Suspense>;
 }

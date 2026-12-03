@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Solo el código de la aplicación: evitar observar salidas y logs de Next.js. */
+@import "tailwindcss" source("./");
 
 :root {
   --background: #f3f6f5;
@@ -33,6 +34,10 @@ input {
   color: #52605a;
   background: #f3f6f5;
 }
+
+.tenant-initial-loading { padding: 40px; min-height: 100dvh; background: #f3f6fa; }
+.tenant-initial-loading span { display: block; height: 22px; max-width: 600px; margin-bottom: 20px; border-radius: 8px; background: #e5eaf0; }
+.tenant-initial-loading span:first-child { max-width: 240px; height: 32px; }
 
 .dashboard-root .ant-statistic-title {
   margin-bottom: 10px;

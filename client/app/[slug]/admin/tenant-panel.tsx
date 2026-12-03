@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, ConfigProvider, Drawer, Menu, Spin } from 'antd';
+import { Alert, Button, ConfigProvider, Drawer, Menu } from 'antd';
 import { AppstoreOutlined, ShoppingOutlined, TeamOutlined, ToolOutlined, LockOutlined, SettingOutlined, EnvironmentOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -23,7 +23,8 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
   const [createProductRequested, setCreateProductRequested] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
-  const [connected, setConnected] = useState(false);
+  // ProtectedLayout ya validó esta sesión en el servidor antes de enviar el panel.
+  const [accessAllowed, setAccessAllowed] = useState(true);
   const [error, setError] = useState('');
   const slug = initialTenant.slug;
   const view = tenantView(pathname, slug) ?? 'profile';
@@ -40,11 +41,13 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
     let cancelled = false;
     let revoked = false;
     let temporaryError = false;
+    let validating = false;
+    let validateAgain = false;
     let socket: Socket | undefined;
     async function revoke(reason = 'revoked') {
       if (cancelled || revoked) return;
       revoked = true;
-      setConnected(false);
+      setAccessAllowed(false);
       socket?.disconnect();
       try { await fetch(`/api/tenant/${slug}/logout`, { method: 'POST' }); }
       catch { /* El servidor ya invalidó la sesión; continuar fuera del panel. */ }
@@ -60,11 +63,13 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
       try {
         const initial = await ticket();
         if (cancelled || revoked) return;
+        let firstTicket = initial.ticket;
         socket = io(initial.url, {
           transports: ['websocket'], autoConnect: false,
           auth: async (callback) => {
             try {
-              const data = await ticket(); temporaryError = false;
+              const data = firstTicket ? { ticket: firstTicket } : await ticket();
+              firstTicket = ''; temporaryError = false;
               if (!cancelled && !revoked) callback({ ticket: data.ticket });
             } catch {
               temporaryError = true;
@@ -74,7 +79,7 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
         });
         socket.on('session:ready', (account: Tenant) => {
           if (!cancelled && !revoked && account.id === initialTenant.id && account.slug === slug) {
-            setTenant(account); setConnected(true); setError('');
+            setTenant(account); setError('');
             setCustomersVersion((value) => value + 1);
             setCatalogVersion((value) => value + 1); setImageVersion((value) => value + 1);
           }
@@ -83,43 +88,49 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
         socket.on('customers:changed', () => { if (!cancelled && !revoked) setCustomersVersion((value) => value + 1); });
         socket.on('catalog:changed', () => { if (!cancelled && !revoked) setCatalogVersion((value) => value + 1); });
         socket.on('profile:changed', async () => { await validate(); if (!cancelled && !revoked) setImageVersion((value) => value + 1); });
-        socket.on('disconnect', () => { if (!cancelled) setConnected(false); });
+        socket.on('disconnect', () => { if (!cancelled && !revoked) setError('Reconectando las actualizaciones en tiempo real...'); });
         socket.on('connect_error', (cause) => {
           if (cancelled || revoked) return;
-          setConnected(false);
           const status = (cause as Error & { data?: { status?: number } }).data?.status;
           if (!temporaryError && (status === 401 || status === 403)) { void revoke(); return; }
-          setError('Se perdió la conexión. Reintentá para continuar.');
+          setError('No hay conexión en tiempo real. Reintentando...');
         });
         socket.connect();
       } catch {
-        if (!cancelled && !revoked) setError('No se pudo verificar el acceso. Reintentá en unos minutos.');
+        if (!cancelled && !revoked) setError('No se pudieron conectar las actualizaciones en tiempo real. Recargá para reintentar.');
       }
     }
-    // Revalidar al recuperar el foco y periódicamente cubre cambios durante una desconexión.
+    // Consultar al cambiar el perfil, o como respaldo si el socket está desconectado.
     async function validate() {
       if (cancelled || revoked) return;
+      if (validating) { validateAgain = true; return; }
+      validating = true;
       try {
         const response = await fetch(`/api/tenant/${slug}/session`, { cache: 'no-store' });
         if (response.status === 401 || response.status === 403) { await revoke(); return; }
-        if (!response.ok) { setConnected(false); return; }
+        if (!response.ok) return;
         const account: Tenant = await response.json();
-        if (!cancelled && !revoked && socket?.connected) { setTenant(account); setConnected(true); }
-      } catch { if (!cancelled) setConnected(false); }
+        if (!cancelled && !revoked) setTenant(account);
+      } catch { /* Una caída temporal no invalida la sesión ya validada por el servidor. */ }
+      finally {
+        validating = false;
+        if (validateAgain) { validateAgain = false; void validate(); }
+      }
     }
+    const validateDisconnected = () => { if (!socket?.connected) void validate(); };
     void start();
-    const timer = window.setInterval(validate, 30000);
-    window.addEventListener('focus', validate);
-    return () => { cancelled = true; clearInterval(timer); window.removeEventListener('focus', validate); socket?.disconnect(); };
+    const timer = window.setInterval(validateDisconnected, 60000);
+    window.addEventListener('focus', validateDisconnected);
+    return () => { cancelled = true; clearInterval(timer); window.removeEventListener('focus', validateDisconnected); socket?.disconnect(); };
   }, [slug, initialTenant.id, router]);
 
   async function logout() {
-    setConnected(false);
+    setAccessAllowed(false);
     try {
       const response = await fetch(`/api/tenant/${slug}/logout`, { method: 'POST' });
       if (!response.ok) throw new Error();
       router.replace('/login/admin'); router.refresh();
-    } catch { setError('No se pudo cerrar sesión. Reintentá.'); }
+    } catch { setAccessAllowed(true); setError('No se pudo cerrar sesión. Reintentá.'); }
   }
 
   const navigation = <>
@@ -153,11 +164,8 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
   </>;
 
   return <ConfigProvider theme={{ token: { colorPrimary: '#155fa0' } }}>
-    {!connected && <div className="tenant-pending">
-      {error ? <><Alert type="warning" title={error} showIcon /><Button onClick={() => window.location.reload()}>Reintentar</Button></> : <Spin description="Verificando acceso y conexión..." />}
-    </div>}
-    {/* Mantener children en el árbol permite validar y conservar las rutas durante la conexión. */}
-    <div className="tenant-shell" hidden={!connected} inert={!connected} style={!connected ? { display: 'none' } : undefined}>
+    {error && accessAllowed && <Alert type="warning" title={error} showIcon action={<Button onClick={() => window.location.reload()}>Recargar</Button>} />}
+    <div className="tenant-shell" hidden={!accessAllowed} inert={!accessAllowed} style={!accessAllowed ? { display: 'none' } : undefined}>
       <aside className="tenant-sidebar tenant-admin-sidebar" aria-label="Menú administrativo">{navigation}</aside>
       <Drawer placement="left" size={270} title="Menú administrativo" open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}>{navigation}</Drawer>
       <TenantPanelContext.Provider value={{ tenant, imageVersion, customersVersion, catalogVersion, activeTab, createProductRequested, onCreateProduct: () => { setCreateProductRequested(true); navigate(`/${slug}/admin/productos`); }, onProductCreationHandled: () => setCreateProductRequested(false), onTabChange: (tab) => {
@@ -169,6 +177,6 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
         <div className="tenant-main">{children}</div>
       </TenantPanelContext.Provider>
     </div>
-    <ChangePassword slug={slug} open={passwordOpen && connected} onClose={() => setPasswordOpen(false)} />
+    <ChangePassword slug={slug} open={passwordOpen && accessAllowed} onClose={() => setPasswordOpen(false)} />
   </ConfigProvider>;
 }
