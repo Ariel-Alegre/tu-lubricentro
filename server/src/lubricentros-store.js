@@ -1,5 +1,6 @@
 const { Pool } = require('pg');
 const customers = require('./customers-store');
+const sales = require('./sales-store');
 let pool;
 let ready;
 
@@ -66,6 +67,7 @@ async function database() {
     ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS barcode TEXT NOT NULL DEFAULT '';
     CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_productos_barcode_unique ON lubricentro_productos(lubricentro_id, barcode) WHERE barcode <> '';
     ${customers.schema}
+    ${sales.schema}
     `).catch((error) => { ready = null; throw error; });
   }
   await ready;
@@ -109,6 +111,7 @@ module.exports = {
     [passwordHash, account.id, account.auth_version, account.password_hash])).rows[0];
   },
   ...customers.methods({ database, transaction }),
+  ...sales.methods({ database, transaction }),
   async listProducts(id) {
     return (await (await database()).query(`SELECT ${PRODUCT_COLUMNS} FROM lubricentro_productos WHERE lubricentro_id=$1 ORDER BY nombre, id`, [id])).rows;
   },

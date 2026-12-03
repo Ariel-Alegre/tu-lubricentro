@@ -1,4 +1,4 @@
-export type TenantView = 'profile' | 'products' | 'customers' | 'services' | 'contact' | 'hours';
+export type TenantView = 'profile' | 'products' | 'customers' | 'services' | 'contact' | 'hours' | 'sales';
 
 export function tenantView(pathname: string, slug: string): TenantView | undefined {
   const base = `/${slug}/admin`;
@@ -6,6 +6,7 @@ export function tenantView(pathname: string, slug: string): TenantView | undefin
     [base]: 'customers',
     [`${base}/clientes`]: 'customers',
     [`${base}/productos`]: 'products',
+    [`${base}/ventas`]: 'sales',
     [`${base}/servicios`]: 'services',
     [`${base}/contacto`]: 'contact',
     [`${base}/horarios`]: 'hours',

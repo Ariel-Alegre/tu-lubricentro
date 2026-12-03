@@ -9,6 +9,7 @@
     "test:tenant": "node --test tests/tenant-access.test.cjs tests/tenant-password.test.cjs",
     "test:services": "node --test tests/services.test.cjs",
     "test:products": "node --test tests/products.test.cjs tests/product-stock.test.cjs",
+    "test:sales": "node --test tests/sales.test.cjs",
     "test:product-import": "node --experimental-strip-types --test tests/product-import.test.cjs",
     "test:realtime": "node --test tests/public-realtime.test.cjs tests/panel-realtime.test.cjs",
     "test:customers": "node --test tests/customers.test.cjs",

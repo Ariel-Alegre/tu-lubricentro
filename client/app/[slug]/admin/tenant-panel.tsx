@@ -1,6 +1,6 @@
 'use client';
 import { Alert, Button, ConfigProvider, Drawer, Menu } from 'antd';
-import { AppstoreOutlined, ShoppingOutlined, TeamOutlined, ToolOutlined, LockOutlined, SettingOutlined, EnvironmentOutlined, ClockCircleOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, ShoppingOutlined, ShoppingCartOutlined, TeamOutlined, ToolOutlined, LockOutlined, SettingOutlined, EnvironmentOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -135,9 +135,10 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
 
   const navigation = <>
     <div className="tenant-brand"><Image src="/tu-lubricentro-logo.png" alt="" width={44} height={44} /><strong>Tu Lubricentro</strong></div>
-    <Menu theme="light" className="tenant-navigation-menu" mode="inline" selectedKeys={view === 'profile' ? [] : [view === 'products' ? 'productos' : view === 'customers' ? 'clientes' : view === 'contact' ? 'contacto' : view === 'hours' ? 'horarios' : 'servicios']} onClick={({ key }) => {
+    <Menu theme="light" className="tenant-navigation-menu" mode="inline" selectedKeys={view === 'profile' ? [] : [view === 'products' ? 'productos' : view === 'sales' ? 'ventas' : view === 'customers' ? 'clientes' : view === 'contact' ? 'contacto' : view === 'hours' ? 'horarios' : 'servicios']} onClick={({ key }) => {
       setMobileMenuOpen(false);
       if (key === 'productos') navigate(`/${slug}/admin/productos`);
+      else if (key === 'ventas') navigate(`/${slug}/admin/ventas`);
       else if (key === 'clientes') navigate(`/${slug}/admin`);
       else if (key === 'servicios') navigate(`/${slug}/admin/servicios`);
       else if (key === 'contacto') navigate(`/${slug}/admin/contacto`);
@@ -146,6 +147,7 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
     }} items={[
       { key: 'clientes', label: 'Clientes', icon: <TeamOutlined /> },
       { key: 'productos', label: 'Productos', icon: <ShoppingOutlined /> },
+      { key: 'ventas', label: 'Ventas', icon: <ShoppingCartOutlined /> },
       { key: 'servicios', label: 'Servicios', icon: <ToolOutlined /> },
       { key: 'contacto', label: 'Contactanos y encontranos', icon: <EnvironmentOutlined />, className: 'tenant-contact-menu-item' },
       { key: 'horarios', label: 'Horario de atención', icon: <ClockCircleOutlined /> },

@@ -1,0 +1,145 @@
+'use client';
+import { Alert, Button, Card, Empty, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
+import type { InputRef } from 'antd';
+import { DeleteOutlined, EyeOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, ShoppingCartOutlined } from '@ant-design/icons';
+import Image from 'next/image';
+import Link from 'next/link';
+import { startTransition, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useTenantPanel } from './tenant-panel-context';
+import { formatPrice, searchProducts, type Product } from '../../lib/products';
+import { amountInCents, paymentLabel, paymentMethods, type PaymentMethod } from '../../lib/customers';
+import './products.css';
+import './sales.css';
+
+type Item = { productId: string; nombre: string; barcode?: string; precio: string; cantidad: number; subtotal?: string };
+type Sale = { id: string; fecha: string; total: string; metodoPago: PaymentMethod; items: Item[] };
+const date = (value: string) => new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(value));
+
+export default function SalesPanel() {
+  const { tenant, catalogVersion, onOpenMenu, onLogout } = useTenantPanel();
+  const router = useRouter();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [cart, setCart] = useState<Item[]>([]);
+  const [search, setSearch] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('efectivo');
+  const [sales, setSales] = useState<{ rows: Sale[]; total: number }>({ rows: [], total: 0 });
+  const [page, setPage] = useState(1);
+  const [reload, setReload] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [uncertain, setUncertain] = useState(false);
+  const [receipt, setReceipt] = useState<Sale | null>(null);
+  const requestId = useRef('');
+  const submitting = useRef(false);
+  const scan = useRef<InputRef>(null);
+  const base = `/api/tenant/${tenant.slug}`;
+  const pendingKey = `pending-sale:${tenant.id}`;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(pendingKey) || 'null');
+      if (!saved) return;
+      const valid = /^[0-9a-f-]{36}$/i.test(saved.solicitudId) && paymentMethods.some((m) => m.value === saved.metodoPago) && Array.isArray(saved.items) && saved.items.length > 0 && saved.items.length <= 100 && saved.items.every((item: Item) => item && typeof item.productId === 'string' && typeof item.nombre === 'string' && typeof item.precio === 'string' && /^\d{1,10}(\.\d{1,2})?$/.test(item.precio) && Number.isInteger(item.cantidad) && item.cantidad > 0);
+      if (!valid) { sessionStorage.removeItem(pendingKey); return; }
+      requestId.current = saved.solicitudId;
+      startTransition(() => { setCart(saved.items); setMethod(saved.metodoPago); setUncertain(true); });
+    } catch { /* El servidor sigue validando cada confirmación aunque el navegador no tenga almacenamiento. */ }
+  }, [pendingKey]);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const responses = await Promise.all([fetch(`${base}/products`, { cache: 'no-store', signal: controller.signal }), fetch(`${base}/sales?page=${page}`, { cache: 'no-store', signal: controller.signal })]);
+        if (responses.some((response) => response.status === 401 || response.status === 403)) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
+        const [catalog, history] = await Promise.all(responses.map((response) => response.json()));
+        if (!responses[0].ok || !responses[1].ok) throw Error(catalog.message || history.message || 'No se pudieron cargar las ventas');
+        if (!controller.signal.aborted) { setProducts(catalog); setSales(history); setLoadError(''); }
+      } catch (cause) { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : 'No se pudieron cargar las ventas'); }
+      finally { if (!controller.signal.aborted) setLoading(false); }
+    }
+    void load(); return () => controller.abort();
+  }, [base, page, reload, catalogVersion, router]);
+
+  function editCart(items: Item[]) { requestId.current = ''; setCart(items); setError(''); setSuccess(''); }
+  function add(product: Product) {
+    if (saving || uncertain) return;
+    const existing = cart.find((item) => item.productId === product.id);
+    if (!existing && cart.length >= 100) { setError('Podés incluir hasta 100 productos distintos por venta'); return; }
+    if ((existing?.cantidad || 0) >= (product.stock || 0)) { setError(`No hay más unidades disponibles de ${product.nombre}`); return; }
+    editCart(existing ? cart.map((item) => item.productId === product.id ? { ...item, cantidad: item.cantidad + 1 } : item) : [...cart, { productId: product.id, nombre: product.nombre, barcode: product.barcode, precio: product.precio, cantidad: 1 }]);
+  }
+  function scanCode() {
+    if (!search.trim()) return;
+    const found = products.find((product) => product.barcode?.toUpperCase() === search.trim().toUpperCase());
+    if (!found) { setError('No encontramos un producto con ese código de etiqueta'); scan.current?.select(); return; }
+    add(found); setSearch(''); scan.current?.focus();
+  }
+  const total = cart.reduce((sum, item) => sum + amountInCents(item.precio) * item.cantidad, 0);
+  const conflict = cart.some((item) => { const product = products.find((p) => p.id === item.productId); return !Number.isInteger(item.cantidad) || item.cantidad < 1 || item.cantidad > 1000000 || !product || (product.stock || 0) < item.cantidad || amountInCents(product.precio) !== amountInCents(item.precio); });
+  async function confirm() {
+    if (submitting.current || !cart.length) return;
+    submitting.current = true; setSaving(true); setError(''); setSuccess('');
+    requestId.current ||= crypto.randomUUID();
+    try { sessionStorage.setItem(pendingKey, JSON.stringify({ solicitudId: requestId.current, metodoPago: method, items: cart })); } catch { /* Reintentar conserva la clave mientras la página siga abierta. */ }
+    setUncertain(true);
+    try {
+      const response = await fetch(`${base}/sales`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ solicitudId: requestId.current, metodoPago: method, items: cart.map(({ productId, cantidad, precio }) => ({ productId, cantidad, precio })) }), signal: AbortSignal.timeout(25000) });
+      const data = await response.json();
+      if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
+      if (!response.ok) { if (response.status < 500) { setUncertain(false); try { sessionStorage.removeItem(pendingKey); } catch {} } if (response.status === 409) setReload((value) => value + 1); throw Error(data.message || 'No se pudo registrar la venta'); }
+      try { sessionStorage.removeItem(pendingKey); } catch {}
+      setUncertain(false); setCart([]); requestId.current = ''; setSuccess(`Venta registrada. Total: ${formatPrice(data.sale.total)}`); setReceipt(data.sale); setPage(1); setReload((value) => value + 1);
+    } catch (cause) { setError(cause instanceof Error && !['TypeError', 'TimeoutError', 'AbortError'].includes(cause.name) ? cause.message : 'No recibimos la confirmación. Reintentá esta misma venta.'); }
+    finally { submitting.current = false; setSaving(false); }
+  }
+  const disabled = saving || uncertain;
+  return <div className="tenant-products-page business-page business-page-editor">
+    <header className="business-topbar"><div className="business-topbar-inner"><div className="business-platform-brand"><Button className="business-mobile-menu-button" type="text" icon={<MenuOutlined />} aria-label="Abrir menú administrativo" onClick={onOpenMenu} /><Image src="/tu-lubricentro-logo.png" alt="" width={36} height={36} /><strong>Tu Lubricentro</strong></div><div className="business-editor-top-actions"><Link href={`/${tenant.slug}`} target="_blank" className="business-admin-link"><EyeOutlined /><span>Ver perfil público</span></Link><Button icon={<LogoutOutlined />} onClick={onLogout}>Salir</Button></div></div></header>
+    <main className="tenant-products-content">
+      <div className="tenant-products-title"><div><span>MOSTRADOR DE {tenant.nombre.toUpperCase()}</span><h1>Ventas</h1><p>Vendé productos, registrá el cobro y actualizá el stock en el momento.</p></div></div>
+      {loadError && <Alert type="error" showIcon title={loadError} action={<Button onClick={() => setReload((value) => value + 1)}>Reintentar</Button>} />}
+      {error && <Alert type="error" showIcon title={error} />}
+      {success && <Alert type="success" showIcon title={success} />}
+      <div className="sales-grid">
+        <Card title="Elegí los productos" className="sales-catalog">
+          <Input.Search ref={scan} value={search} onChange={(event) => setSearch(event.target.value)} onSearch={scanCode} enterButton="Agregar código" allowClear placeholder="Buscar por nombre o escanear etiqueta" aria-label="Buscar producto para vender" disabled={disabled} />
+          <p className="sales-help">Buscá y agregá un producto, o escaneá su etiqueta con tu lector y presioná Enter.</p>
+          <Table<Product> rowKey="id" dataSource={searchProducts(products, search)} loading={loading} size="small" pagination={{ pageSize: 8, hideOnSinglePage: true }} columns={[
+            { title: 'Producto', render: (_, product) => <div><strong>{product.nombre}</strong><small className="sales-code">{product.barcode}</small><small className="sales-mobile-details">{formatPrice(product.precio)} · Stock: {product.stock || 0}</small></div> },
+            { title: 'Precio', dataIndex: 'precio', responsive: ['md'], render: (value: string) => formatPrice(value) },
+            { title: 'Stock', responsive: ['md'], render: (_, product) => <Tag color={product.stock ? 'blue' : 'red'}>{product.stock || 0}</Tag> },
+            { title: '', render: (_, product) => <Button icon={<PlusOutlined />} onClick={() => add(product)} disabled={disabled || !product.stock || Boolean(loadError)} aria-label={`Vender ${product.nombre}`}>Agregar</Button> },
+          ]} />
+        </Card>
+        <Card title={<><ShoppingCartOutlined /> Nueva venta</>} className="sales-cart">
+          {!cart.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Agregá productos para comenzar." /> : cart.map((item) => <div className="sales-item" key={item.productId}>
+            <div><strong>{item.nombre}</strong><small>{formatPrice(item.precio)} por unidad</small></div>
+            <div className="sales-item-controls"><InputNumber aria-label={`Cantidad de ${item.nombre}`} min={1} max={1000000} precision={0} value={item.cantidad} disabled={disabled} onChange={(value) => editCart(cart.map((row) => row.productId === item.productId ? { ...row, cantidad: typeof value === 'number' ? value : 0 } : row))} /><Button icon={<DeleteOutlined />} aria-label={`Quitar ${item.nombre}`} disabled={disabled} onClick={() => editCart(cart.filter((row) => row.productId !== item.productId))} /></div>
+            <strong>{formatPrice((amountInCents(item.precio) * item.cantidad / 100).toFixed(2))}</strong>
+          </div>)}
+          {conflict && !uncertain && <Alert type="warning" title="Cambió el precio o el stock. Revisá las cantidades y actualizá los precios." action={<Button onClick={() => editCart(cart.map((item) => { const p = products.find((product) => product.id === item.productId); return p ? { ...item, precio: p.precio } : item; }))}>Actualizar precios</Button>} />}
+          <label className="sales-payment-label" htmlFor="sale-payment">Método de pago</label>
+          <Select id="sale-payment" aria-label="Método de pago de la venta" options={paymentMethods} value={method} disabled={disabled} onChange={(value) => { setMethod(value); requestId.current = ''; }} style={{ width: '100%' }} />
+          <div className="sales-total"><span>Total a cobrar</span><strong>{formatPrice((total / 100).toFixed(2))}</strong></div>
+          {uncertain && !saving && <p className="sales-help">No se recibió la confirmación. Reintentá esta misma venta; el sistema evita cobrarla y descontar stock dos veces.</p>}
+          <Button type="primary" size="large" block loading={saving} onClick={confirm} disabled={!cart.length || loading || Boolean(loadError) || (!uncertain && (conflict || total > 999999999999))}>{uncertain && !saving ? 'Reintentar confirmación' : 'Confirmar venta'}</Button>
+        </Card>
+      </div>
+      <Card title="Historial de ventas" className="sales-history">
+        <Table<Sale> rowKey="id" dataSource={sales.rows} size="small" scroll={{ x: 620 }} pagination={{ current: page, pageSize: 20, total: sales.total, onChange: setPage, showSizeChanger: false }} columns={[
+          { title: 'Fecha', dataIndex: 'fecha', render: (value: string) => date(value) },
+          { title: 'Productos', render: (_, sale) => sale.items.reduce((sum, item) => sum + item.cantidad, 0) },
+          { title: 'Pago', dataIndex: 'metodoPago', render: (value: PaymentMethod) => paymentLabel(value) },
+          { title: 'Total', dataIndex: 'total', render: (value: string) => formatPrice(value) },
+          { title: '', render: (_, sale) => <Button onClick={() => setReceipt(sale)}>Ver detalle</Button> },
+        ]} />
+      </Card>
+    </main>
+    <Modal title="Detalle de venta" open={Boolean(receipt)} onCancel={() => setReceipt(null)} footer={<Button onClick={() => setReceipt(null)}>Cerrar</Button>} width={700}>
+      {receipt && <><p>{date(receipt.fecha)} · {paymentLabel(receipt.metodoPago)}</p><Table<Item> rowKey="productId" dataSource={receipt.items} pagination={false} size="small" scroll={{ x: 500 }} columns={[{ title: 'Producto', dataIndex: 'nombre' }, { title: 'Cantidad', dataIndex: 'cantidad' }, { title: 'Precio unitario', dataIndex: 'precio', render: (value: string) => formatPrice(value) }, { title: 'Subtotal', dataIndex: 'subtotal', render: (value: string) => formatPrice(value) }]} /><div className="sales-total"><span>Total cobrado</span><strong>{formatPrice(receipt.total)}</strong></div></>}
+    </Modal>
+  </div>;
+}

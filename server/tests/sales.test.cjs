@@ -1,0 +1,56 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { fork } = require('node:child_process');
+const { once } = require('node:events');
+const { randomUUID } = require('node:crypto');
+const { io } = require('socket.io-client');
+
+test('ventas: cobro, centavos exactos, stock atómico, reintentos, concurrencia, aislamiento e historial', async () => {
+  const child = fork(require('node:path').join(__dirname, 'fixtures/sales-server.cjs'), [], { env: { ...process.env, TEST_PORT: '0' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+  let socket;
+  try {
+    const [{ port }] = await once(child, 'message', { signal: AbortSignal.timeout(30000) }); const base = `http://127.0.0.1:${port}`;
+    const req = (url, body, token, method = body === undefined ? 'GET' : 'POST') => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const own = await (await req('/api/tenant/login', { email: 'el-cano@example.test', password: '123456' })).json();
+    const other = await (await req('/api/tenant/login', { email: 'lorenzo@example.test', password: '123456' })).json();
+    const productsPath = '/api/tenant/el-cano/products'; const salesPath = '/api/tenant/el-cano/sales';
+    const product = await (await req(productsPath, { nombre: 'Aceite', precio: '10.10', stock: 5, barcode: '000123' }, own.token)).json();
+    const second = await (await req(productsPath, { nombre: 'Filtro', precio: '0.20', stock: 2 }, own.token)).json();
+    const foreign = await (await req('/api/tenant/lorenzo/products', { nombre: 'Ajeno', precio: '20', stock: 4 }, other.token)).json();
+    const make = (items = [{ productId: product.id, cantidad: 3, precio: '10.10' }, { productId: second.id, cantidad: 2, precio: '0.20' }]) => ({ solicitudId: randomUUID(), metodoPago: 'transferencia', items });
+    assert.equal((await req(salesPath, make())).status, 401);
+    assert.equal((await req('/api/tenant/lorenzo/sales', make(), own.token)).status, 403);
+    for (const cantidad of [0, -1, 1.5, '1', null, 1000001]) assert.equal((await req(salesPath, make([{ productId: product.id, cantidad, precio: '10.10' }]), own.token)).status, 400);
+    assert.equal((await req(salesPath, { ...make(), metodoPago: 'inventado' }, own.token)).status, 400);
+    assert.equal((await req(salesPath, make([{ productId: product.id, cantidad: 1, precio: '0' }]), own.token)).status, 409);
+    assert.equal((await req(salesPath, make([{ productId: foreign.id, cantidad: 1, precio: '20' }]), own.token)).status, 409);
+    const ticket = await (await req('/api/tenant/el-cano/socket', {}, own.token)).json();
+    socket = io(base, { auth: { ticket: ticket.ticket }, transports: ['websocket'], autoConnect: false });
+    const ready = once(socket, 'session:ready', { signal: AbortSignal.timeout(5000) }); socket.connect(); await ready;
+    const changed = once(socket, 'catalog:changed', { signal: AbortSignal.timeout(5000) });
+    const body = make(); const response = await req(salesPath, body, own.token); assert.equal(response.status, 201); const { sale } = await response.json(); await changed;
+    assert.equal(sale.total, '30.70'); assert.equal(sale.items.length, 2); assert.equal(sale.metodoPago, 'transferencia');
+    const stock = async (id) => (await (await req(productsPath, undefined, own.token)).json()).find((p) => p.id === id).stock;
+    assert.equal(await stock(product.id), 2); assert.equal(await stock(second.id), 0);
+    const retry = await req(salesPath, body, own.token); assert.equal(retry.status, 200); assert.equal((await retry.json()).sale.id, sale.id); assert.equal(await stock(product.id), 2);
+    assert.equal((await req(salesPath, { ...body, metodoPago: 'efectivo' }, own.token)).status, 409);
+    assert.equal((await req(salesPath, make([{ productId: product.id, cantidad: 1, precio: '10.10' }, { productId: second.id, cantidad: 1, precio: '0.20' }]), own.token)).status, 409);
+    assert.equal(await stock(product.id), 2, 'una venta rechazada no descuenta parcialmente');
+    const last = await (await req(productsPath, { nombre: 'Última unidad', precio: '2.50', stock: 1 }, own.token)).json();
+    const concurrent = await Promise.all([req(salesPath, make([{ productId: last.id, cantidad: 1, precio: '2.50' }]), own.token), req(salesPath, make([{ productId: last.id, cantidad: 1, precio: '2.50' }]), own.token)]);
+    assert.deepEqual(concurrent.map((r) => r.status).sort(), [201, 409]); assert.equal(await stock(last.id), 0);
+    const same = make([{ productId: product.id, cantidad: 1, precio: '10.10' }]);
+    const duplicate = await Promise.all([req(salesPath, same, own.token), req(salesPath, same, own.token)]);
+    assert.deepEqual(duplicate.map((r) => r.status).sort(), [200, 201]); assert.equal(await stock(product.id), 1);
+    await req(`${productsPath}/${product.id}`, undefined, own.token, 'DELETE');
+    const history = await (await req(salesPath, undefined, own.token)).json();
+    assert.equal(history.total, 3); assert.ok(history.rows.some((s) => s.id === sale.id && s.items.some((item) => item.nombre === 'Aceite')), 'el historial conserva productos eliminados');
+    assert.equal((await (await req('/api/tenant/lorenzo/sales', undefined, other.token)).json()).total, 0);
+    assert.equal((await req(`${salesPath}?page=0`, undefined, own.token)).status, 400);
+    const root = await (await req('/api/admin/login', { email: 'root@example.test', password: 'root-test-password' })).json();
+    const account = await (await req('/api/tenant/el-cano/session', undefined, own.token)).json();
+    await req(`/api/admin/lubricentros/${account.id}/estado`, { estado: 'Inactivo' }, root.token, 'PATCH');
+    assert.equal((await req(salesPath, make(), own.token)).status, 403);
+    assert.equal((await req(salesPath, undefined, own.token)).status, 403);
+  } finally { socket?.disconnect(); child.kill(); }
+});
