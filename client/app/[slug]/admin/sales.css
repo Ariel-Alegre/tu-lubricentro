@@ -1,6 +1,7 @@
 .sales-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 24px; margin-block: 24px; align-items: start; }
 .sales-grid > .ant-card { min-width: 0; }
 .sales-catalog .ant-table-cell { white-space: normal; overflow-wrap: anywhere; }
+.sales-catalog .sales-add-button { max-width: 180px; height: auto; min-height: 32px; white-space: normal; }
 .sales-mobile-details { display: none; color: #718096; line-height: 1.5; }
 .sales-help, .sales-code { display: block; color: #718096; font-size: 13px; line-height: 1.6; margin-block: 10px; overflow-wrap: anywhere; }
 .sales-item { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-block: 16px; border-bottom: 1px solid #edf0f5; }
@@ -13,4 +14,4 @@
 .sales-total strong { font-size: 26px; color: #155fa0; overflow-wrap: anywhere; }
 .tenant-products-content > .ant-alert { margin-block: 16px; }
 @media (max-width: 1200px) { .sales-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 767px) { .sales-mobile-details { display: block; } }
+@media (max-width: 767px) { .sales-mobile-details { display: block; } .sales-catalog .sales-add-button { max-width: 130px; } }

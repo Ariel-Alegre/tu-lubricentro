@@ -1,6 +1,7 @@
 const { Pool } = require('pg');
 const customers = require('./customers-store');
 const sales = require('./sales-store');
+const statistics = require('./statistics-store');
 let pool;
 let ready;
 
@@ -68,6 +69,7 @@ async function database() {
     CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_productos_barcode_unique ON lubricentro_productos(lubricentro_id, barcode) WHERE barcode <> '';
     ${customers.schema}
     ${sales.schema}
+    CREATE INDEX IF NOT EXISTS lubricentro_atenciones_periodo_idx ON lubricentro_atenciones(lubricentro_id, fecha);
     `).catch((error) => { ready = null; throw error; });
   }
   await ready;
@@ -112,6 +114,7 @@ module.exports = {
   },
   ...customers.methods({ database, transaction }),
   ...sales.methods({ database, transaction }),
+  ...statistics.methods({ database }),
   async listProducts(id) {
     return (await (await database()).query(`SELECT ${PRODUCT_COLUMNS} FROM lubricentro_productos WHERE lubricentro_id=$1 ORDER BY nombre, id`, [id])).rows;
   },

@@ -1,0 +1,71 @@
+function normalizePeriod(from, to) {
+  const valid = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !value.startsWith('0000') && Number.isFinite(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+  const fail = (message) => Object.assign(new Error(message), { status: 400 });
+  if (!valid(from) || !valid(to)) throw fail('Elegí fechas válidas en Desde y Hasta');
+  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 + 1;
+  if (days < 1) throw fail('La fecha Hasta debe ser igual o posterior a Desde');
+  if (days > 3660) throw fail('Consultá períodos de hasta 10 años');
+  return { from, to, grouping: days > 90 ? 'month' : 'day' };
+}
+
+function methods({ database }) {
+  return {
+    async statistics(owner, period) {
+      const result = await (await database()).query(`
+        WITH sales AS (
+          SELECT fecha, total, metodo_pago, items FROM lubricentro_ventas
+          WHERE lubricentro_id=$1
+            AND fecha >= ($2::date::timestamp AT TIME ZONE 'America/Argentina/Buenos_Aires')
+            AND fecha < (($3::date + INTERVAL '1 day') AT TIME ZONE 'America/Argentina/Buenos_Aires')
+        ), visits AS (
+          SELECT fecha, monto, metodo_pago FROM lubricentro_atenciones
+          WHERE lubricentro_id=$1 AND fecha >= $2::date AND fecha <= $3::date
+        ), sale_summary AS (
+          SELECT COUNT(*) AS count, COALESCE(SUM(total),0) AS amount FROM sales
+        ), visit_summary AS (
+          SELECT COUNT(*) AS count,
+            COUNT(*) FILTER (WHERE metodo_pago IS NOT NULL) AS paid_count,
+            COALESCE(SUM(monto) FILTER (WHERE metodo_pago IS NOT NULL),0) AS paid,
+            COUNT(*) FILTER (WHERE metodo_pago IS NULL) AS pending_count,
+            COALESCE(SUM(monto) FILTER (WHERE metodo_pago IS NULL),0) AS pending,
+            COUNT(*) FILTER (WHERE metodo_pago IS NULL AND monto IS NULL) AS unpriced_count
+          FROM visits
+        ), events AS (
+          SELECT date_trunc($4, fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS period, total AS amount, metodo_pago AS method, 'sales' AS source FROM sales
+          UNION ALL
+          SELECT date_trunc($4, fecha::timestamp)::date, monto, metodo_pago, 'services' FROM visits WHERE metodo_pago IS NOT NULL
+        ), grouped AS (
+          SELECT period, SUM(CASE WHEN source='sales' THEN amount ELSE 0 END) AS sales,
+            SUM(CASE WHEN source='services' THEN amount ELSE 0 END) AS services FROM events GROUP BY period
+        ), buckets AS (
+          SELECT g.period::date AS period FROM generate_series(date_trunc($4,$2::date::timestamp),date_trunc($4,$3::date::timestamp),
+            CASE WHEN $4='day' THEN INTERVAL '1 day' ELSE INTERVAL '1 month' END) AS g(period)
+        ), payments AS (
+          SELECT method, SUM(amount) AS amount, COUNT(*) AS operations FROM events GROUP BY method
+        ), products AS (
+          SELECT item->>'productId' AS id, COALESCE(MAX(p.nombre),MAX(item->>'nombre')) AS nombre,
+            SUM((item->>'cantidad')::bigint) AS units, SUM((item->>'subtotal')::numeric) AS amount
+          FROM sales s CROSS JOIN LATERAL jsonb_array_elements(s.items) AS entry(item)
+          LEFT JOIN lubricentro_productos p ON p.id::text=item->>'productId' AND p.lubricentro_id=$1
+          GROUP BY item->>'productId'
+        )
+        SELECT jsonb_build_object(
+          'summary', (SELECT jsonb_build_object(
+            'income',(s.amount+v.paid)::text, 'sales',s.amount::text,'salesCount',s.count,
+            'services',v.paid::text,'servicesCount',v.count,'paidServicesCount',v.paid_count,
+            'pending',v.pending::text,'pendingCount',v.pending_count,'unpricedCount',v.unpriced_count,
+            'averageSale',COALESCE(ROUND(s.amount/NULLIF(s.count,0),2),0)::text,
+            'units',COALESCE((SELECT SUM(units) FROM products),0)
+          ) FROM sale_summary s CROSS JOIN visit_summary v),
+          'series', (SELECT COALESCE(jsonb_agg(jsonb_build_object('date',to_char(b.period,'YYYY-MM-DD'),
+            'sales',COALESCE(g.sales,0)::text,'services',COALESCE(g.services,0)::text) ORDER BY b.period),'[]'::jsonb) FROM buckets b LEFT JOIN grouped g USING(period)),
+          'payments',(SELECT COALESCE(jsonb_agg(jsonb_build_object('method',method,'amount',amount::text,'operations',operations) ORDER BY amount DESC,method),'[]'::jsonb) FROM payments),
+          'topProducts',(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'nombre',nombre,'units',units,'amount',amount::text) ORDER BY units DESC,amount DESC,nombre),'[]'::jsonb)
+            FROM (SELECT * FROM products ORDER BY units DESC,amount DESC,nombre LIMIT 10) ranked)
+        ) AS data
+      `, [owner, period.from, period.to, period.grouping]);
+      return { ...period, ...result.rows[0].data };
+    },
+  };
+}
+module.exports = { methods, normalizePeriod };

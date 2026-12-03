@@ -28,6 +28,7 @@ router.post('/:slug/login', login);
 router.use('/:slug/services', require('./services'));
 router.use('/:slug/products', require('./products'));
 router.use('/:slug/sales', require('./sales'));
+router.use('/:slug/statistics', require('./statistics'));
 router.use('/:slug/customers', require('./customers'));
 
 router.get('/:slug/session', requireTenant, (req, res) => res.set('Cache-Control', 'no-store').json(publicAccount(req.tenant)));

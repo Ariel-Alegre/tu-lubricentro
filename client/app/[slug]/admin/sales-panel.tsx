@@ -74,7 +74,7 @@ export default function SalesPanel() {
   function scanCode() {
     if (!search.trim()) return;
     const found = products.find((product) => product.barcode?.toUpperCase() === search.trim().toUpperCase());
-    if (!found) { setError('No encontramos un producto con ese código de etiqueta'); scan.current?.select(); return; }
+    if (!found) { setError(searchProducts(products, search).length ? '' : 'No encontramos productos con esa búsqueda o código'); scan.current?.select(); return; }
     add(found); setSearch(''); scan.current?.focus();
   }
   const total = cart.reduce((sum, item) => sum + amountInCents(item.precio) * item.cantidad, 0);
@@ -105,13 +105,13 @@ export default function SalesPanel() {
       {success && <Alert type="success" showIcon title={success} />}
       <div className="sales-grid">
         <Card title="Elegí los productos" className="sales-catalog">
-          <Input.Search ref={scan} value={search} onChange={(event) => setSearch(event.target.value)} onSearch={scanCode} enterButton="Agregar código" allowClear placeholder="Buscar por nombre o escanear etiqueta" aria-label="Buscar producto para vender" disabled={disabled} />
+          <Input.Search ref={scan} value={search} onChange={(event) => setSearch(event.target.value)} onSearch={scanCode} allowClear placeholder="Buscar por nombre o escanear etiqueta" aria-label="Buscar producto para vender" disabled={disabled} />
           <p className="sales-help">Buscá y agregá un producto, o escaneá su etiqueta con tu lector y presioná Enter.</p>
           <Table<Product> rowKey="id" dataSource={searchProducts(products, search)} loading={loading} size="small" pagination={{ pageSize: 8, hideOnSinglePage: true }} columns={[
             { title: 'Producto', render: (_, product) => <div><strong>{product.nombre}</strong><small className="sales-code">{product.barcode}</small><small className="sales-mobile-details">{formatPrice(product.precio)} · Stock: {product.stock || 0}</small></div> },
             { title: 'Precio', dataIndex: 'precio', responsive: ['md'], render: (value: string) => formatPrice(value) },
             { title: 'Stock', responsive: ['md'], render: (_, product) => <Tag color={product.stock ? 'blue' : 'red'}>{product.stock || 0}</Tag> },
-            { title: '', render: (_, product) => <Button icon={<PlusOutlined />} onClick={() => add(product)} disabled={disabled || !product.stock || Boolean(loadError)} aria-label={`Vender ${product.nombre}`}>Agregar</Button> },
+            { title: '', render: (_, product) => <Button className="sales-add-button" icon={<PlusOutlined />} onClick={() => add(product)} disabled={disabled || !product.stock || Boolean(loadError)} aria-label={`Vender ${product.nombre}`}>Añadir a la venta</Button> },
           ]} />
         </Card>
         <Card title={<><ShoppingCartOutlined /> Nueva venta</>} className="sales-cart">
