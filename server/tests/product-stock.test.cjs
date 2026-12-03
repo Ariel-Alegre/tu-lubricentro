@@ -45,6 +45,17 @@ test('stock persistente: migración de productos existentes, enteros, aislamient
     await assert.rejects(store.updateProduct(own, legacy.id, { ...values, stock: -1 }));
     const publicProducts = await store.publicProducts('comercio-0');
     assert.equal(publicProducts.length, 2); assert.equal('stock' in publicProducts[0], false);
+    product = await store.updateProduct(own, legacy.id, { ...values, barcode: '0007791234567' });
+    assert.equal(product.barcode, '0007791234567');
+    product = await store.updateProduct(own, legacy.id, values);
+    assert.equal(product.barcode, '0007791234567', 'editar sin código conserva la etiqueta');
+    await assert.rejects(store.createProduct(own, { ...values, barcode: '0007791234567' }), /duplicate|unique/i);
+    assert.equal((await store.createProduct(other, { ...values, barcode: '0007791234567' })).barcode, '0007791234567', 'código independiente por comercio');
+    await store.createProduct(own, values); await store.createProduct(own, values);
+    assert.equal('barcode' in (await store.publicProducts('comercio-0'))[0], false);
+    await db.exec('ALTER TABLE lubricentro_productos DROP COLUMN barcode');
+    delete require.cache[modulePath]; store = require(modulePath);
+    assert.equal((await store.listProducts(own.id))[0].barcode, '', 'migración compatible con productos existentes');
   } finally {
     Object.defineProperty(pg, 'Pool', descriptor);
     if (previousHost === undefined) delete process.env.DB_HOST; else process.env.DB_HOST = previousHost;

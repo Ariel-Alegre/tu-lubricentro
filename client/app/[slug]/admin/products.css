@@ -1,4 +1,8 @@
 .tenant-products-content { max-width: 1300px; margin: 0 auto; padding: 36px; }
+.product-label-scroll { overflow-x: auto; margin-top: 20px; }
+.product-label-preview { text-align: center; display: inline-block; background: #fff; color: #000; border: 1px dashed #aaa; padding: 12px; }
+.product-label-preview strong { display: block; }
+.product-label-preview svg { display: block; }
 .tenant-excel { margin-bottom: 24px; }
 .tenant-excel > .ant-alert { margin-top: 16px; }
 .tenant-products-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }

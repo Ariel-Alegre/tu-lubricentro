@@ -62,7 +62,7 @@ export default function ProductExcel({ slug, products, disabled, onImported }: {
       {!!errors.length && <Alert type="error" showIcon title="Corregí el archivo y volvé a importarlo. No se guardó ningún cambio." description={<ul>{errors.slice(0, 20).map((message) => <li key={message}>{message}</li>)}{errors.length > 20 && <li>Y {errors.length - 20} errores más.</li>}</ul>} />}
       <Table dataSource={rows.map((row, index) => ({ ...row, key: index }))} size="small" pagination={{ pageSize: 8 }} scroll={{ x: 650 }} columns={[
         { title: 'Acción', render: (_, row) => row.id ? 'Actualizar' : 'Crear' },
-        { title: 'Nombre', dataIndex: 'nombre' }, { title: 'Descripción', dataIndex: 'descripcion', ellipsis: true },
+        { title: 'Nombre', dataIndex: 'nombre' }, { title: 'Código', dataIndex: 'barcode' }, { title: 'Descripción', dataIndex: 'descripcion', ellipsis: true },
         { title: 'Precio (ARS)', dataIndex: 'precio' }, { title: 'Stock', dataIndex: 'stock' },
       ]} />
     </Modal>

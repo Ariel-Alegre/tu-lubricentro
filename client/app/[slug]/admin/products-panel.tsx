@@ -1,17 +1,18 @@
 'use client';
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Popconfirm, Table, Tag, Upload } from 'antd';
-import type { TableProps } from 'antd';
+import type { InputRef, TableProps } from 'antd';
 import { CameraOutlined, DeleteOutlined, EditOutlined, EyeOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import Link from 'next/link';
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { formatPrice, type Product } from '../../lib/products';
+import { formatPrice, searchProducts, type Product } from '../../lib/products';
 import './products.css';
 import ProductPhoto from '../../components/product-photo';
 import ProductExcel from './product-excel';
+import ProductLabel from './product-label';
 
-type Values = { nombre: string; descripcion: string; precio: string; stock: number };
+type Values = { nombre: string; descripcion: string; precio: string; stock: number; barcode?: string };
 
 export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, onLogout, createRequested = false, onCreationHandled }: { slug: string; nombre: string; version?: number; onOpenMenu: () => void; onLogout: () => void; createRequested?: boolean; onCreationHandled?: () => void }) {
   const router = useRouter();
@@ -30,6 +31,8 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
   const [preview, setPreview] = useState('');
   const [imageVersion, setImageVersion] = useState(0);
   const selectedPhoto = useRef<File | null>(null);
+  const searchInput = useRef<InputRef>(null);
+  const [labelProduct, setLabelProduct] = useState<Product | null>(null);
   const base = `/api/tenant/${slug}/products`;
 
   useEffect(() => {
@@ -49,7 +52,7 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
   const edit = useCallback((product: Product | null) => {
     selectedPhoto.current = null; setPhoto(null); setPreview('');
     setEditing(product); setFormError(''); form.resetFields();
-    if (product) form.setFieldsValue({ nombre: product.nombre, descripcion: product.descripcion, precio: String(product.precio), stock: product.stock ?? 0 });
+    if (product) form.setFieldsValue({ nombre: product.nombre, descripcion: product.descripcion, precio: String(product.precio), stock: product.stock ?? 0, barcode: product.barcode || '' });
     setOpen(true);
   }, [form]);
   useEffect(() => {
@@ -107,9 +110,9 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
     finally { setDeleting(null); }
   }
   function actions(product: Product) {
-    return <div className="tenant-product-actions"><Button icon={<EditOutlined />} onClick={() => edit(product)} disabled={deleting !== null} aria-label={`Editar ${product.nombre}`}>Editar</Button><Popconfirm title="¿Eliminar este producto?" description="Dejará de mostrarse en el catálogo público." onConfirm={() => remove(product)} okText="Eliminar" cancelText="Cancelar"><Button danger icon={<DeleteOutlined />} loading={deleting === product.id} disabled={deleting !== null} aria-label={`Eliminar ${product.nombre}`}>Eliminar</Button></Popconfirm></div>;
+    return <div className="tenant-product-actions"><Button onClick={() => setLabelProduct(product)} disabled={!product.barcode} aria-label={`Etiqueta de ${product.nombre}`}>Etiqueta</Button><Button icon={<EditOutlined />} onClick={() => edit(product)} disabled={deleting !== null} aria-label={`Editar ${product.nombre}`}>Editar</Button><Popconfirm title="¿Eliminar este producto?" description="Dejará de mostrarse en el catálogo público." onConfirm={() => remove(product)} okText="Eliminar" cancelText="Cancelar"><Button danger icon={<DeleteOutlined />} loading={deleting === product.id} disabled={deleting !== null} aria-label={`Eliminar ${product.nombre}`}>Eliminar</Button></Popconfirm></div>;
   }
-  const filtered = products.filter((product) => `${product.nombre} ${product.descripcion}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')));
+  const filtered = searchProducts(products, search);
   function stockLabel(product: Product) {
     const units = product.stock ?? 0;
     return <Tag color={units === 0 ? 'red' : 'blue'}>{units === 0 ? 'Sin stock · 0 unidades' : `${units.toLocaleString('es-AR')} ${units === 1 ? 'unidad' : 'unidades'}`}</Tag>;
@@ -118,7 +121,8 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
     { title: 'Producto', key: 'nombre', render: (_, product) => <div className="tenant-product-cell"><ProductPhoto slug={slug} product={product} version={imageVersion + version} /><div className="tenant-product-name"><strong>{product.nombre}</strong><span>{product.descripcion}</span></div></div> },
     { title: 'Precio (ARS)', dataIndex: 'precio', key: 'precio', render: (value: string) => formatPrice(value), width: 160 },
     { title: 'Stock', key: 'stock', render: (_, product) => stockLabel(product), width: 180, sorter: (a, b) => (a.stock ?? 0) - (b.stock ?? 0) },
-    { title: 'Acciones', key: 'acciones', render: (_, product) => actions(product), width: 260 },
+    { title: 'Código', dataIndex: 'barcode', render: (value: string) => value || 'Sin etiqueta' },
+    { title: 'Acciones', key: 'acciones', render: (_, product) => actions(product), width: 340 },
   ];
   const empty = <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search ? 'No encontramos productos con esa búsqueda.' : 'Todavía no agregaste productos.'} />;
 
@@ -129,7 +133,7 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
       {error && <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} style={{ marginBottom: 24 }} />}
       <ProductExcel slug={slug} products={products} disabled={loading || Boolean(error)} onImported={() => setReload((value) => value + 1)} />
       <Card className="tenant-products-list" styles={{ body: { padding: 0 } }}>
-        <div className="tenant-products-toolbar"><div><h2>Todos los productos</h2><p>{loading ? 'Cargando catálogo...' : `${products.length} ${products.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p></div><Input allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Buscar por nombre o descripción" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+        <div className="tenant-products-toolbar"><div><h2>Todos los productos</h2><p>{loading ? 'Cargando catálogo...' : `${products.length} ${products.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p><Button onClick={() => searchInput.current?.focus({ cursor: 'all' })}>Escanear etiqueta</Button><p>Usá un lector USB o Bluetooth que escriba el código como teclado.</p></div><Input ref={searchInput} allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Nombre, descripción o código de etiqueta" value={search} onChange={(event) => setSearch(event.target.value)} onPressEnter={() => searchInput.current?.select()} /></div>
         {!error && <><div className="tenant-products-table"><Table<Product> rowKey="id" columns={columns} dataSource={filtered} loading={loading} pagination={{ pageSize: 10, hideOnSinglePage: true }} locale={{ emptyText: empty }} /></div><div className="tenant-products-mobile">{loading ? <p>Cargando productos...</p> : filtered.length ? filtered.map((product) => <article className="tenant-product-card" key={product.id}><ProductPhoto slug={slug} product={product} version={imageVersion + version} className="product-photo-large" /><div className="tenant-product-name"><strong>{product.nombre}</strong><p>{product.descripcion}</p></div><span className="tenant-product-price">{formatPrice(product.precio)} <small>ARS</small></span><div className="tenant-product-stock">Stock: {stockLabel(product)}</div>{actions(product)}</article>) : empty}</div></>}
       </Card>
     </main>
@@ -144,10 +148,13 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
           </div>
         </Form.Item>
         <Form.Item label="Nombre del producto" name="nombre" rules={[{ required: true, whitespace: true, message: 'Ingresá el nombre del producto' }, { max: 120 }]}><Input placeholder="Ej. Aceite de motor 10W-40" maxLength={120} /></Form.Item>
+        <Form.Item label="Código de etiqueta / barras (opcional)" name="barcode" normalize={(value: string) => value.trim().toUpperCase()} extra="Escaneá el código del envase o generá uno propio. Debe ser único dentro de tu lubricentro." rules={[{ pattern: /^[A-Za-z0-9._/-]{0,64}$/, message: 'Usá hasta 64 letras, números, puntos, guiones o barras' }]}><Input maxLength={64} placeholder="Ej. 7791234567890" onPressEnter={(event) => event.preventDefault()} /></Form.Item>
+        <Button style={{ marginBottom: 20 }} onClick={() => form.setFieldValue('barcode', `TL-${crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`)}>Generar código de etiqueta</Button>
         <Form.Item label="Descripción (opcional)" name="descripcion" rules={[{ max: 1000 }]}><Input.TextArea rows={3} maxLength={1000} showCount placeholder="Presentación, marca o características" /></Form.Item>
         <Form.Item label="Precio en pesos argentinos (ARS)" name="precio" rules={[{ required: true, message: 'Ingresá el precio' }]}><InputNumber<string> stringMode min="0" max="9999999999.99" precision={2} prefix="$" placeholder="0.00" style={{ width: '100%' }} /></Form.Item>
         <Form.Item label="Stock disponible (unidades)" name="stock" rules={[{ required: true, message: 'Ingresá las unidades disponibles' }, { type: 'integer', min: 0, max: 2147483647, message: 'Ingresá una cantidad entera mayor o igual a 0' }]}><InputNumber min={0} max={2147483647} precision={0} placeholder="0" style={{ width: '100%' }} /></Form.Item>
       </Form>
     </Modal>
+    <ProductLabel product={labelProduct} onClose={() => setLabelProduct(null)} />
   </div>;
 }

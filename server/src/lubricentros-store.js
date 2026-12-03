@@ -63,6 +63,8 @@ async function database() {
     CREATE INDEX IF NOT EXISTS lubricentro_productos_comercio_idx ON lubricentro_productos(lubricentro_id);
     ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS image_key TEXT;
     ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0);
+    ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS barcode TEXT NOT NULL DEFAULT '';
+    CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_productos_barcode_unique ON lubricentro_productos(lubricentro_id, barcode) WHERE barcode <> '';
     ${customers.schema}
     `).catch((error) => { ready = null; throw error; });
   }
@@ -71,7 +73,7 @@ async function database() {
 }
 
 const PUBLIC_COLUMNS = 'id, nombre, slug, email, telefono, direccion, ciudad, provincia, responsable, estado, opening_hours AS "openingHours", temporarily_closed AS "temporarilyClosed", google_reviews_url AS "reviewsUrl", google_maps_url AS "mapsUrl", fecha_alta AS "fechaAlta", (cover_image_key IS NOT NULL OR cover_image IS NOT NULL) AS "hasCover", (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile"';
-const PRODUCT_COLUMNS = 'id, nombre, descripcion, precio, stock, image_key IS NOT NULL AS "hasImage"';
+const PRODUCT_COLUMNS = 'id, nombre, descripcion, precio, stock, barcode, image_key IS NOT NULL AS "hasImage"';
 
 async function transaction(work) {
   const client = await (await database()).connect();
@@ -115,9 +117,9 @@ module.exports = {
   },
   async createProduct(account, data) {
     const { randomUUID } = require('crypto');
-    return (await (await database()).query(`INSERT INTO lubricentro_productos (id, lubricentro_id, nombre, descripcion, precio, stock)
-      SELECT $1, id, $2, $3, $4, $7 FROM panel_lubricentros WHERE id=$5 AND estado='Activo' AND auth_version=$6
-      RETURNING ${PRODUCT_COLUMNS}`, [randomUUID(), data.nombre, data.descripcion, data.precio, account.id, account.auth_version, data.stock ?? 0])).rows[0];
+    return (await (await database()).query(`INSERT INTO lubricentro_productos (id, lubricentro_id, nombre, descripcion, precio, stock, barcode)
+      SELECT $1, id, $2, $3, $4, $7, $8 FROM panel_lubricentros WHERE id=$5 AND estado='Activo' AND auth_version=$6
+      RETURNING ${PRODUCT_COLUMNS}`, [randomUUID(), data.nombre, data.descripcion, data.precio, account.id, account.auth_version, data.stock ?? 0, data.barcode ?? ''])).rows[0];
   },
   async importProducts(account, products) {
     return transaction(async (client) => {
@@ -127,11 +129,11 @@ module.exports = {
       for (const product of products) {
         const values = [product.nombre, product.descripcion, product.precio, product.stock, account.id];
         if (product.id) {
-          const saved = await client.query('UPDATE lubricentro_productos SET nombre=$1, descripcion=$2, precio=$3, stock=$4 WHERE lubricentro_id=$5 AND id=$6 RETURNING id', [...values, product.id]);
+          const saved = await client.query('UPDATE lubricentro_productos SET nombre=$1, descripcion=$2, precio=$3, stock=$4, barcode=COALESCE($7,barcode) WHERE lubricentro_id=$5 AND id=$6 RETURNING id', [...values, product.id, product.barcode ?? null]);
           if (!saved.rows.length) { const error = new Error(`El producto ${product.nombre} no existe en este comercio. Revisá su ID.`); error.status = 400; throw error; }
           updated++;
         } else {
-          await client.query('INSERT INTO lubricentro_productos (nombre, descripcion, precio, stock, lubricentro_id, id) VALUES ($1,$2,$3,$4,$5,$6)', [...values, require('crypto').randomUUID()]);
+          await client.query('INSERT INTO lubricentro_productos (nombre, descripcion, precio, stock, lubricentro_id, id, barcode) VALUES ($1,$2,$3,$4,$5,$6,$7)', [...values, require('crypto').randomUUID(), product.barcode ?? '']);
           created++;
         }
       }
@@ -139,9 +141,9 @@ module.exports = {
     });
   },
   async updateProduct(account, id, data) {
-    return (await (await database()).query(`UPDATE lubricentro_productos p SET nombre=$1, descripcion=$2, precio=$3, stock=COALESCE($7, p.stock) FROM panel_lubricentros l
+    return (await (await database()).query(`UPDATE lubricentro_productos p SET nombre=$1, descripcion=$2, precio=$3, stock=COALESCE($7, p.stock), barcode=COALESCE($8, p.barcode) FROM panel_lubricentros l
       WHERE p.id=$4 AND p.lubricentro_id=$5 AND l.id=p.lubricentro_id AND l.estado='Activo' AND l.auth_version=$6
-      RETURNING p.id, p.nombre, p.descripcion, p.precio, p.stock, p.image_key IS NOT NULL AS "hasImage"`, [data.nombre, data.descripcion, data.precio, id, account.id, account.auth_version, data.stock ?? null])).rows[0];
+      RETURNING p.id, p.nombre, p.descripcion, p.precio, p.stock, p.barcode, p.image_key IS NOT NULL AS "hasImage"`, [data.nombre, data.descripcion, data.precio, id, account.id, account.auth_version, data.stock ?? null, data.barcode ?? null])).rows[0];
   },
   async deleteProduct(account, id) {
     return (await (await database()).query(`DELETE FROM lubricentro_productos p USING panel_lubricentros l

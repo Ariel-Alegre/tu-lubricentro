@@ -14,20 +14,22 @@ router.get('/', async (req, res) => {
 });
 
 async function save(req, res) {
-  const { nombre, descripcion = '', precio, stock } = req.body || {};
+  const { nombre, descripcion = '', precio, stock, barcode } = req.body || {};
+  if (barcode !== undefined && (typeof barcode !== 'string' || (barcode.trim() && !/^[A-Za-z0-9._/-]{1,64}$/.test(barcode.trim())))) return res.status(400).json({ message: 'Usá un código de hasta 64 letras, números, puntos, guiones o barras' });
   if (typeof nombre !== 'string' || !nombre.trim() || nombre.length > 120 || typeof descripcion !== 'string' || descripcion.length > 1000) return res.status(400).json({ message: 'Ingresá un nombre de hasta 120 caracteres y una descripción de hasta 1000' });
   if (!['string', 'number'].includes(typeof precio) || !/^\d{1,10}(\.\d{1,2})?$/.test(String(precio))) return res.status(400).json({ message: 'Ingresá un precio válido, sin valores negativos y con hasta dos decimales' });
   if (req.params.id && !validId(req.params.id)) return res.status(400).json({ message: 'Identificador inválido' });
   if (stock !== undefined && (typeof stock !== 'number' || !Number.isInteger(stock) || stock < 0 || stock > 2147483647)) return res.status(400).json({ message: 'Ingresá un stock válido: unidades enteras entre 0 y 2147483647' });
   try {
     const data = { nombre: nombre.trim(), descripcion: descripcion.trim(), precio: String(precio) };
+    if (barcode !== undefined) data.barcode = barcode.trim().toUpperCase();
     if (stock !== undefined) data.stock = stock;
     else if (!req.params.id) data.stock = 0;
     const product = req.params.id ? await store.updateProduct(req.tenant, req.params.id, data) : await store.createProduct(req.tenant, data);
     if (!product) return res.status(404).json({ message: 'No se encontró el producto o tu acceso cambió' });
     publishProfileChange(req.tenant.id, req.tenant.slug, true, 'products');
     res.status(req.params.id ? 200 : 201).json(product);
-  } catch { res.status(503).json({ message: 'No se pudo guardar el producto' }); }
+  } catch (error) { res.status(error.code === '23505' ? 409 : 503).json({ message: error.code === '23505' ? 'Ese código de etiqueta ya está asignado a otro producto de tu lubricentro' : 'No se pudo guardar el producto' }); }
 }
 router.post('/', save);
 router.post('/import', async (req, res) => {
@@ -38,7 +40,7 @@ router.post('/import', async (req, res) => {
     const result = await store.importProducts(req.tenant, rows);
     publishProfileChange(req.tenant.id, req.tenant.slug, true, 'products');
     res.set('Cache-Control', 'no-store').json(result);
-  } catch (error) { res.status(error.status || 503).json({ message: error.status ? error.message : 'No se pudo importar la planilla. No se guardaron cambios.' }); }
+  } catch (error) { res.status(error.code === '23505' ? 409 : error.status || 503).json({ message: error.code === '23505' ? 'Hay un código de etiqueta repetido. No se guardaron cambios.' : error.status ? error.message : 'No se pudo importar la planilla. No se guardaron cambios.' }); }
 });
 router.put('/:id', save);
 router.post('/:id/image', async (req, res, next) => {

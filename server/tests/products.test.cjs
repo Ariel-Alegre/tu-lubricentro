@@ -36,8 +36,12 @@ test('productos aislados por comercio, precios válidos y catálogo público', a
   const tokens = accounts.map((account) => signAccount(account));
   const req = (slug, method = 'GET', data, id = '', token = tokens[0]) => fetch(`${base}/api/tenant/${slug}/products${id ? '/' + id : ''}`, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: data ? JSON.stringify(data) : undefined });
   try {
-    let response = await req('el-cano', 'POST', { nombre: 'Aceite 10W-40', descripcion: 'Envase de 4 litros', precio: '18500.50' });
+    let response = await req('el-cano', 'POST', { nombre: 'Aceite 10W-40', descripcion: 'Envase de 4 litros', precio: '18500.50', barcode: ' tl-000123 ' });
     assert.equal(response.status, 201); const product = await response.json(); assert.equal(product.precio, '18500.50'); assert.equal(product.stock, 0);
+    assert.equal(product.barcode, 'TL-000123');
+    for (const barcode of [null, 1234, 'x'.repeat(65), 'con espacio', '<script>']) {
+      assert.equal((await req('el-cano', 'POST', { nombre: 'Inválido', precio: '10', barcode })).status, 400);
+    }
     const png = await require('sharp')({ create: { width: 40, height: 40, channels: 3, background: '#155fa0' } }).png().toBuffer();
     const upload = (slug = 'el-cano', token = tokens[0], content = png) => { const body = new FormData(); body.append('image', new Blob([content], { type: 'image/png' }), 'foto.png'); return fetch(`${base}/api/tenant/${slug}/products/${product.id}/image`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body }); };
     response = await upload(); assert.equal(response.status, 200); const withImage = await response.json(); assert.equal(withImage.hasImage, true); assert.equal(withImage.key, undefined);
