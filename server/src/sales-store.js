@@ -51,7 +51,7 @@ function methods({ database, transaction }) {
           const { request_hash, ...sale } = previous;
           return { sale, created: false };
         }
-        const products = (await client.query('SELECT id, nombre, barcode, precio, stock FROM lubricentro_productos WHERE lubricentro_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE', [account.id, data.items.map((item) => item.productId)])).rows;
+        const products = (await client.query('SELECT id, nombre, barcode, marca, modelo, compatibilidad, precio, stock FROM lubricentro_productos WHERE lubricentro_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE', [account.id, data.items.map((item) => item.productId)])).rows;
         if (products.length !== data.items.length) throw fail(409, 'Algún producto ya no está disponible en tu lubricentro. Revisá la venta.');
         let total = 0n;
         const items = data.items.map((item) => {
@@ -59,7 +59,7 @@ function methods({ database, transaction }) {
           if (product.stock < item.cantidad) throw fail(409, `Stock insuficiente para ${product.nombre}. Disponible: ${product.stock}.`);
           if (cents(product.precio) !== cents(item.precio)) throw fail(409, `Cambió el precio de ${product.nombre}. Actualizá los precios antes de confirmar.`);
           const subtotal = cents(product.precio) * BigInt(item.cantidad); total += subtotal;
-          return { productId: product.id, nombre: product.nombre, barcode: product.barcode, precio: product.precio, cantidad: item.cantidad, subtotal: money(subtotal) };
+          return { productId: product.id, nombre: product.nombre, barcode: product.barcode, marca: product.marca, modelo: product.modelo, compatibilidad: product.compatibilidad, precio: product.precio, cantidad: item.cantidad, subtotal: money(subtotal) };
         });
         if (total > 999999999999n) throw fail(400, 'El total de la venta supera el importe permitido');
         for (const item of items) await client.query('UPDATE lubricentro_productos SET stock=stock-$1 WHERE lubricentro_id=$2 AND id=$3', [item.cantidad, account.id, item.productId]);

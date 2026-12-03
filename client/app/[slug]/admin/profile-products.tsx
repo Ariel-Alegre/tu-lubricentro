@@ -4,6 +4,7 @@ import { Alert, Button, Empty, Spin, Tag } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import ProductDetails from '../../components/product-details';
 import ProductPhoto from '../../components/product-photo';
 import { formatPrice, type Product } from '../../lib/products';
 
@@ -28,7 +29,7 @@ export default function ProfileProducts({ slug, nombre, version, imageVersion, o
     <div className="profile-products-heading"><h2>Productos de {nombre}</h2><Button type="primary" icon={<PlusOutlined />} onClick={onCreateProduct}>Nuevo producto</Button></div>
     {error ? <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setRetry((value) => value + 1); }}>Reintentar</Button>} /> : loading ? <div className="profile-products-loading"><Spin description="Cargando productos..." /></div> : products.length ? <div className="business-services-grid">{products.map((product) => <article className="business-service business-product" key={product.id}>
       <ProductPhoto slug={slug} product={product} version={imageVersion + version} className="product-photo-large" />
-      <h3>{product.nombre}</h3>{product.descripcion && <p>{product.descripcion}</p>}
+      <h3>{product.nombre}</h3><ProductDetails product={product} />{product.descripcion && <p>{product.descripcion}</p>}
       <strong className="business-product-price">{formatPrice(product.precio)} <small>ARS</small></strong>
       <Tag color={product.stock ? 'blue' : 'red'}>{product.stock ? `${product.stock.toLocaleString('es-AR')} ${product.stock === 1 ? 'unidad' : 'unidades'}` : 'Sin stock'}</Tag>
     </article>)}</div> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Todavía no agregaste productos." />}

@@ -25,7 +25,7 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
     const req = (products, auth = token) => fetch(base + '/api/tenant/uno/products/import', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${auth}` } : {}) }, body: JSON.stringify({ products }) });
-    const fresh = { id: '', nombre: 'Filtro', descripcion: 'Nuevo', precio: '120.50', stock: 4, barcode: 'FILTRO-1' };
+    const fresh = { id: '', nombre: 'Filtro', descripcion: 'Nuevo', precio: '120.50', stock: 4, barcode: 'FILTRO-1', marca: 'MANN', modelo: 'W 712/95', compatibilidad: 'Ford Fiesta 1.6' };
     assert.equal((await req([fresh], '')).status, 401);
     assert.equal((await req([fresh], signAccount(await store.findAccountById(other.id)))).status, 403);
     for (const rows of [[], Array(1001).fill(fresh), [{ ...fresh, stock: -1 }], [{ ...fresh, precio: '2.123' }], [{ ...fresh, nombre: '' }], [{ ...fresh, id: product.id }, { ...fresh, id: product.id }]]) assert.equal((await req(rows)).status, 400);
@@ -43,9 +43,13 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
     assert.equal(edited.barcode, '0007791234567');
     assert.equal((await req([{ ...fresh, barcode: 'OTRO-CODIGO' }, { ...fresh, barcode: update.barcode }])).status, 409);
     assert.equal((await store.listProducts(own.id)).length, 2, 'un código repetido revierte toda la importación');
-    const { barcode, ...oldFormat } = update;
+    const { barcode, marca, modelo, compatibilidad, ...oldFormat } = update;
     await store.importProducts(account, [oldFormat]);
     assert.equal((await store.findOwnedProduct(own.id, product.id)).barcode, barcode, 'Excel anterior sin columna código conserva la etiqueta');
+    const preserved = await store.findOwnedProduct(own.id, product.id);
+    assert.deepEqual([preserved.marca, preserved.modelo, preserved.compatibilidad], [marca, modelo, compatibilidad], 'Excel anterior conserva detalles');
+    assert.equal((await req([{ ...update, marca: 7 }])).status, 400);
+    assert.equal((await req([{ ...update, modelo: 'X'.repeat(121) }])).status, 400);
     assert.equal((await store.findOwnedProduct(other.id, foreign.id)).nombre, 'Ajeno');
     await db.query('UPDATE panel_lubricentros SET auth_version=auth_version+1 WHERE id=$1', [own.id]);
     await assert.rejects(store.importProducts(account, [fresh]), /acceso cambió/);
@@ -58,7 +62,7 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
 
 test('Excel real: exportación e importación con decimales, stock cero, fórmulas y errores de fila', async () => {
   const { productWorkbook, readProductWorkbook } = await import('../../client/app/lib/product-excel.ts');
-  const products = [{ id: randomUUID(), nombre: '=texto literal', descripcion: 'Aceite ñ', precio: '1234.50', stock: 0, barcode: '0007791234567' }];
+  const products = [{ id: randomUUID(), nombre: '=texto literal', descripcion: 'Aceite ñ', precio: '1234.50', stock: 0, barcode: '0007791234567', marca: 'MANN', modelo: '000W 712/95', compatibilidad: 'Ford · Fiesta · 1.6\nFord · Ka · 1.0' }];
   const exported = await productWorkbook(products);
   const parsed = await readProductWorkbook(exported);
   assert.deepEqual(parsed.errors, []); assert.equal(parsed.products[0].precio, '1234.5'); assert.equal(parsed.products[0].stock, 0); assert.equal(parsed.products[0].nombre, '=texto literal');
@@ -66,6 +70,12 @@ test('Excel real: exportación e importación con decimales, stock cero, fórmul
   const { searchProducts } = await import('../../client/app/lib/products.ts');
   assert.equal(searchProducts(products, '0007791234567')[0].id, products[0].id);
   assert.deepEqual(searchProducts(products, 'no-existe'), []);
+  for (const key of ['marca', 'modelo', 'compatibilidad']) assert.equal(parsed.products[0][key], products[0][key]);
+  for (const query of ['mann', 'W712/95', 'ford fiesta', 'MANN Fiesta 1.6', 'ACEITE', '']) assert.equal(searchProducts(products, query)[0]?.id, products[0].id, query);
+  const legacyBook = new (require('../../client/node_modules/exceljs').Workbook)();
+  legacyBook.addWorksheet('Productos').addRows([['ID', 'Nombre', 'Precio', 'Stock'], [products[0].id, 'Viejo', 15, 2]]);
+  const legacyRows = await readProductWorkbook(await legacyBook.xlsx.writeBuffer());
+  for (const key of ['marca', 'modelo', 'compatibilidad']) assert.equal(key in legacyRows.products[0], false);
   const { Workbook } = require('../../client/node_modules/exceljs'); const book = new Workbook();
   await book.xlsx.load(exported); const sheet = book.getWorksheet('Productos');
   sheet.addRow(['', 'Nuevo', '', '15,25', 8]);

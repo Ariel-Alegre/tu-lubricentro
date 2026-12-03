@@ -14,7 +14,8 @@ test('ventas: cobro, centavos exactos, stock atómico, reintentos, concurrencia,
     const own = await (await req('/api/tenant/login', { email: 'el-cano@example.test', password: '123456' })).json();
     const other = await (await req('/api/tenant/login', { email: 'lorenzo@example.test', password: '123456' })).json();
     const productsPath = '/api/tenant/el-cano/products'; const salesPath = '/api/tenant/el-cano/sales';
-    const product = await (await req(productsPath, { nombre: 'Aceite', precio: '10.10', stock: 5, barcode: '000123' }, own.token)).json();
+    for (const details of [{ marca: 4 }, { modelo: 'a'.repeat(121) }, { compatibilidad: [] }]) assert.equal((await req(productsPath, { nombre: 'Inválido', precio: '10', ...details }, own.token)).status, 400);
+    const product = await (await req(productsPath, { nombre: 'Aceite', precio: '10.10', stock: 5, barcode: '000123', marca: 'MANN', modelo: 'W 712/95', compatibilidad: 'Ford Fiesta 1.6' }, own.token)).json();
     const second = await (await req(productsPath, { nombre: 'Filtro', precio: '0.20', stock: 2 }, own.token)).json();
     const foreign = await (await req('/api/tenant/lorenzo/products', { nombre: 'Ajeno', precio: '20', stock: 4 }, other.token)).json();
     const make = (items = [{ productId: product.id, cantidad: 3, precio: '10.10' }, { productId: second.id, cantidad: 2, precio: '0.20' }]) => ({ solicitudId: randomUUID(), metodoPago: 'transferencia', items });
@@ -30,6 +31,8 @@ test('ventas: cobro, centavos exactos, stock atómico, reintentos, concurrencia,
     const changed = once(socket, 'catalog:changed', { signal: AbortSignal.timeout(5000) });
     const body = make(); const response = await req(salesPath, body, own.token); assert.equal(response.status, 201); const { sale } = await response.json(); await changed;
     assert.equal(sale.total, '30.70'); assert.equal(sale.items.length, 2); assert.equal(sale.metodoPago, 'transferencia');
+    assert.equal(sale.items.find((item) => item.productId === product.id).marca, 'MANN');
+    assert.equal(sale.items.find((item) => item.productId === product.id).modelo, 'W 712/95');
     const stock = async (id) => (await (await req(productsPath, undefined, own.token)).json()).find((p) => p.id === id).stock;
     assert.equal(await stock(product.id), 2); assert.equal(await stock(second.id), 0);
     const retry = await req(salesPath, body, own.token); assert.equal(retry.status, 200); assert.equal((await retry.json()).sale.id, sale.id); assert.equal(await stock(product.id), 2);
@@ -45,6 +48,7 @@ test('ventas: cobro, centavos exactos, stock atómico, reintentos, concurrencia,
     await req(`${productsPath}/${product.id}`, undefined, own.token, 'DELETE');
     const history = await (await req(salesPath, undefined, own.token)).json();
     assert.equal(history.total, 3); assert.ok(history.rows.some((s) => s.id === sale.id && s.items.some((item) => item.nombre === 'Aceite')), 'el historial conserva productos eliminados');
+    assert.equal(history.rows.find((s) => s.id === sale.id).items.find((item) => item.productId === product.id).modelo, 'W 712/95', 'la referencia permanece aunque se elimine el producto');
     assert.equal((await (await req('/api/tenant/lorenzo/sales', undefined, other.token)).json()).total, 0);
     assert.equal((await req(`${salesPath}?page=0`, undefined, own.token)).status, 400);
     const root = await (await req('/api/admin/login', { email: 'root@example.test', password: 'root-test-password' })).json();

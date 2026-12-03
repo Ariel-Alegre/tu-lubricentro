@@ -53,6 +53,18 @@ test('stock persistente: migración de productos existentes, enteros, aislamient
     assert.equal((await store.createProduct(other, { ...values, barcode: '0007791234567' })).barcode, '0007791234567', 'código independiente por comercio');
     await store.createProduct(own, values); await store.createProduct(own, values);
     assert.equal('barcode' in (await store.publicProducts('comercio-0'))[0], false);
+    const details = { marca: 'MANN', modelo: 'W 712/95', compatibilidad: 'Ford · Fiesta · 1.6\nFord · Ka · 1.0' };
+    const filter = await store.createProduct(own, { ...values, ...details });
+    for (const [key, value] of Object.entries(details)) assert.equal(filter[key], value);
+    const preserved = await store.updateProduct(own, filter.id, values);
+    for (const [key, value] of Object.entries(details)) assert.equal(preserved[key], value, 'omitir datos opcionales los conserva');
+    const published = (await store.publicProducts('comercio-0')).find((p) => p.id === filter.id);
+    for (const [key, value] of Object.entries(details)) assert.equal(published[key], value);
+    assert.equal((await store.updateProduct(own, filter.id, { ...values, marca: '' })).marca, '', 'vaciar permite quitar la marca');
+    await db.exec('ALTER TABLE lubricentro_productos DROP COLUMN marca, DROP COLUMN modelo, DROP COLUMN compatibilidad');
+    delete require.cache[modulePath]; store = require(modulePath);
+    const migrated = (await store.listProducts(own.id))[0];
+    for (const key of Object.keys(details)) assert.equal(migrated[key], '', 'migración agrega campos opcionales sin perder productos');
     await db.exec('ALTER TABLE lubricentro_productos DROP COLUMN barcode');
     delete require.cache[modulePath]; store = require(modulePath);
     assert.equal((await store.listProducts(own.id))[0].barcode, '', 'migración compatible con productos existentes');

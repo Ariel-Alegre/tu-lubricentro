@@ -9,10 +9,12 @@ import { useRouter } from 'next/navigation';
 import { useTenantPanel } from './tenant-panel-context';
 import { formatPrice, searchProducts, type Product } from '../../lib/products';
 import { amountInCents, paymentLabel, paymentMethods, type PaymentMethod } from '../../lib/customers';
+import ProductDetails from '../../components/product-details';
+import type { ProductDetails as Details } from '../../lib/products';
 import './products.css';
 import './sales.css';
 
-type Item = { productId: string; nombre: string; barcode?: string; precio: string; cantidad: number; subtotal?: string };
+type Item = Details & { productId: string; nombre: string; barcode?: string; precio: string; cantidad: number; subtotal?: string };
 type Sale = { id: string; fecha: string; total: string; metodoPago: PaymentMethod; items: Item[] };
 const date = (value: string) => new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date(value));
 
@@ -69,7 +71,7 @@ export default function SalesPanel() {
     const existing = cart.find((item) => item.productId === product.id);
     if (!existing && cart.length >= 100) { setError('Podés incluir hasta 100 productos distintos por venta'); return; }
     if ((existing?.cantidad || 0) >= (product.stock || 0)) { setError(`No hay más unidades disponibles de ${product.nombre}`); return; }
-    editCart(existing ? cart.map((item) => item.productId === product.id ? { ...item, cantidad: item.cantidad + 1 } : item) : [...cart, { productId: product.id, nombre: product.nombre, barcode: product.barcode, precio: product.precio, cantidad: 1 }]);
+    editCart(existing ? cart.map((item) => item.productId === product.id ? { ...item, cantidad: item.cantidad + 1 } : item) : [...cart, { productId: product.id, nombre: product.nombre, barcode: product.barcode, marca: product.marca, modelo: product.modelo, compatibilidad: product.compatibilidad, precio: product.precio, cantidad: 1 }]);
   }
   function scanCode() {
     if (!search.trim()) return;
@@ -105,10 +107,10 @@ export default function SalesPanel() {
       {success && <Alert type="success" showIcon title={success} />}
       <div className="sales-grid">
         <Card title="Elegí los productos" className="sales-catalog">
-          <Input.Search ref={scan} value={search} onChange={(event) => setSearch(event.target.value)} onSearch={scanCode} allowClear placeholder="Buscar por nombre o escanear etiqueta" aria-label="Buscar producto para vender" disabled={disabled} />
+          <Input.Search ref={scan} value={search} onChange={(event) => setSearch(event.target.value)} onSearch={scanCode} allowClear placeholder="Nombre, marca, referencia o escanear etiqueta" aria-label="Buscar producto para vender" disabled={disabled} />
           <p className="sales-help">Buscá y agregá un producto, o escaneá su etiqueta con tu lector y presioná Enter.</p>
           <Table<Product> rowKey="id" dataSource={searchProducts(products, search)} loading={loading} size="small" pagination={{ pageSize: 8, hideOnSinglePage: true }} columns={[
-            { title: 'Producto', render: (_, product) => <div><strong>{product.nombre}</strong><small className="sales-code">{product.barcode}</small><small className="sales-mobile-details">{formatPrice(product.precio)} · Stock: {product.stock || 0}</small></div> },
+            { title: 'Producto', render: (_, product) => <div><strong>{product.nombre}</strong><ProductDetails product={product} /><small className="sales-code">{product.barcode}</small><small className="sales-mobile-details">{formatPrice(product.precio)} · Stock: {product.stock || 0}</small></div> },
             { title: 'Precio', dataIndex: 'precio', responsive: ['md'], render: (value: string) => formatPrice(value) },
             { title: 'Stock', responsive: ['md'], render: (_, product) => <Tag color={product.stock ? 'blue' : 'red'}>{product.stock || 0}</Tag> },
             { title: '', render: (_, product) => <Button className="sales-add-button" icon={<PlusOutlined />} onClick={() => add(product)} disabled={disabled || !product.stock || Boolean(loadError)} aria-label={`Vender ${product.nombre}`}>Añadir a la venta</Button> },
@@ -116,7 +118,7 @@ export default function SalesPanel() {
         </Card>
         <Card title={<><ShoppingCartOutlined /> Nueva venta</>} className="sales-cart">
           {!cart.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Agregá productos para comenzar." /> : cart.map((item) => <div className="sales-item" key={item.productId}>
-            <div><strong>{item.nombre}</strong><small>{formatPrice(item.precio)} por unidad</small></div>
+            <div><strong>{item.nombre}</strong><ProductDetails product={item} showCompatibility={false} /><small>{formatPrice(item.precio)} por unidad</small></div>
             <div className="sales-item-controls"><InputNumber aria-label={`Cantidad de ${item.nombre}`} min={1} max={1000000} precision={0} value={item.cantidad} disabled={disabled} onChange={(value) => editCart(cart.map((row) => row.productId === item.productId ? { ...row, cantidad: typeof value === 'number' ? value : 0 } : row))} /><Button icon={<DeleteOutlined />} aria-label={`Quitar ${item.nombre}`} disabled={disabled} onClick={() => editCart(cart.filter((row) => row.productId !== item.productId))} /></div>
             <strong>{formatPrice((amountInCents(item.precio) * item.cantidad / 100).toFixed(2))}</strong>
           </div>)}
@@ -139,7 +141,7 @@ export default function SalesPanel() {
       </Card>
     </main>
     <Modal title="Detalle de venta" open={Boolean(receipt)} onCancel={() => setReceipt(null)} footer={<Button onClick={() => setReceipt(null)}>Cerrar</Button>} width={700}>
-      {receipt && <><p>{date(receipt.fecha)} · {paymentLabel(receipt.metodoPago)}</p><Table<Item> rowKey="productId" dataSource={receipt.items} pagination={false} size="small" scroll={{ x: 500 }} columns={[{ title: 'Producto', dataIndex: 'nombre' }, { title: 'Cantidad', dataIndex: 'cantidad' }, { title: 'Precio unitario', dataIndex: 'precio', render: (value: string) => formatPrice(value) }, { title: 'Subtotal', dataIndex: 'subtotal', render: (value: string) => formatPrice(value) }]} /><div className="sales-total"><span>Total cobrado</span><strong>{formatPrice(receipt.total)}</strong></div></>}
+      {receipt && <><p>{date(receipt.fecha)} · {paymentLabel(receipt.metodoPago)}</p><Table<Item> rowKey="productId" dataSource={receipt.items} pagination={false} size="small" scroll={{ x: 500 }} columns={[{ title: 'Producto', render: (_, item) => <><strong>{item.nombre}</strong><ProductDetails product={item} showCompatibility={false} /></> }, { title: 'Cantidad', dataIndex: 'cantidad' }, { title: 'Precio unitario', dataIndex: 'precio', render: (value: string) => formatPrice(value) }, { title: 'Subtotal', dataIndex: 'subtotal', render: (value: string) => formatPrice(value) }]} /><div className="sales-total"><span>Total cobrado</span><strong>{formatPrice(receipt.total)}</strong></div></>}
     </Modal>
   </div>;
 }

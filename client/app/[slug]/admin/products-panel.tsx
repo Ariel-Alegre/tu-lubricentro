@@ -10,9 +10,10 @@ import { formatPrice, searchProducts, type Product } from '../../lib/products';
 import './products.css';
 import ProductPhoto from '../../components/product-photo';
 import ProductExcel from './product-excel';
+import ProductDetails from '../../components/product-details';
 import ProductLabel from './product-label';
 
-type Values = { nombre: string; descripcion: string; precio: string; stock: number; barcode?: string };
+type Values = { nombre: string; descripcion: string; precio: string; stock: number; barcode?: string; marca?: string; modelo?: string; compatibilidad?: string };
 
 export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, onLogout, createRequested = false, onCreationHandled }: { slug: string; nombre: string; version?: number; onOpenMenu: () => void; onLogout: () => void; createRequested?: boolean; onCreationHandled?: () => void }) {
   const router = useRouter();
@@ -52,7 +53,7 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
   const edit = useCallback((product: Product | null) => {
     selectedPhoto.current = null; setPhoto(null); setPreview('');
     setEditing(product); setFormError(''); form.resetFields();
-    if (product) form.setFieldsValue({ nombre: product.nombre, descripcion: product.descripcion, precio: String(product.precio), stock: product.stock ?? 0, barcode: product.barcode || '' });
+    if (product) form.setFieldsValue({ nombre: product.nombre, descripcion: product.descripcion, precio: String(product.precio), stock: product.stock ?? 0, barcode: product.barcode || '', marca: product.marca || '', modelo: product.modelo || '', compatibilidad: product.compatibilidad || '' });
     setOpen(true);
   }, [form]);
   useEffect(() => {
@@ -118,7 +119,7 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
     return <Tag color={units === 0 ? 'red' : 'blue'}>{units === 0 ? 'Sin stock · 0 unidades' : `${units.toLocaleString('es-AR')} ${units === 1 ? 'unidad' : 'unidades'}`}</Tag>;
   }
   const columns: TableProps<Product>['columns'] = [
-    { title: 'Producto', key: 'nombre', render: (_, product) => <div className="tenant-product-cell"><ProductPhoto slug={slug} product={product} version={imageVersion + version} /><div className="tenant-product-name"><strong>{product.nombre}</strong><span>{product.descripcion}</span></div></div> },
+    { title: 'Producto', key: 'nombre', render: (_, product) => <div className="tenant-product-cell"><ProductPhoto slug={slug} product={product} version={imageVersion + version} /><div className="tenant-product-name"><strong>{product.nombre}</strong><ProductDetails product={product} /><span>{product.descripcion}</span></div></div> },
     { title: 'Precio (ARS)', dataIndex: 'precio', key: 'precio', render: (value: string) => formatPrice(value), width: 160 },
     { title: 'Stock', key: 'stock', render: (_, product) => stockLabel(product), width: 180, sorter: (a, b) => (a.stock ?? 0) - (b.stock ?? 0) },
     { title: 'Código', dataIndex: 'barcode', render: (value: string) => value || 'Sin etiqueta' },
@@ -133,8 +134,8 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
       {error && <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} style={{ marginBottom: 24 }} />}
       <ProductExcel slug={slug} products={products} disabled={loading || Boolean(error)} onImported={() => setReload((value) => value + 1)} />
       <Card className="tenant-products-list" styles={{ body: { padding: 0 } }}>
-        <div className="tenant-products-toolbar"><div><h2>Todos los productos</h2><p>{loading ? 'Cargando catálogo...' : `${products.length} ${products.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p><Button onClick={() => searchInput.current?.focus({ cursor: 'all' })}>Escanear etiqueta</Button><p>Usá un lector USB o Bluetooth que escriba el código como teclado.</p></div><Input ref={searchInput} allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Nombre, descripción o código de etiqueta" value={search} onChange={(event) => setSearch(event.target.value)} onPressEnter={() => searchInput.current?.select()} /></div>
-        {!error && <><div className="tenant-products-table"><Table<Product> rowKey="id" columns={columns} dataSource={filtered} loading={loading} pagination={{ pageSize: 10, hideOnSinglePage: true }} locale={{ emptyText: empty }} /></div><div className="tenant-products-mobile">{loading ? <p>Cargando productos...</p> : filtered.length ? filtered.map((product) => <article className="tenant-product-card" key={product.id}><ProductPhoto slug={slug} product={product} version={imageVersion + version} className="product-photo-large" /><div className="tenant-product-name"><strong>{product.nombre}</strong><p>{product.descripcion}</p></div><span className="tenant-product-price">{formatPrice(product.precio)} <small>ARS</small></span><div className="tenant-product-stock">Stock: {stockLabel(product)}</div>{actions(product)}</article>) : empty}</div></>}
+        <div className="tenant-products-toolbar"><div><h2>Todos los productos</h2><p>{loading ? 'Cargando catálogo...' : `${products.length} ${products.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p><Button onClick={() => searchInput.current?.focus({ cursor: 'all' })}>Escanear etiqueta</Button><p>Usá un lector USB o Bluetooth que escriba el código como teclado.</p></div><Input ref={searchInput} allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Nombre, marca, referencia, vehículo o código" value={search} onChange={(event) => setSearch(event.target.value)} onPressEnter={() => searchInput.current?.select()} /></div>
+        {!error && <><div className="tenant-products-table"><Table<Product> rowKey="id" columns={columns} dataSource={filtered} loading={loading} pagination={{ pageSize: 10, hideOnSinglePage: true }} locale={{ emptyText: empty }} /></div><div className="tenant-products-mobile">{loading ? <p>Cargando productos...</p> : filtered.length ? filtered.map((product) => <article className="tenant-product-card" key={product.id}><ProductPhoto slug={slug} product={product} version={imageVersion + version} className="product-photo-large" /><div className="tenant-product-name"><strong>{product.nombre}</strong><ProductDetails product={product} /><p>{product.descripcion}</p></div><span className="tenant-product-price">{formatPrice(product.precio)} <small>ARS</small></span><div className="tenant-product-stock">Stock: {stockLabel(product)}</div>{actions(product)}</article>) : empty}</div></>}
       </Card>
     </main>
     <Modal className="tenant-product-modal" title={editing ? 'Editar producto' : 'Agregar producto'} open={open} onCancel={() => { if (!saving) setOpen(false); }} onOk={() => form.submit()} okText={editing ? 'Guardar cambios' : 'Agregar producto'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }}>
@@ -148,6 +149,11 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
           </div>
         </Form.Item>
         <Form.Item label="Nombre del producto" name="nombre" rules={[{ required: true, whitespace: true, message: 'Ingresá el nombre del producto' }, { max: 120 }]}><Input placeholder="Ej. Aceite de motor 10W-40" maxLength={120} /></Form.Item>
+        <div className="product-details-fields">
+          <Form.Item label="Marca del producto (opcional)" name="marca" rules={[{ max: 80, message: 'Usá hasta 80 caracteres' }]}><Input placeholder="Ej. MANN, FRAM, Bosch" maxLength={80} /></Form.Item>
+          <Form.Item label="Modelo o referencia (opcional)" name="modelo" rules={[{ max: 120, message: 'Usá hasta 120 caracteres' }]}><Input placeholder="Ej. W 712/95" maxLength={120} /></Form.Item>
+        </div>
+        <Form.Item label="Compatibilidad del vehículo (opcional)" name="compatibilidad" extra="Indicá marca, modelo y motorización. Podés escribir un vehículo por línea." rules={[{ max: 1000, message: 'Usá hasta 1000 caracteres' }]}><Input.TextArea rows={3} maxLength={1000} showCount placeholder={'Ford · Fiesta · 1.6\nFord · Ka · 1.0'} /></Form.Item>
         <Form.Item label="Código de etiqueta / barras (opcional)" name="barcode" normalize={(value: string) => value.trim().toUpperCase()} extra="Escaneá el código del envase o generá uno propio. Debe ser único dentro de tu lubricentro." rules={[{ pattern: /^[A-Za-z0-9._/-]{0,64}$/, message: 'Usá hasta 64 letras, números, puntos, guiones o barras' }]}><Input maxLength={64} placeholder="Ej. 7791234567890" onPressEnter={(event) => event.preventDefault()} /></Form.Item>
         <Button style={{ marginBottom: 20 }} onClick={() => form.setFieldValue('barcode', `TL-${crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase()}`)}>Generar código de etiqueta</Button>
         <Form.Item label="Descripción (opcional)" name="descripcion" rules={[{ max: 1000 }]}><Input.TextArea rows={3} maxLength={1000} showCount placeholder="Presentación, marca o características" /></Form.Item>
