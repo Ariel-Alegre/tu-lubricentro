@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
   try {
     await root.call('Page.navigate', { url: 'http://localhost:3102/login' }); await root.wait('Boolean(document.querySelector("form"))');
     await root.ev(`(async()=>{const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'root@example.test',password:'root-test-password'})});if(!r.ok)throw Error('root login')})()`);
-    await root.call('Page.navigate', { url: 'http://localhost:3102/' }); await root.wait('document.querySelectorAll(".desktopTable .ant-table-row").length===2');
+    await root.call('Page.navigate', { url: 'http://localhost:3102/admin' }); await root.wait('document.querySelectorAll(".desktopTable .ant-table-row").length===2');
     await root.ev('[...document.querySelectorAll("button")].find(x=>x.textContent.includes("Nuevo lubricentro")).click()');
     await root.wait('document.querySelector(".ant-drawer #nombre")?.getBoundingClientRect().width>0');
     assert.equal(await root.ev('Boolean(document.querySelector(".ant-drawer #direccion,.ant-drawer #ciudad,.ant-drawer #provincia"))'), false);

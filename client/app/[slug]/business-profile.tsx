@@ -3,13 +3,12 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Button, ConfigProvider, Empty, Tabs } from 'antd';
-import { ClockCircleOutlined, EnvironmentOutlined, InfoCircleOutlined, HistoryOutlined, LogoutOutlined, EyeOutlined, MenuOutlined, PhoneOutlined, ShopOutlined, ShoppingOutlined, WhatsAppOutlined, ToolOutlined, ShareAltOutlined, CheckOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, EnvironmentOutlined, InfoCircleOutlined, HistoryOutlined, LogoutOutlined, EyeOutlined, MenuOutlined, PhoneOutlined, ShopOutlined, WhatsAppOutlined, ToolOutlined, ShareAltOutlined, CheckOutlined } from '@ant-design/icons';
 import ImageUpload from './admin/image-upload';
 import ServiceSettings from './admin/service-settings';
 import type { Tenant } from '../lib/tenant-session';
-import { formatPrice, productTitle, type Product } from '../lib/products';
-import ProductDetails from '../components/product-details';
-import ProductPhoto from '../components/product-photo';
+import type { Product } from '../lib/products';
+import PublicProducts from './public-products';
 import OpeningHours from '../components/opening-hours';
 import type { BusinessHours } from '../lib/opening-hours';
 import BusinessStatus from '../components/business-status';
@@ -38,7 +37,6 @@ export default function BusinessProfile({ comercio, editor, publicImageVersion =
   // Los números locales argentinos de diez dígitos usan el prefijo móvil +54 9.
   const whatsappNumber = !comercio.telefono.trim().startsWith('+') && digits.length === 10 ? `549${digits}` : digits;
   const contact = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hola ${comercio.nombre}, quisiera hacer una consulta.`)}`;
-  const productContact = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hola ${comercio.nombre}, quisiera consultar los productos disponibles y sus precios.`)}`;
   const maps = comercio.mapsUrl || '';
 
   async function share() {
@@ -90,9 +88,7 @@ export default function BusinessProfile({ comercio, editor, publicImageVersion =
 
         <div className="business-feed">
           {tab === 'informacion' && <section className="business-card"><h2><InfoCircleOutlined /> Información de {comercio.nombre}</h2><p className="business-intro">Todo lo que necesitás para comunicarte y encontrarnos.</p>{information}<OpeningHours hours={comercio.openingHours} /></section>}
-          {tab === 'productos' && (editor ? <ProfileProducts slug={comercio.slug} nombre={comercio.nombre} version={editor.catalogVersion} imageVersion={imageVersion} onCreateProduct={editor.onCreateProduct} /> : <section className="business-card"><h2>Productos de {comercio.nombre}</h2>
-            {comercio.products?.length ? <div className="business-services-grid">{comercio.products.map((product) => <article className="business-service business-product" key={product.id}><ProductPhoto slug={comercio.slug} product={product} version={imageVersion} className="product-photo-large" /><h3>{product.nombre}</h3><ProductDetails product={product} />{product.descripcion && <p>{product.descripcion}</p>}<strong className="business-product-price">{formatPrice(product.precio)} <small>ARS</small></strong><Button icon={<WhatsAppOutlined />} href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hola ${comercio.nombre}, quisiera consultar por el producto: ${productTitle(product)}.`)}`} target="_blank" rel="noreferrer">Consultar producto</Button></article>)}</div> : <div className="business-section-empty"><Empty image={<ShoppingOutlined />} description={<p>Todavía no hay productos publicados. Podés consultar disponibilidad y precios directamente con el lubricentro.</p>}><Button type="primary" icon={<WhatsAppOutlined />} href={productContact} target="_blank" rel="noreferrer">Consultar productos</Button></Empty></div>}
-          </section>)}
+          {tab === 'productos' && (editor ? <ProfileProducts slug={comercio.slug} nombre={comercio.nombre} version={editor.catalogVersion} imageVersion={imageVersion} onCreateProduct={editor.onCreateProduct} /> : <PublicProducts products={comercio.products ?? []} slug={comercio.slug} nombre={comercio.nombre} whatsappNumber={whatsappNumber} imageVersion={imageVersion} />)}
           {tab === 'servicios' && (editor ? <ServiceSettings slug={comercio.slug} version={editor.catalogVersion} onAdd={() => editor.onTabChange('servicios')} showActions={false} /> : <section className="business-card"><h2>Servicios de {comercio.nombre}</h2>
             {comercio.services?.length ? <div className="business-services-grid">{comercio.services.map((service) => <article className="business-service" key={service.id}><span className="business-card-icon" aria-hidden="true">{service.emoji || '🔧'}</span><h3>{service.nombre}</h3>{service.descripcion && <p>{service.descripcion}</p>}<Button icon={<WhatsAppOutlined />} href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hola ${comercio.nombre}, quisiera consultar por el servicio: ${service.nombre}.`)}`} target="_blank" rel="noreferrer">Consultar</Button></article>)}</div> : <div className="business-section-empty"><Empty image={<ToolOutlined />} description={<p>El comercio todavía no publicó sus servicios. Escribinos para conocer las opciones disponibles para tu vehículo.</p>}><Button type="primary" icon={<WhatsAppOutlined />} href={contact} target="_blank" rel="noreferrer">Consultar servicios</Button></Empty></div>}
           </section>)}

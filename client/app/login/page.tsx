@@ -4,7 +4,7 @@ import { getAdmin } from '../lib/admin-session';
 import LoginForm from './login-form';
 
 async function Login() {
-  if (await getAdmin()) redirect('/');
+  if (await getAdmin()) redirect('/admin');
   return <LoginForm />;
 }
 

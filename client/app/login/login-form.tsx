@@ -22,7 +22,7 @@ export default function LoginForm() {
       });
       const data = await response.json();
       if (!response.ok) { setError(data.message); return; }
-      router.replace('/');
+      router.replace('/admin');
       router.refresh();
     } catch { setError('No se pudo conectar. Intentá nuevamente.'); }
     finally { setLoading(false); }

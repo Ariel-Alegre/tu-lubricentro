@@ -60,7 +60,7 @@ const assert = require('node:assert/strict');
     assert.equal(await ev('document.querySelector(".tenant-service-modal #nombre").value'), 'Servicio hidratación');
     assert.equal(await ev('document.querySelector(".tenant-service-modal input[type=radio]:checked").value'), '🔋');
     await api('/api/admin/login', { email: 'root@example.test', password: 'root-test-password' });
-    await navigate('/', '[...document.querySelectorAll("button")].some(x=>x.textContent.includes("Nuevo lubricentro")&&Object.keys(x).some(k=>k.startsWith("__reactProps")))');
+    await navigate('/admin', '[...document.querySelectorAll("button")].some(x=>x.textContent.includes("Nuevo lubricentro")&&Object.keys(x).some(k=>k.startsWith("__reactProps")))');
     await ev('[...document.querySelectorAll("button")].find(x=>x.textContent.includes("Nuevo lubricentro")).click()');
     await wait('document.querySelector(".ant-drawer #nombre")?.getBoundingClientRect().width>0');
     await ev('document.querySelector(".ant-drawer-close").click()');

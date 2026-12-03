@@ -1,0 +1,14 @@
+.public-products-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, .65fr) minmax(150px, .65fr); gap: 14px; margin-top: 22px; }
+.public-products-controls label { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: #334155; font-size: 13px; font-weight: 500; }
+.public-products-controls .ant-select { width: 100%; }
+.public-products-results { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.public-products-results p { color: #64748b; margin: 0; font-size: 13px; }
+.public-products .business-services-grid { margin-top: 16px; }
+.public-products .ant-empty { margin-top: 28px; }
+@media (max-width: 900px) {
+  .public-products-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .public-products-search { grid-column: 1 / -1; }
+}
+@media (max-width: 380px) {
+  .public-products-controls { grid-template-columns: minmax(0, 1fr); }
+}

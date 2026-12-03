@@ -90,6 +90,15 @@ async function transaction(work) {
 }
 
 module.exports = {
+  async publicDirectory({ query = '', page = 1 } = {}) {
+    const db = await database();
+    const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+    const where = "estado='Activo' AND (nombre ILIKE $1 OR ciudad ILIKE $1 OR provincia ILIKE $1)";
+    const total = Number((await db.query(`SELECT COUNT(*) AS total FROM panel_lubricentros WHERE ${where}`, [pattern])).rows[0].total);
+    const rows = (await db.query(`SELECT nombre, slug, ciudad, provincia, (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile"
+      FROM panel_lubricentros WHERE ${where} ORDER BY LOWER(nombre), slug LIMIT 12 OFFSET $2`, [pattern, (page - 1) * 12])).rows;
+    return { rows, total, page, pageSize: 12 };
+  },
   async savePhone(account, telefono) {
     return (await (await database()).query(`UPDATE panel_lubricentros SET telefono=$1
       WHERE id=$2 AND estado='Activo' AND auth_version=$3 RETURNING ${PUBLIC_COLUMNS}`, [telefono, account.id, account.auth_version])).rows[0];

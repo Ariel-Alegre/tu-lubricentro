@@ -20,7 +20,7 @@ const sharp = require('sharp');
     const tenant = await (await req('/api/tenant/login', 'POST', { email: 'el-cano@example.test', password: '123456' })).json();
     await call('Page.navigate', { url: 'http://localhost:3102/login' }); await wait('Boolean(document.querySelector("form"))');
     await ev(`(async()=>{const r=await fetch('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'root@example.test',password:'root-test-password'})});if(!r.ok)throw Error('login root')})()`);
-    await call('Page.navigate', { url: 'http://localhost:3102/' }); await wait('document.querySelectorAll(".desktopTable .ant-table-row").length===2');
+    await call('Page.navigate', { url: 'http://localhost:3102/admin' }); await wait('document.querySelectorAll(".desktopTable .ant-table-row").length===2');
     await ev('window.__rootLive="same-document"');
     const data = { nombre: 'Negocio en vivo', slug: 'negocio-en-vivo', email: 'negocio@example.test', telefono: '1144445555', direccion: 'Calle 123', ciudad: 'Buenos Aires', provincia: 'Buenos Aires', responsable: 'Responsable', password: '123456' };
     let response = await req('/api/admin/lubricentros', 'POST', data, root.token); assert.equal(response.status, 201); const business = await response.json();

@@ -3,6 +3,14 @@ const store = require('../lubricentros-store');
 const { validSlug } = require('../slug');
 const router = Router();
 const { readImage } = require('../image-upload');
+router.get('/', async (req, res) => {
+  const query = req.query.q ?? '';
+  const page = req.query.page ?? '1';
+  if (typeof query !== 'string' || query.length > 100 || typeof page !== 'string' || !/^[1-9]\d{0,5}$/.test(page)) return res.status(400).json({ message: 'Búsqueda o página inválida' });
+  try {
+    res.set('Cache-Control', 'no-store').json(await store.publicDirectory({ query: query.trim(), page: Number(page) }));
+  } catch { res.status(503).json({ message: 'No se pudieron consultar los lubricentros' }); }
+});
 router.get('/:slug/images/:kind', async (req, res) => {
   if (!validSlug(req.params.slug) || !['cover', 'profile'].includes(req.params.kind)) return res.sendStatus(404);
   try {
