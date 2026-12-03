@@ -6,6 +6,7 @@ const { publishProfileChange } = require('../realtime');
 const { receiveImage, convertImage, cleanup } = require('../image-upload');
 const router = Router({ mergeParams: true });
 const { normalizeProductDetails } = require('../product-details');
+const { normalizeProductPricing } = require('../product-pricing');
 router.use(requireTenant);
 const validId = (id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
@@ -16,8 +17,8 @@ router.get('/', async (req, res) => {
 
 async function save(req, res) {
   const { nombre, descripcion = '', precio, stock, barcode } = req.body || {};
-  let details;
-  try { details = normalizeProductDetails(req.body || {}); }
+  let details, pricing;
+  try { details = normalizeProductDetails(req.body || {}); pricing = normalizeProductPricing(req.body || {}); }
   catch (error) { return res.status(400).json({ message: error.message }); }
   if (barcode !== undefined && (typeof barcode !== 'string' || (barcode.trim() && !/^[A-Za-z0-9._/-]{1,64}$/.test(barcode.trim())))) return res.status(400).json({ message: 'Usá un código de hasta 64 letras, números, puntos, guiones o barras' });
   if (typeof nombre !== 'string' || !nombre.trim() || nombre.length > 120 || typeof descripcion !== 'string' || descripcion.length > 1000) return res.status(400).json({ message: 'Ingresá un nombre de hasta 120 caracteres y una descripción de hasta 1000' });
@@ -25,7 +26,7 @@ async function save(req, res) {
   if (req.params.id && !validId(req.params.id)) return res.status(400).json({ message: 'Identificador inválido' });
   if (stock !== undefined && (typeof stock !== 'number' || !Number.isInteger(stock) || stock < 0 || stock > 2147483647)) return res.status(400).json({ message: 'Ingresá un stock válido: unidades enteras entre 0 y 2147483647' });
   try {
-    const data = { nombre: nombre.trim(), descripcion: descripcion.trim(), precio: String(precio), ...details };
+    const data = { nombre: nombre.trim(), descripcion: descripcion.trim(), precio: String(precio), ...details, ...pricing };
     if (barcode !== undefined) data.barcode = barcode.trim().toUpperCase();
     if (stock !== undefined) data.stock = stock;
     else if (!req.params.id) data.stock = 0;

@@ -74,6 +74,17 @@ test('productos aislados por comercio, precios válidos y catálogo público', a
     response = await req('el-cano', 'DELETE', undefined, product.id); assert.equal(response.status, 200);
     assert.equal(objects.size, 0, 'elimina la foto al borrar el producto');
     response = await req('el-cano'); assert.deepEqual(await response.json(), []);
+    response = await req('el-cano', 'POST', { nombre: 'Con ganancia', precio: '1', costo: '1000', porcentaje: '50' });
+    assert.equal(response.status, 201); const priced = await response.json();
+    assert.equal(priced.precio, '1500.00', 'el servidor calcula el precio sin confiar en el enviado');
+    assert.equal(priced.costo, '1000'); assert.equal(priced.porcentaje, '50');
+    response = await req('el-cano', 'PUT', { nombre: 'Con ganancia', precio: '1', costo: '2000', porcentaje: '25' }, priced.id);
+    assert.equal(response.status, 200); assert.equal((await response.json()).precio, '2500.00');
+    for (const pricing of [{ costo: '-1', porcentaje: '50' }, { costo: '10' }, { costo: '10', porcentaje: '-1' }, { costo: '9999999999.99', porcentaje: '50' }]) {
+      assert.equal((await req('el-cano', 'PUT', { nombre: 'Inválido', precio: '1', ...pricing }, priced.id)).status, 400);
+    }
+    response = await req('el-cano', 'PUT', { nombre: 'Manual', precio: '900', costo: null, porcentaje: null }, priced.id);
+    const manual = await response.json(); assert.equal(response.status, 200); assert.equal(manual.precio, '900'); assert.equal(manual.costo, null);
     accounts[0].estado = 'Inactivo'; response = await req('el-cano', 'POST', { nombre: 'No permitido', precio: '1' }); assert.equal(response.status, 403);
   } finally { server.close(); Object.assign(store, originals); Object.assign(bucket, bucketOriginals); }
 });

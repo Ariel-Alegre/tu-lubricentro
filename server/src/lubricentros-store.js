@@ -69,6 +69,8 @@ async function database() {
     ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS marca TEXT NOT NULL DEFAULT '';
     ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS modelo TEXT NOT NULL DEFAULT '';
     ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS compatibilidad TEXT NOT NULL DEFAULT '';
+    ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS costo NUMERIC(12,2) CHECK (costo >= 0);
+    ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS porcentaje NUMERIC(6,2) CHECK (porcentaje >= 0);
     CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_productos_barcode_unique ON lubricentro_productos(lubricentro_id, barcode) WHERE barcode <> '';
     ${customers.schema}
     ${sales.schema}
@@ -80,7 +82,7 @@ async function database() {
 }
 
 const PUBLIC_COLUMNS = 'id, nombre, slug, email, telefono, direccion, ciudad, provincia, responsable, estado, opening_hours AS "openingHours", temporarily_closed AS "temporarilyClosed", google_reviews_url AS "reviewsUrl", google_maps_url AS "mapsUrl", fecha_alta AS "fechaAlta", (cover_image_key IS NOT NULL OR cover_image IS NOT NULL) AS "hasCover", (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile"';
-const PRODUCT_COLUMNS = 'id, nombre, descripcion, precio, stock, barcode, marca, modelo, compatibilidad, image_key IS NOT NULL AS "hasImage"';
+const PRODUCT_COLUMNS = 'id, nombre, descripcion, precio, stock, barcode, marca, modelo, compatibilidad, costo, porcentaje, image_key IS NOT NULL AS "hasImage"';
 
 async function transaction(work) {
   const client = await (await database()).connect();
@@ -135,9 +137,9 @@ module.exports = {
   },
   async createProduct(account, data) {
     const { randomUUID } = require('crypto');
-    return (await (await database()).query(`INSERT INTO lubricentro_productos (id, lubricentro_id, nombre, descripcion, precio, stock, barcode, marca, modelo, compatibilidad)
-      SELECT $1, id, $2, $3, $4, $7, $8, $9, $10, $11 FROM panel_lubricentros WHERE id=$5 AND estado='Activo' AND auth_version=$6
-      RETURNING ${PRODUCT_COLUMNS}`, [randomUUID(), data.nombre, data.descripcion, data.precio, account.id, account.auth_version, data.stock ?? 0, data.barcode ?? '', data.marca ?? '', data.modelo ?? '', data.compatibilidad ?? ''])).rows[0];
+    return (await (await database()).query(`INSERT INTO lubricentro_productos (id, lubricentro_id, nombre, descripcion, precio, stock, barcode, marca, modelo, compatibilidad, costo, porcentaje)
+      SELECT $1, id, $2, $3, $4, $7, $8, $9, $10, $11, $12, $13 FROM panel_lubricentros WHERE id=$5 AND estado='Activo' AND auth_version=$6
+      RETURNING ${PRODUCT_COLUMNS}`, [randomUUID(), data.nombre, data.descripcion, data.precio, account.id, account.auth_version, data.stock ?? 0, data.barcode ?? '', data.marca ?? '', data.modelo ?? '', data.compatibilidad ?? '', data.costo ?? null, data.porcentaje ?? null])).rows[0];
   },
   async importProducts(account, products) {
     return transaction(async (client) => {
@@ -159,9 +161,9 @@ module.exports = {
     });
   },
   async updateProduct(account, id, data) {
-    return (await (await database()).query(`UPDATE lubricentro_productos p SET nombre=$1, descripcion=$2, precio=$3, stock=COALESCE($7, p.stock), barcode=COALESCE($8, p.barcode), marca=COALESCE($9, p.marca), modelo=COALESCE($10, p.modelo), compatibilidad=COALESCE($11,p.compatibilidad) FROM panel_lubricentros l
+    return (await (await database()).query(`UPDATE lubricentro_productos p SET nombre=$1, descripcion=$2, precio=$3, stock=COALESCE($7, p.stock), barcode=COALESCE($8, p.barcode), marca=COALESCE($9, p.marca), modelo=COALESCE($10, p.modelo), compatibilidad=COALESCE($11,p.compatibilidad), costo=CASE WHEN $14 THEN $12::numeric ELSE p.costo END, porcentaje=CASE WHEN $14 THEN $13::numeric ELSE p.porcentaje END FROM panel_lubricentros l
       WHERE p.id=$4 AND p.lubricentro_id=$5 AND l.id=p.lubricentro_id AND l.estado='Activo' AND l.auth_version=$6
-      RETURNING p.id, p.nombre, p.descripcion, p.precio, p.stock, p.barcode, p.marca, p.modelo, p.compatibilidad, p.image_key IS NOT NULL AS "hasImage"`, [data.nombre, data.descripcion, data.precio, id, account.id, account.auth_version, data.stock ?? null, data.barcode ?? null, data.marca ?? null, data.modelo ?? null, data.compatibilidad ?? null])).rows[0];
+      RETURNING p.id, p.nombre, p.descripcion, p.precio, p.stock, p.barcode, p.marca, p.modelo, p.compatibilidad, p.costo, p.porcentaje, p.image_key IS NOT NULL AS "hasImage"`, [data.nombre, data.descripcion, data.precio, id, account.id, account.auth_version, data.stock ?? null, data.barcode ?? null, data.marca ?? null, data.modelo ?? null, data.compatibilidad ?? null, data.costo ?? null, data.porcentaje ?? null, data.costo !== undefined])).rows[0];
   },
   async deleteProduct(account, id) {
     return (await (await database()).query(`DELETE FROM lubricentro_productos p USING panel_lubricentros l
