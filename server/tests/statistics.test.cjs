@@ -43,6 +43,10 @@ test('estadísticas: fechas inclusivas en Argentina, importes exactos, pendiente
     assert.equal(result.topProducts[1].nombre, 'Filtro eliminado');
     const empty = await store.statistics(own.id, normalizePeriod('2028-02-01', '2028-02-29')); assert.equal(Number(empty.summary.income), 0); assert.equal(empty.series.length, 29); assert.deepEqual(empty.payments, []);
     const long = await store.statistics(own.id, normalizePeriod('2026-01-01', '2026-12-31')); assert.equal(long.grouping, 'month'); assert.equal(long.series.length, 12);
+    await db.query('INSERT INTO lubricentro_ventas (id,lubricentro_id,solicitud_id,request_hash,fecha,total,metodo_pago,items) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)', [randomUUID(), own.id, randomUUID(), 'manual', '2028-03-01T12:00:00Z', '1500.50', 'efectivo', JSON.stringify([{ type: 'service', serviceId: randomUUID(), nombre: 'Mano de obra', precio: '1500.50', cantidad: 1, subtotal: '1500.50' }])]);
+    const manualStats = await store.statistics(own.id, normalizePeriod('2028-03-01', '2028-03-01'));
+    assert.equal(manualStats.summary.sales, '1500.50'); assert.equal(manualStats.summary.income, '1500.50');
+    assert.equal(manualStats.summary.units, 0); assert.deepEqual(manualStats.topProducts, [], 'los servicios manuales no cuentan como unidades de productos');
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve)); const base = `http://127.0.0.1:${server.address().port}`;
     const token = signAccount(await store.findAccountById(own.id));
     const req = (query, auth = token, slug = 'el-cano') => fetch(`${base}/api/tenant/${slug}/statistics?${query}`, { headers: auth ? { Authorization: `Bearer ${auth}` } : {} });

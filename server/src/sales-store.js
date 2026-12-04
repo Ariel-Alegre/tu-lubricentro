@@ -20,15 +20,23 @@ const schema = `CREATE TABLE IF NOT EXISTS lubricentro_ventas (
 CREATE INDEX IF NOT EXISTS lubricentro_ventas_fecha_idx ON lubricentro_ventas(lubricentro_id, fecha DESC, id DESC);`;
 
 function normalizeSale(body) {
-  if (!body || !uuid(body.solicitudId) || !paymentMethods.has(body.metodoPago) || !Array.isArray(body.items) || !body.items.length || body.items.length > 100) throw fail(400, 'Elegí productos y un método de pago válido');
+  if (!body || !uuid(body.solicitudId) || !paymentMethods.has(body.metodoPago) || !Array.isArray(body.items) || !body.items.length || body.items.length > 100) throw fail(400, 'Agregá productos o servicios y elegí un método de pago válido');
   const ids = new Set();
   const items = body.items.map((item) => {
+    if (item?.type === 'service') {
+      if (!uuid(item.serviceId) || typeof item.nombre !== 'string' || !item.nombre.trim() || item.nombre.length > 120 || !Number.isInteger(item.cantidad) || item.cantidad < 1 || item.cantidad > 1000000 || typeof item.precio !== 'string' || !/^\d{1,10}(\.\d{1,2})?$/.test(item.precio)) throw fail(400, 'Ingresá una descripción, cantidad e importe válidos para el servicio manual');
+      const serviceId = item.serviceId.toLowerCase();
+      if (ids.has(`service:${serviceId}`)) throw fail(400, 'Cada servicio debe aparecer una sola vez en la venta');
+      ids.add(`service:${serviceId}`);
+      return { type: 'service', serviceId, nombre: item.nombre.trim(), cantidad: item.cantidad, precio: money(cents(item.precio)) };
+    }
+    if (item?.type !== undefined && item.type !== 'product') throw fail(400, 'Tipo de ítem inválido');
     if (!item || !uuid(item.productId) || !Number.isInteger(item.cantidad) || item.cantidad < 1 || item.cantidad > 1000000 || typeof item.precio !== 'string' || !/^\d{1,10}(\.\d{1,2})?$/.test(item.precio)) throw fail(400, 'Revisá los productos, cantidades y precios de la venta');
     const productId = item.productId.toLowerCase();
     if (ids.has(productId)) throw fail(400, 'Cada producto debe aparecer una sola vez en la venta');
     ids.add(productId);
     return { productId, cantidad: item.cantidad, precio: money(cents(item.precio)) };
-  }).sort((a, b) => a.productId.localeCompare(b.productId));
+  }).sort((a, b) => (a.productId || `service:${a.serviceId}`).localeCompare(b.productId || `service:${b.serviceId}`));
   return { solicitudId: body.solicitudId.toLowerCase(), metodoPago: body.metodoPago, items };
 }
 
@@ -51,10 +59,15 @@ function methods({ database, transaction }) {
           const { request_hash, ...sale } = previous;
           return { sale, created: false };
         }
-        const products = (await client.query('SELECT id, nombre, barcode, marca, modelo, compatibilidad, precio, stock FROM lubricentro_productos WHERE lubricentro_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE', [account.id, data.items.map((item) => item.productId)])).rows;
-        if (products.length !== data.items.length) throw fail(409, 'Algún producto ya no está disponible en tu lubricentro. Revisá la venta.');
+        const productItems = data.items.filter((item) => item.type !== 'service');
+        const products = productItems.length ? (await client.query('SELECT id, nombre, barcode, marca, modelo, compatibilidad, precio, stock FROM lubricentro_productos WHERE lubricentro_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE', [account.id, productItems.map((item) => item.productId)])).rows : [];
+        if (products.length !== productItems.length) throw fail(409, 'Algún producto ya no está disponible en tu lubricentro. Revisá la venta.');
         let total = 0n;
         const items = data.items.map((item) => {
+          if (item.type === 'service') {
+            const subtotal = cents(item.precio) * BigInt(item.cantidad); total += subtotal;
+            return { ...item, subtotal: money(subtotal) };
+          }
           const product = products.find((p) => p.id === item.productId);
           if (product.stock < item.cantidad) throw fail(409, `Stock insuficiente para ${product.nombre}. Disponible: ${product.stock}.`);
           if (cents(product.precio) !== cents(item.precio)) throw fail(409, `Cambió el precio de ${product.nombre}. Actualizá los precios antes de confirmar.`);
@@ -62,7 +75,7 @@ function methods({ database, transaction }) {
           return { productId: product.id, nombre: product.nombre, barcode: product.barcode, marca: product.marca, modelo: product.modelo, compatibilidad: product.compatibilidad, precio: product.precio, cantidad: item.cantidad, subtotal: money(subtotal) };
         });
         if (total > 999999999999n) throw fail(400, 'El total de la venta supera el importe permitido');
-        for (const item of items) await client.query('UPDATE lubricentro_productos SET stock=stock-$1 WHERE lubricentro_id=$2 AND id=$3', [item.cantidad, account.id, item.productId]);
+        for (const item of items) if (item.type !== 'service') await client.query('UPDATE lubricentro_productos SET stock=stock-$1 WHERE lubricentro_id=$2 AND id=$3', [item.cantidad, account.id, item.productId]);
         const sale = (await client.query(`INSERT INTO lubricentro_ventas (id,lubricentro_id,solicitud_id,request_hash,total,metodo_pago,items) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb) RETURNING ${columns}`, [randomUUID(), account.id, data.solicitudId, hash, money(total), data.metodoPago, JSON.stringify(items)])).rows[0];
         return { sale, created: true };
       });

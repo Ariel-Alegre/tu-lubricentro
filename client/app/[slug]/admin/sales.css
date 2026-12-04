@@ -13,5 +13,18 @@
 .sales-total { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding-block: 24px; }
 .sales-total strong { font-size: 26px; color: #155fa0; overflow-wrap: anywhere; }
 .tenant-products-content > .ant-alert { margin-block: 16px; }
+.sales-cart .ant-card-head-wrapper { flex-wrap: wrap; gap: 10px; padding-block: 12px; }
+.sale-ticket-preview { padding: 20px 12px; background: #f2f5f9; border-radius: 10px; }
+.sale-ticket { width: 320px; max-width: 100%; margin: auto; padding: 20px; box-sizing: border-box; color: #172b3e; background: #fff; font: 13px Arial, sans-serif; overflow-wrap: anywhere; }
+.sale-ticket-header, .sale-ticket-footer { text-align: center; }
+.sale-ticket h2 { margin: 0 0 8px; font-size: 21px; }
+.sale-ticket p { margin: 5px 0; }
+.sale-ticket-meta { border-block: 1px dashed #aab7c4; padding-block: 10px; margin-block: 16px; }
+.sale-ticket-row { padding-block: 12px; border-bottom: 1px dashed #d1dae4; }
+.sale-ticket-row strong, .sale-ticket-row small { display: block; margin-bottom: 6px; }
+.sale-ticket-row small { color: #718096; }
+.sale-ticket-line, .sale-ticket-total { display: flex; justify-content: space-between; gap: 8px; }
+.sale-ticket-total { padding-block: 20px; font-size: 21px; font-weight: bold; }
+.sale-ticket-footer { border-top: 1px dashed #aab7c4; padding-top: 12px; font-size: 11px; }
 @media (max-width: 1200px) { .sales-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) { .sales-mobile-details { display: block; } .sales-catalog .sales-add-button { max-width: 130px; } }

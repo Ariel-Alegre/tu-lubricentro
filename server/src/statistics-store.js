@@ -47,6 +47,7 @@ function methods({ database }) {
             SUM((item->>'cantidad')::bigint) AS units, SUM((item->>'subtotal')::numeric) AS amount
           FROM sales s CROSS JOIN LATERAL jsonb_array_elements(s.items) AS entry(item)
           LEFT JOIN lubricentro_productos p ON p.id::text=item->>'productId' AND p.lubricentro_id=$1
+          WHERE COALESCE(item->>'type','product') <> 'service'
           GROUP BY item->>'productId'
         )
         SELECT jsonb_build_object(
