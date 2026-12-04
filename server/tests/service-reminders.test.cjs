@@ -25,12 +25,19 @@ test('WhatsApp: teléfonos, mensaje personalizado y enlace sin envío automátic
   for (const phone of ['', '123', 'teléfono inválido', '+12345678901234567890']) assert.equal(customerWhatsAppNumber(phone), null);
   const vehicle = { nombre: 'Juan Pérez', telefono: '1161361408', patente: 'AB123CD', marca: 'Ford', modelo: 'Fiesta', ultimaVisita: '2026-01-31' };
   const link = new URL(customerWhatsAppLink(vehicle, 'El Cano'));
-  assert.equal(link.hostname, 'wa.me'); assert.equal(link.pathname, '/5491161361408');
+  assert.equal(link.hostname, 'api.whatsapp.com'); assert.equal(link.pathname, '/send'); assert.equal(link.searchParams.get('phone'), '5491161361408');
   const message = link.searchParams.get('text');
   for (const text of ['Juan Pérez', 'El Cano', 'AB123CD', 'Ford Fiesta', '31/01/2026']) assert.ok(message.includes(text));
   assert.ok(message.startsWith('Hola, Juan Pérez 👋'));
   assert.ok(message.includes('🚗 *Tu vehículo:* Ford Fiesta · AB123CD\n🔧 *Último servicio:* 31/01/2026'));
   assert.ok(message.endsWith('¡Gracias por confiar en nosotros! 🤝'));
+  assert.equal(message.includes('\uFFFD'), false, 'no genera caracteres de reemplazo');
+  for (const emoji of ['\u{1F44B}', '\u{1F697}', '\u{1F527}', '\u{1F4C5}', '\u{1F91D}']) {
+    assert.ok(link.href.includes(encodeURIComponent(emoji)), 'conserva el emoji en UTF-8 dentro del enlace');
+    assert.ok(message.includes(emoji), 'recupera el emoji original al decodificar una sola vez');
+  }
+  assert.equal(link.href.includes('%EF%BF%BD'), false);
+  assert.equal(link.href.includes('%25F0'), false, 'no codifica dos veces los emojis');
   assert.equal(message.includes('6 meses'), false, 'el contacto es independiente del vencimiento');
   const normal = new URL(customerWhatsAppLink({ ...vehicle, nombre: '', ultimaVisita: '2026-11-30' }, 'El Cano')).searchParams.get('text');
   assert.ok(normal.startsWith('Hola 👋 Te escribimos')); assert.ok(normal.includes('30/11/2026')); assert.equal(normal.includes('6 meses'), false);
