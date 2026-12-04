@@ -10,12 +10,12 @@ import './trial.css';
 export const metadata = pageMetadata('/prueba-gratis');
 
 const features = [
-  { icon: <CarOutlined />, title: 'Clientes y servicios', text: 'Registrá cada vehículo una vez y encontralo por patente. Guardá sus atenciones, kilometraje y productos utilizados.' },
+  { icon: <CarOutlined />, title: 'Clientes y servicios', text: 'Registrá cada vehículo una vez y encontralo por patente. Guardá sus servicios, kilometraje y productos utilizados.' },
   { icon: <TagsOutlined />, title: 'Productos y stock', text: 'Organizá tu catálogo con marca, referencia y compatibilidad. Buscá por código de barras e importá o exportá en Excel.' },
   { icon: <ShoppingCartOutlined />, title: 'Ventas y cobros', text: 'Armá ventas, registrá el importe y el medio de pago, y actualizá el stock al vender.' },
   { icon: <BarChartOutlined />, title: 'Estadísticas del negocio', text: 'Revisá ventas e ingresos y filtrá por fechas para conocer cómo va tu lubricentro.' },
   { icon: <ShopOutlined />, title: 'Tu propio perfil público', text: 'Mostrá servicios y productos con tu portada y logo. Compartí horarios, ubicación y contacto por WhatsApp.' },
-  { icon: <QrcodeOutlined />, title: 'Historial para tus clientes', text: 'Compartí o imprimí un QR para que cada cliente consulte las atenciones de su vehículo desde el celular.' },
+  { icon: <QrcodeOutlined />, title: 'Historial para tus clientes', text: 'Compartí o imprimí un QR para que cada cliente consulte los servicios de su vehículo desde el celular.' },
 ];
 
 export default function FreeTrialPage() {

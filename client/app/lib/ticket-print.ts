@@ -26,3 +26,26 @@ export function ticketPageRule(paper: TicketPaper, heightPixels: number) {
   const height = Math.max(40, Math.ceil(heightPixels * 25.4 / 96 + config.margin * 2 + 2));
   return `@page{size:${paper === 'a4' ? 'A4' : `${config.width}mm ${height}mm`};margin:${config.margin}mm}`;
 }
+
+export function customerQrPrintStyles(paper: TicketPaper) {
+  const config = ticketPapers[paper];
+  const width = paper === 'a4' ? 100 : config.width - config.margin * 2;
+  const qrSize = paper === '58' ? 48 : paper === '80' ? 64 : 78;
+  return `html,body{margin:0;padding:0;background:#fff;color:#000}
+  .customer-qr-print-sheet{box-sizing:border-box;width:${width}mm;max-width:100%;margin:0 auto;text-align:center;overflow-wrap:anywhere;font:${config.font}px Arial,sans-serif;line-height:1.5}
+  .qr-print-brand{display:block;font-size:${config.font - 1}px}
+  .customer-qr-print-sheet h1{margin:3mm 0;font-size:${config.heading}px;line-height:1.3}
+  .customer-qr-print-sheet h2{font-size:${config.font + 1}px;margin:3mm 0}
+  .customer-qr-print-sheet p{margin:2mm 0}
+  .qr-print-plate{box-sizing:border-box;display:inline-block;max-width:100%;font-size:${config.heading + 3}px;letter-spacing:.5mm;padding:1mm 2mm;border:1px solid #000}
+  .customer-qr-print-sheet .ant-qrcode{box-sizing:border-box;display:block;width:${qrSize}mm!important;height:${qrSize}mm!important;max-width:100%;padding:4mm!important;margin:2mm auto;background:#fff!important;border:0!important;border-radius:0!important;break-inside:avoid}
+  .customer-qr-print-sheet svg{display:block;width:100%;height:100%}
+  .qr-print-url{display:block;margin:3mm 0;font-size:${config.font - 1}px;overflow-wrap:anywhere}
+  .customer-qr-print-sheet small{display:block;font-size:${config.font - 1}px}`;
+}
+
+export function productLabelPrintStyles(paper: TicketPaper) {
+  const config = ticketPapers[paper];
+  return `.product-label-preview{box-sizing:border-box;display:block;width:${config.width - config.margin * 2}mm;max-width:100%;margin:0 auto;padding:0;border:0;background:#fff;color:#000;break-inside:avoid}
+  .product-label-preview svg{display:block;width:100%;max-width:100%;height:auto}`;
+}

@@ -85,7 +85,7 @@ export default function BusinessProfile({ comercio, editor, publicImageVersion =
 
       <div className="business-body">
         <aside className="business-sidebar">
-          <section className="business-card"><h2>Presentación</h2><p className="business-intro">Conocé {comercio.nombre} y encontrá toda la información para tu próxima visita.</p><div className="business-detail"><ShopOutlined /><div><strong>Servicio automotor</strong><span>Atención para tu vehículo</span></div></div>{information}</section>
+          <section className="business-card"><h2>Presentación</h2><p className="business-intro">Conocé {comercio.nombre} y encontrá toda la información para tu próxima visita.</p><div className="business-detail"><ShopOutlined /><div><strong>Servicio automotor</strong><span>Servicios para tu vehículo</span></div></div>{information}</section>
           {maps && <section className="business-card business-visit"><span className="business-card-icon"><EnvironmentOutlined /></span><h2>Vení a conocernos</h2><p>Encontrá nuestro lubricentro en Google Maps y elegí la mejor ruta para visitarnos.</p><Button block icon={<EnvironmentOutlined />} href={maps} target="_blank" rel="noopener noreferrer">Cómo llegar</Button></section>}
           <p className="business-powered">Un comercio en <strong>Tu Lubricentro</strong></p>
         </aside>

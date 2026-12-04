@@ -12,7 +12,7 @@ function plate(value) {
   return /^[A-Z0-9]{5,10}$/.test(normalized) ? normalized : null;
 }
 function error(res, cause) {
-  res.status(cause.status || (cause.code === '23505' ? 409 : 503)).json({ message: cause.status ? cause.message : cause.code === '23505' ? 'La patente o atención ya fue registrada' : 'No se pudieron guardar o consultar los clientes' });
+  res.status(cause.status || (cause.code === '23505' ? 409 : 503)).json({ message: cause.status ? cause.message : cause.code === '23505' ? 'La patente o el servicio ya están registrados' : 'No se pudieron guardar o consultar los clientes' });
 }
 function text(value, max, required = false) { return typeof value === 'string' && value.length <= max && (!required || Boolean(value.trim())); }
 function visit(body) {
@@ -70,7 +70,7 @@ router.post('/vehicles/:id/share', async (req, res) => {
   catch (cause) { error(res, cause); }
 });
 router.post('/vehicles/:id/visits/:visitId/payment', async (req, res) => {
-  if (!validId(req.params.id) || !validId(req.params.visitId)) return res.status(400).json({ message: 'Atención inválida' });
+  if (!validId(req.params.id) || !validId(req.params.visitId)) return res.status(400).json({ message: 'Servicio inválido' });
   try {
     const record = await store.payCustomerVisit(req.tenant, req.params.id, req.params.visitId, payment(req.body || {}, true));
     publishCustomersChange(req.tenant.id, record.id);

@@ -27,20 +27,20 @@ function IncomeChart({ data }: { data: Statistics }) {
   const cell = 800 / data.series.length;
   const stride = Math.max(1, Math.ceil(data.series.length / 7));
   return <>
-    <div className="stats-chart-legend"><span><i style={{ background: '#155fa0' }} />Ventas de productos</span><span><i style={{ background: '#0d9488' }} />Atenciones cobradas</span></div>
+    <div className="stats-chart-legend"><span><i style={{ background: '#155fa0' }} />Ventas de productos</span><span><i style={{ background: '#0d9488' }} />Servicios cobrados</span></div>
     {Number(data.summary.income) === 0 ? <Empty description="No hay ingresos registrados en este período" image={Empty.PRESENTED_IMAGE_SIMPLE} /> : <svg className="stats-income-chart" viewBox="0 0 900 290" role="img" aria-label={`Ingresos por ${data.grouping === 'day' ? 'día' : 'mes'} en pesos argentinos`}>
       {[0, 1, 2, 3, 4].map((tick) => <g key={tick}><line x1={70} x2={870} y1={230 - tick * 50} y2={230 - tick * 50} stroke="#e5eaf0" /><text x={60} y={235 - tick * 50} textAnchor="end">${compact(max * tick / 4)}</text></g>)}
       {data.series.map((point, index) => {
         const x = 70 + index * cell + cell * .15; const width = Math.max(1, cell * .7);
         const sales = Number(point.sales) / max * 200; const services = Number(point.services) / max * 200;
-        const description = `${label(point.date, data.grouping)} · Ventas: ${formatPrice(point.sales)} · Atenciones: ${formatPrice(point.services)}`;
+        const description = `${label(point.date, data.grouping)} · Ventas: ${formatPrice(point.sales)} · Servicios: ${formatPrice(point.services)}`;
         return <g key={point.date} tabIndex={0} aria-label={description}><title>{description}</title><rect x={x} y={230 - sales} width={width} height={sales} fill="#155fa0" rx={2} /><rect x={x} y={230 - sales - services} width={width} height={services} fill="#0d9488" rx={2} />{(index % stride === 0 || index === data.series.length - 1) && <text x={x + width / 2} y={255} textAnchor="middle">{label(point.date, data.grouping)}</text>}</g>;
       })}
     </svg>}
     <details className="stats-data-details"><summary>Ver datos del gráfico</summary><Table rowKey="date" size="small" pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={data.series} scroll={{ x: 500 }} columns={[
       { title: data.grouping === 'day' ? 'Día' : 'Mes', dataIndex: 'date', render: (value: string) => label(value, data.grouping) },
       { title: 'Ventas', dataIndex: 'sales', render: (value: string) => formatPrice(value) },
-      { title: 'Atenciones cobradas', dataIndex: 'services', render: (value: string) => formatPrice(value) },
+      { title: 'Servicios cobrados', dataIndex: 'services', render: (value: string) => formatPrice(value) },
     ]} /></details>
   </>;
 }
@@ -88,12 +88,12 @@ export default function StatisticsPanel() {
   }
   const summary = data?.summary;
   const cards = summary ? [
-    { key: 'income', label: 'Ingresos registrados', value: formatPrice(summary.income), note: 'Ventas + atenciones cobradas', icon: <DollarOutlined />, featured: true },
+    { key: 'income', label: 'Ingresos registrados', value: formatPrice(summary.income), note: 'Ventas + servicios cobrados', icon: <DollarOutlined />, featured: true },
     { key: 'sales', label: 'Ventas de productos', value: formatPrice(summary.sales), note: `${summary.salesCount} ventas confirmadas`, icon: <ShoppingCartOutlined /> },
-    { key: 'services', label: 'Atenciones cobradas', value: formatPrice(summary.services), note: `${summary.paidServicesCount} cobradas · ${summary.servicesCount} realizadas`, icon: <ToolOutlined /> },
+    { key: 'services', label: 'Servicios cobrados', value: formatPrice(summary.services), note: `${summary.paidServicesCount} cobrados · ${summary.servicesCount} realizados`, icon: <ToolOutlined /> },
     { key: 'units', label: 'Productos vendidos', value: summary.units.toLocaleString('es-AR'), note: 'Unidades vendidas en mostrador', icon: <ShoppingOutlined /> },
     { key: 'average', label: 'Promedio por venta', value: formatPrice(summary.averageSale), note: 'Importe medio por venta de productos', icon: <BarChartOutlined /> },
-    { key: 'pending', label: 'Atenciones pendientes', value: formatPrice(summary.pending), note: `${summary.pendingCount} pendientes${summary.unpricedCount ? ` · ${summary.unpricedCount} sin importe` : ''}`, icon: <CalendarOutlined /> },
+    { key: 'pending', label: 'Servicios pendientes', value: formatPrice(summary.pending), note: `${summary.pendingCount} pendientes${summary.unpricedCount ? ` · ${summary.unpricedCount} sin importe` : ''}`, icon: <CalendarOutlined /> },
   ] : [];
   return <div className="tenant-products-page business-page business-page-editor">
     <header className="business-topbar"><div className="business-topbar-inner"><div className="business-platform-brand"><Button className="business-mobile-menu-button" type="text" icon={<MenuOutlined />} aria-label="Abrir menú administrativo" onClick={onOpenMenu} /><Image src="/tu-lubricentro-logo.png" alt="" width={36} height={36} /><strong>Tu Lubricentro</strong></div><div className="business-editor-top-actions"><Link href={`/${tenant.slug}`} target="_blank" className="business-admin-link"><EyeOutlined /><span>Ver perfil público</span></Link><Button icon={<LogoutOutlined />} onClick={onLogout}>Salir</Button></div></div></header>
@@ -108,7 +108,7 @@ export default function StatisticsPanel() {
         <Card className="stats-products" title="Productos más vendidos" extra={<Tag>Top 10</Tag>}><Table rowKey="id" size="small" dataSource={data.topProducts} pagination={false} scroll={{ x: 500 }} locale={{ emptyText: 'No hay ventas de productos en este período' }} columns={[
           { title: 'Producto', dataIndex: 'nombre' }, { title: 'Unidades', dataIndex: 'units', render: (value: number) => value.toLocaleString('es-AR') }, { title: 'Importe vendido', dataIndex: 'amount', render: (value: string) => formatPrice(value) },
         ]} /></Card>
-        <p className="stats-note">Las ventas se agrupan por fecha de venta y las atenciones por fecha del servicio. Solo las atenciones con un método de pago registrado suman ingresos; las pendientes se muestran aparte. Los importes no descuentan costos.</p>
+        <p className="stats-note">Las ventas se agrupan por fecha de venta y los servicios por fecha del servicio. Solo los servicios con un método de pago registrado suman ingresos; los pendientes se muestran aparte. Los importes no descuentan costos.</p>
       </>}
     </main>
   </div>;

@@ -74,11 +74,11 @@ function methods({ database, transaction }) {
       return transaction(async (client) => {
         await authorized(client, account);
         const current = (await client.query(`SELECT monto, metodo_pago AS "metodoPago" FROM lubricentro_atenciones WHERE lubricentro_id=$1 AND vehiculo_id=$2 AND id=$3 FOR UPDATE`, [account.id, vehicleId, visitId])).rows[0];
-        if (!current) throw fail(404, 'Atención no encontrada');
+        if (!current) throw fail(404, 'Servicio no encontrado');
         if (current.metodoPago) {
-          if (current.monto !== payment.monto || current.metodoPago !== payment.metodoPago) throw fail(409, 'Esta atención ya tiene un pago registrado');
+          if (current.monto !== payment.monto || current.metodoPago !== payment.metodoPago) throw fail(409, 'Este servicio ya tiene un pago registrado');
         } else {
-          if (current.monto !== null && current.monto !== payment.monto) throw fail(409, 'El monto no coincide con el importe de la atención. Actualizá el historial.');
+          if (current.monto !== null && current.monto !== payment.monto) throw fail(409, 'El monto no coincide con el importe del servicio. Actualizá el historial.');
           await client.query(`UPDATE lubricentro_atenciones SET monto=$1, metodo_pago=$2 WHERE lubricentro_id=$3 AND vehiculo_id=$4 AND id=$5`, [payment.monto, payment.metodoPago, account.id, vehicleId, visitId]);
         }
         return detail(client, account.id, vehicleId);
@@ -107,7 +107,7 @@ function methods({ database, transaction }) {
           if (vehicle.patente !== data.patente) throw fail(409, 'La solicitud ya corresponde a otro vehículo');
           return vehicle;
         }
-        if ((await client.query(`SELECT id FROM lubricentro_vehiculos WHERE lubricentro_id=$1 AND patente=$2`, [account.id, data.patente])).rowCount) throw fail(409, 'Esta patente ya está registrada. Buscala para agregar una nueva atención.');
+        if ((await client.query(`SELECT id FROM lubricentro_vehiculos WHERE lubricentro_id=$1 AND patente=$2`, [account.id, data.patente])).rowCount) throw fail(409, 'Esta patente ya está registrada. Buscala para agregar un nuevo servicio.');
         let customerId = data.clienteId;
         if (customerId) {
           if (!(await client.query(`SELECT id FROM lubricentro_clientes WHERE lubricentro_id=$1 AND id=$2`, [account.id, customerId])).rowCount) throw fail(404, 'Cliente no encontrado');

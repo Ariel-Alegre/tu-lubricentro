@@ -5,6 +5,10 @@
 .product-label-preview { text-align: center; display: inline-block; background: #fff; color: #000; border: 1px dashed #aaa; padding: 12px; }
 .product-label-preview strong { display: block; }
 .product-label-preview svg { display: block; }
+.product-label-paper { display: grid; gap: 8px; margin-top: 16px; }
+.product-label-paper > label { font-weight: 600; }
+.product-label-paper > .ant-select { width: 100%; min-width: 0; }
+.product-label-paper > p { margin: 0; color: #718096; font-size: 12px; line-height: 1.5; }
 .tenant-excel { margin-bottom: 24px; }
 .tenant-excel > .ant-alert { margin-top: 16px; }
 .tenant-products-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
