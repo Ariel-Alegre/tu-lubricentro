@@ -28,9 +28,12 @@ test('WhatsApp: teléfonos, mensaje personalizado y enlace sin envío automátic
   assert.equal(link.hostname, 'wa.me'); assert.equal(link.pathname, '/5491161361408');
   const message = link.searchParams.get('text');
   for (const text of ['Juan Pérez', 'El Cano', 'AB123CD', 'Ford Fiesta', '31/01/2026']) assert.ok(message.includes(text));
+  assert.ok(message.startsWith('Hola, Juan Pérez 👋'));
+  assert.ok(message.includes('🚗 *Tu vehículo:* Ford Fiesta · AB123CD\n🔧 *Último servicio:* 31/01/2026'));
+  assert.ok(message.endsWith('¡Gracias por confiar en nosotros! 🤝'));
   assert.equal(message.includes('6 meses'), false, 'el contacto es independiente del vencimiento');
   const normal = new URL(customerWhatsAppLink({ ...vehicle, nombre: '', ultimaVisita: '2026-11-30' }, 'El Cano')).searchParams.get('text');
-  assert.ok(normal.startsWith('Hola, te escribimos')); assert.ok(normal.includes('30/11/2026')); assert.equal(normal.includes('6 meses'), false);
+  assert.ok(normal.startsWith('Hola 👋 Te escribimos')); assert.ok(normal.includes('30/11/2026')); assert.equal(normal.includes('6 meses'), false);
   assert.ok(customerWhatsAppLink({ ...vehicle, ultimaVisita: null }, 'El Cano'), 'permite contactar incluso sin servicios previos');
   assert.equal(customerWhatsAppLink({ ...vehicle, telefono: '' }, 'El Cano'), null);
 });

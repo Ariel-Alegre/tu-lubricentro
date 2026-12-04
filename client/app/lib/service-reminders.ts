@@ -43,8 +43,9 @@ export function customerWhatsAppLink(vehicle: Vehicle & { visitas?: { fecha: str
   const phone = customerWhatsAppNumber(vehicle.telefono);
   if (!phone) return null;
   const last = lastServiceDate(vehicle);
-  const greeting = `Hola${vehicle.nombre.trim() ? ` ${vehicle.nombre.trim()}` : ''}, te escribimos de ${businessName}.`;
-  const car = `${[vehicle.marca, vehicle.modelo].filter(Boolean).join(' ')}${vehicle.marca || vehicle.modelo ? ' · ' : ''}patente ${vehicle.patente}`;
-  const detail = `Te contactamos por tu vehículo (${car}).${parseDay(last) ? ` El último servicio registrado fue el ${formatDay(last!)}.` : ''}`;
-  return `https://wa.me/${phone}?text=${encodeURIComponent(`${greeting}\n\n${detail}\n\nEstamos a disposición para cualquier consulta o para coordinar tu próximo servicio.`)}`;
+  const greeting = `Hola${vehicle.nombre.trim() ? `, ${vehicle.nombre.trim()}` : ''} 👋 Te escribimos de *${businessName}*.`;
+  const car = `${[vehicle.marca, vehicle.modelo].filter(Boolean).join(' ')}${vehicle.marca || vehicle.modelo ? ' · ' : ''}${vehicle.patente}`;
+  const details = [`🚗 *Tu vehículo:* ${car}`, ...(parseDay(last) ? [`🔧 *Último servicio:* ${formatDay(last!)}`] : [])].join('\n');
+  const message = `${greeting}\n\n${details}\n\nEstamos a disposición para cualquier consulta o para coordinar tu próximo servicio. 📅\n\n¡Gracias por confiar en nosotros! 🤝`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
