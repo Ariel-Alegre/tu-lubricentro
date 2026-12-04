@@ -73,6 +73,8 @@
 .sales-history-date strong { color: #425970; font-size: 13px; font-weight: 500; }
 .sales-history-date small { font-size: 11px; color: #91a0b1; }
 .sales-state-button .ant-tag { margin: 0; }
+.sales-history-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; white-space: nowrap; }
+.sales-history-actions > .ant-tag { margin: 0; }
 .sales-state-button .anticon { color: #7c8b9e; font-size: 12px; }
 .sales-state-info { margin-top: 20px; }
 .sales-method-planned { display: block; margin-top: 4px; color: #7c8b9e; font-size: 11px; }

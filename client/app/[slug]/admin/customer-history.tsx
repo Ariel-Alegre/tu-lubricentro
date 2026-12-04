@@ -1,10 +1,10 @@
 import { Button, Empty, Tag } from 'antd';
-import { CalendarOutlined, CarOutlined, DashboardOutlined, FileTextOutlined, HistoryOutlined, PhoneOutlined, PlusOutlined, QrcodeOutlined, ShoppingOutlined } from '@ant-design/icons';
+import { CalendarOutlined, CarOutlined, DashboardOutlined, EditOutlined, FileTextOutlined, HistoryOutlined, PhoneOutlined, PlusOutlined, QrcodeOutlined, ShoppingOutlined } from '@ant-design/icons';
 import { visitDate, paymentLabel, amountInCents, type Visit, type VehicleHistory } from '../../lib/customers';
 import { formatPrice } from '../../lib/products';
 import './customer-history.css';
 
-export default function CustomerHistory({ history, onAdd, onCharge, onShare }: { history: VehicleHistory; onAdd: () => void; onCharge: (visit: Visit) => void; onShare: () => void }) {
+export default function CustomerHistory({ history, onAdd, onCharge, onShare, onEdit }: { history: VehicleHistory; onAdd: () => void; onCharge: (visit: Visit) => void; onShare: () => void; onEdit: () => void }) {
   const latest = history.visitas[0];
   const mileage = history.visitas.find((visit) => visit.kilometraje !== null)?.kilometraje;
   const vehicle = [history.marca, history.modelo].filter(Boolean).join(' ') || 'Vehículo registrado';
@@ -16,12 +16,12 @@ export default function CustomerHistory({ history, onAdd, onCharge, onShare }: {
     <section className="customer-summary" aria-label="Ficha del cliente y vehículo">
       <div className="history-identity">
         <span className="history-vehicle-icon"><CarOutlined /></span>
-        <div className="history-identity-copy"><span className="history-eyebrow">CLIENTE Y VEHÍCULO</span><h2>{history.nombre}</h2><p>{vehicle}</p></div>
+        <div className="history-identity-copy"><span className="history-eyebrow">CLIENTE Y VEHÍCULO</span><h2>{history.nombre || 'Sin nombre registrado'}</h2><p>{vehicle}</p></div>
         <Tag className="customer-plate">{history.patente}</Tag>
       </div>
       <div className="history-summary-actions">
         {history.telefono ? <a className="history-phone" href={`tel:${history.telefono.replace(/[^\d+]/g, '')}`}><PhoneOutlined /><span>{history.telefono}</span></a> : <span className="history-no-phone">Sin teléfono registrado</span>}
-        <div className="history-action-buttons"><Button type="primary" icon={<PlusOutlined />} onClick={onAdd}>Agregar servicio</Button><Button icon={<QrcodeOutlined />} onClick={onShare}>QR del cliente</Button></div>
+        <div className="history-action-buttons"><Button type="primary" icon={<PlusOutlined />} onClick={onAdd}>Agregar servicio</Button><Button icon={<EditOutlined />} onClick={onEdit}>Editar cliente</Button><Button icon={<QrcodeOutlined />} onClick={onShare}>QR del cliente</Button></div>
       </div>
     </section>
 

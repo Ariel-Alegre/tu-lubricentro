@@ -3,7 +3,7 @@ import { apiFetch as fetch } from '../../lib/static-api';
 import { ContentSkeleton } from '../../components/loading-view';
 import { Alert, AutoComplete, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
 import type { TableProps } from 'antd';
-import { CarOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined, ToolOutlined, UserOutlined, WalletOutlined } from '@ant-design/icons';
+import { CarOutlined, EditOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined, ToolOutlined, UserOutlined, WalletOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from '../../lib/static-navigation';
@@ -15,10 +15,15 @@ import CustomerHistory from './customer-history';
 import CustomerHistoryQR from './customer-history-qr';
 
 type Values = { patente?: string; nombre?: string; telefono?: string; marca?: string; modelo?: string; fecha: string; servicio: string; productos?: string[]; kilometraje?: number | null; observaciones?: string; monto: string; metodoPago: PaymentMethod | 'pendiente' };
+type CustomerEditValues = { nombre: string; telefono: string; patente: string; marca: string; modelo: string };
 export default function CustomersPanel({ slug, nombre, version, catalogVersion = 0, onOpenMenu, onLogout }: { slug: string; nombre: string; version: number; catalogVersion?: number; onOpenMenu: () => void; onLogout: () => void }) {
   const router = useRouter();
   const [form] = Form.useForm<Values>();
   const [paymentForm] = Form.useForm<{ monto: string; metodoPago: PaymentMethod }>();
+  const [customerForm] = Form.useForm<CustomerEditValues>();
+  const [editingCustomer, setEditingCustomer] = useState<Vehicle | null>(null);
+  const [customerSaving, setCustomerSaving] = useState(false);
+  const [customerError, setCustomerError] = useState('');
   const total = Form.useWatch('monto', form);
   const [paymentVisit, setPaymentVisit] = useState<Visit | null>(null);
   const [paymentSaving, setPaymentSaving] = useState(false);
@@ -125,6 +130,26 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     finally { setSaving(false); }
   }
   const filtered = list.vehiculos.filter((item) => normalizePlate(item.patente).includes(normalizePlate(search)) || `${item.nombre} ${item.telefono}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')));
+  function editCustomer(vehicle: Vehicle) {
+    customerForm.resetFields(); customerForm.setFieldsValue({ nombre: vehicle.nombre, telefono: vehicle.telefono, patente: vehicle.patente, marca: vehicle.marca, modelo: vehicle.modelo });
+    setCustomerError(''); setEditingCustomer(vehicle);
+  }
+  async function saveCustomer(values: CustomerEditValues) {
+    if (!editingCustomer) return;
+    setCustomerSaving(true); setCustomerError('');
+    try {
+      const response = await fetch(`${base}/vehicles/${editingCustomer.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+      const data = await response.json();
+      if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); return; }
+      if (!response.ok) throw Error(data.message || 'No se pudo guardar el cliente');
+      const updated: VehicleHistory = data;
+      setList((current) => ({ clientes: current.clientes.map((item) => item.id === updated.clienteId ? { ...item, nombre: updated.nombre, telefono: updated.telefono } : item), vehiculos: current.vehiculos.map((item) => item.id === updated.id ? { ...item, nombre: updated.nombre, telefono: updated.telefono, patente: updated.patente, marca: updated.marca, modelo: updated.modelo } : item.clienteId === updated.clienteId ? { ...item, nombre: updated.nombre, telefono: updated.telefono } : item) }));
+      setHistory((current) => current?.id === updated.id ? updated : current?.clienteId === updated.clienteId ? { ...current, nombre: updated.nombre, telefono: updated.telefono } : current);
+      if (updated.patente !== editingCustomer.patente) { setSearch(''); setPage(1); }
+      setEditingCustomer(null); setSuccess('Datos del cliente y vehículo actualizados.'); setReload((value) => value + 1);
+    } catch (cause) { setCustomerError(cause instanceof Error ? cause.message : 'No se pudo guardar el cliente'); }
+    finally { setCustomerSaving(false); }
+  }
 
   function charge(visit: Visit) {
     paymentForm.resetFields(); paymentForm.setFieldsValue({ monto: visit.monto ?? undefined });
@@ -144,12 +169,12 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   }
 
   const columns: TableProps<Vehicle>['columns'] = [
-    { title: 'Cliente', key: 'cliente', render: (_, vehicle) => <div className="customer-table-name"><strong>{vehicle.nombre}</strong>{vehicle.telefono && <span>{vehicle.telefono}</span>}</div> },
+    { title: 'Cliente', key: 'cliente', render: (_, vehicle) => <div className="customer-table-name"><strong>{vehicle.nombre || 'Sin nombre registrado'}</strong>{vehicle.telefono && <span>{vehicle.telefono}</span>}</div> },
     { title: 'Patente', dataIndex: 'patente', key: 'patente', width: 104, render: (patente: string) => <Tag className="customer-plate">{patente}</Tag> },
     { title: 'Vehículo', key: 'vehiculo', responsive: ['xl'], render: (_, vehicle) => [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ') || '—' },
     { title: 'Servicios', dataIndex: 'totalVisitas', key: 'atenciones', responsive: ['lg'], width: 110, render: (value?: number) => value ?? 0 },
     { title: 'Última visita', dataIndex: 'ultimaVisita', key: 'ultimaVisita', responsive: ['lg'], width: 140, render: (value?: string) => value ? visitDate(value) : '—' },
-    { title: 'Historial', key: 'acciones', width: 136, render: (_, vehicle) => <Button className="customer-history-button" icon={<HistoryOutlined />} aria-label={`Ver historial de ${vehicle.nombre}, patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); viewHistory(vehicle.id); }}>Ver historial</Button> },
+    { title: 'Acciones', key: 'acciones', width: 136, render: (_, vehicle) => <div className="customer-table-actions"><Button className="customer-history-button" icon={<HistoryOutlined />} aria-label={`Ver historial de ${vehicle.nombre || 'cliente sin nombre'}, patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); viewHistory(vehicle.id); }}>Ver historial</Button><Button className="customer-edit-button" icon={<EditOutlined />} aria-label={`Editar cliente de patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); editCustomer(vehicle); }}>Editar cliente</Button></div> },
   ];
 
   return <div className="tenant-customers-page business-page business-page-editor">
@@ -163,16 +188,16 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
         {loading && list.vehiculos.length === 0 ? <ContentSkeleton /> : <Table<Vehicle> rowKey="id" tableLayout="fixed" columns={columns} dataSource={filtered} loading={loading} pagination={{ current: page, onChange: (value) => setPage(value), pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }} onRow={(vehicle) => ({ onClick: () => viewHistory(vehicle.id) })} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search ? 'No encontramos coincidencias.' : 'Todavía no registraste clientes.'} /> }} />}
       </Card>
     </main>
-    <Modal className="customer-history-modal" title={<div className="history-modal-title"><HistoryOutlined /><div><strong>Historial del vehículo</strong><small>Todos los cuidados, en un solo lugar</small></div></div>} open={historyOpen && mode === null && !paymentVisit && !shareOpen} onCancel={closeHistory} centered footer={<div className="history-modal-footer"><span>Servicios ordenados del más reciente al más antiguo</span><Button onClick={closeHistory}>Cerrar historial</Button></div>} width={860} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { maxHeight: 'min(68vh, 720px)', overflowY: 'auto', padding: 0 }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
+    <Modal className="customer-history-modal" title={<div className="history-modal-title"><HistoryOutlined /><div><strong>Historial del vehículo</strong><small>Todos los cuidados, en un solo lugar</small></div></div>} open={historyOpen && mode === null && !paymentVisit && !shareOpen && !editingCustomer} onCancel={closeHistory} centered footer={<div className="history-modal-footer"><span>Servicios ordenados del más reciente al más antiguo</span><Button onClick={closeHistory}>Cerrar historial</Button></div>} width={860} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { maxHeight: 'min(68vh, 720px)', overflowY: 'auto', padding: 0 }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
       {detailError && <Alert type="error" showIcon title={detailError} action={<Button onClick={() => { setDetailLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} />}
-      {detailLoading ? <ContentSkeleton variant="history" /> : history ? <CustomerHistory history={history} onAdd={() => open('visit')} onCharge={charge} onShare={() => setShareOpen(true)} /> : !detailError && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Este vehículo todavía no tiene servicios registrados." />}
+      {detailLoading ? <ContentSkeleton variant="history" /> : history ? <CustomerHistory history={history} onAdd={() => open('visit')} onCharge={charge} onShare={() => setShareOpen(true)} onEdit={() => editCustomer(history)} /> : !detailError && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Este vehículo todavía no tiene servicios registrados." />}
     </Modal>
     <Modal className="customer-modal" title={<div className="customer-form-title"><span>{mode === 'register' ? <CarOutlined /> : <ToolOutlined />}</span><div><strong>{mode === 'register' ? 'Registrar vehículo y primer servicio' : `Nuevo servicio · ${history?.patente ?? ''}`}</strong><small>{mode === 'register' ? 'Cargá los datos una vez y seguí cada visita por patente.' : 'Agregá un nuevo trabajo al historial del vehículo.'}</small></div></div>} open={mode !== null} centered width={760} onCancel={() => { if (!saving) setMode(null); }} onOk={() => form.submit()} okText={mode === 'register' ? 'Registrar primer servicio' : 'Guardar servicio'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} footer={(_, { OkBtn, CancelBtn }) => <div className="customer-form-footer"><div><span>Total del servicio</span><strong>{total != null && total !== '' ? formatPrice(String(total)) : 'Ingresá el monto'}</strong></div><div className="customer-form-footer-actions"><CancelBtn /><OkBtn /></div></div>} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { padding: '20px 24px', maxHeight: 'min(65dvh, calc(100dvh - 280px), 680px)', overflowY: 'auto', background: '#f6f8fb' }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
       {formError && <Alert type="error" showIcon title={formError} />}
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} disabled={saving} scrollToFirstError={{ focus: true }}>
         {mode === 'register' && <>
-          <section className="customer-form-section"><div className="customer-form-section-heading"><UserOutlined /><div><h3>Datos del cliente nuevo</h3><p>Completá estos datos una sola vez. Si ya está registrado, buscalo por patente desde la tabla.</p></div></div>
-          <div className="customer-form-grid"><Form.Item name="nombre" label="Nombre y apellido" rules={[{ required: true, whitespace: true, message: 'Ingresá el nombre del cliente' }, { max: 120 }]}><Input maxLength={120} /></Form.Item><Form.Item name="telefono" label="Teléfono (opcional)" rules={[{ max: 40 }]}><Input maxLength={40} /></Form.Item></div>
+          <section className="customer-form-section"><div className="customer-form-section-heading"><UserOutlined /><div><h3>Datos del cliente nuevo</h3><p>El nombre y el teléfono son opcionales. Podés completarlos más adelante desde Editar cliente.</p></div></div>
+          <div className="customer-form-grid"><Form.Item name="nombre" label="Nombre y apellido (opcional)" rules={[{ max: 120 }]}><Input maxLength={120} autoComplete="name" placeholder="Podés completarlo después" /></Form.Item><Form.Item name="telefono" label="Teléfono (opcional)" rules={[{ max: 40 }]}><Input maxLength={40} /></Form.Item></div>
           </section>
           <section className="customer-form-section"><div className="customer-form-section-heading"><CarOutlined /><div><h3>Datos del vehículo</h3><p>La patente te permitirá encontrar sus próximas visitas.</p></div></div>
           <Form.Item name="patente" label="Patente" normalize={normalizePlate} rules={[{ required: true, pattern: /^[A-Z0-9]{5,10}$/, message: 'Ingresá una patente válida: ABC123 o AB123CD' }]}><Input maxLength={10} placeholder="AB123CD" autoCapitalize="characters" /></Form.Item>
@@ -192,6 +217,17 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
         </div>
         <div className="customer-charge-preview"><small>El total debe incluir el servicio y los productos. Si elegís un método de pago, se registra como pagado.</small></div>
         </section>
+      </Form>
+    </Modal>
+    <Modal className="customer-edit-modal" title={<span><EditOutlined /> Editar cliente y vehículo</span>} open={Boolean(editingCustomer)} onCancel={() => { if (!customerSaving) setEditingCustomer(null); }} onOk={() => customerForm.submit()} okText="Guardar cambios" cancelText="Cancelar" confirmLoading={customerSaving} cancelButtonProps={{ disabled: customerSaving }} width={560}>
+      <p className="customer-form-hint">Corregí los datos del cliente y de este vehículo. Todos sus servicios conservarán el mismo historial.</p>
+      {customerError && <Alert type="error" showIcon title={customerError} />}
+      <Form name="customer-edit" form={customerForm} layout="vertical" requiredMark={false} disabled={customerSaving} onFinish={saveCustomer}>
+        <Form.Item name="nombre" label="Nombre y apellido (opcional)" rules={[{ max: 120, message: 'Usá hasta 120 caracteres' }]}><Input maxLength={120} autoComplete="name" placeholder="Ej. Juan Pérez" /></Form.Item>
+        <Form.Item name="telefono" label="Teléfono (opcional)" rules={[{ max: 40, message: 'Usá hasta 40 caracteres' }]}><Input maxLength={40} autoComplete="tel" /></Form.Item>
+        <Form.Item name="patente" label="Patente" normalize={normalizePlate} rules={[{ required: true, pattern: /^[A-Z0-9]{5,10}$/, message: 'Ingresá una patente válida: ABC123 o AB123CD' }]}><Input maxLength={10} autoCapitalize="characters" /></Form.Item>
+        <div className="customer-form-grid"><Form.Item name="marca" label="Marca del vehículo (opcional)" rules={[{ max: 80 }]}><Input maxLength={80} placeholder="Ej. Ford" /></Form.Item><Form.Item name="modelo" label="Modelo del vehículo (opcional)" rules={[{ max: 80 }]}><Input maxLength={80} placeholder="Ej. Fiesta" /></Form.Item></div>
+        <p className="customer-form-hint">Si cambiás la patente, volvé a imprimir el QR: el enlace anterior con la patente vieja dejará de funcionar.</p>
       </Form>
     </Modal>
     <Modal className="customer-payment-modal" title="Cobrar servicio" open={paymentVisit !== null} onCancel={() => { if (!paymentSaving) setPaymentVisit(null); }} onOk={() => paymentForm.submit()} okText="Registrar pago" cancelText="Volver al historial" confirmLoading={paymentSaving} cancelButtonProps={{ disabled: paymentSaving }} width={480}>

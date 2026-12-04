@@ -17,6 +17,9 @@
 .customer-table-name { display: grid; gap: 4px; }
 .customer-table-name strong { color: #34475e; font-size: 14px; font-weight: 600; }
 .customer-table-name span { color: #718096; font-size: 12px; }
+.customer-table-actions { display: grid; gap: 6px; }
+.tenant-customers-page .customer-table-actions .ant-btn { max-width: 100%; padding-inline: 8px; font-size: 12px; gap: 6px; }
+.customer-edit-modal .ant-alert { margin-bottom: 18px; }
 .customer-history-modal .ant-alert { margin-bottom: 20px; }
 .customer-history-modal .ant-btn-primary { background: #155fa0; border-color: #155fa0; }
 .customer-plate { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; letter-spacing: .08em; color: #155fa0; }

@@ -93,6 +93,24 @@ function methods({ database, transaction }) {
       return { vehiculos: vehicles.rows, clientes: customers.rows };
     },
     async customerVehicle(owner, id) { return detail(await database(), owner, id); },
+    async updateCustomer(account, id, data) {
+      return transaction(async (client) => {
+        await authorized(client, account);
+        const record = (await client.query('UPDATE lubricentro_clientes SET nombre=COALESCE($3,nombre), telefono=COALESCE($4,telefono) WHERE lubricentro_id=$1 AND id=$2 RETURNING id,nombre,telefono', [account.id, id, data.nombre ?? null, data.telefono ?? null])).rows[0];
+        if (!record) throw fail(404, 'Cliente no encontrado');
+        return record;
+      });
+    },
+    async updateCustomerVehicle(account, id, data) {
+      return transaction(async (client) => {
+        await authorized(client, account);
+        const vehicle = (await client.query('SELECT cliente_id FROM lubricentro_vehiculos WHERE lubricentro_id=$1 AND id=$2 FOR UPDATE', [account.id, id])).rows[0];
+        if (!vehicle) throw fail(404, 'Vehículo no encontrado');
+        await client.query('UPDATE lubricentro_clientes SET nombre=COALESCE($3,nombre), telefono=COALESCE($4,telefono) WHERE lubricentro_id=$1 AND id=$2', [account.id, vehicle.cliente_id, data.nombre ?? null, data.telefono ?? null]);
+        await client.query('UPDATE lubricentro_vehiculos SET patente=COALESCE($3,patente), marca=COALESCE($4,marca), modelo=COALESCE($5,modelo) WHERE lubricentro_id=$1 AND id=$2', [account.id, id, data.patente ?? null, data.marca ?? null, data.modelo ?? null]);
+        return detail(client, account.id, id);
+      });
+    },
     async customerByPlate(owner, plate) {
       const client = await database();
       const vehicle = (await client.query(`SELECT id FROM lubricentro_vehiculos WHERE lubricentro_id=$1 AND patente=$2`, [owner, plate])).rows[0];

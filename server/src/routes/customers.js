@@ -42,14 +42,38 @@ router.get('/vehicles/:id', async (req, res) => {
     res.set('Cache-Control', 'no-store').json(record);
   } catch (cause) { error(res, cause); }
 });
+router.patch('/vehicles/:id', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(400).json({ message: 'Vehículo inválido' });
+  const body = req.body || {};
+  const patente = body.patente === undefined ? undefined : plate(body.patente);
+  if (!['nombre', 'telefono', 'patente', 'marca', 'modelo'].some((key) => body[key] !== undefined) || patente === null || (body.nombre !== undefined && !text(body.nombre, 120)) || (body.telefono !== undefined && !text(body.telefono, 40)) || (body.marca !== undefined && !text(body.marca, 80)) || (body.modelo !== undefined && !text(body.modelo, 80))) return res.status(400).json({ message: 'Revisá la patente y los datos del cliente y del vehículo' });
+  try {
+    const record = await store.updateCustomerVehicle(req.tenant, req.params.id, { patente, nombre: body.nombre?.trim(), telefono: body.telefono?.trim(), marca: body.marca?.trim(), modelo: body.modelo?.trim() });
+    publishCustomersChange(req.tenant.id, record.id);
+    res.set('Cache-Control', 'no-store').json(record);
+  } catch (cause) {
+    if (cause.code === '23505') return res.status(409).json({ message: 'Esta patente ya está registrada en tu lubricentro. Elegí otra patente.' });
+    error(res, cause);
+  }
+});
 router.post('/', async (req, res) => {
   try {
     const body = req.body || {}; const data = visit(body); const patente = plate(body.patente);
     const { clienteId, nombre = '', telefono = '', marca = '', modelo = '' } = body;
-    if (!patente || !text(nombre, 120, !clienteId) || (clienteId && !validId(clienteId)) || !text(telefono, 40) || !text(marca, 80) || !text(modelo, 80)) return res.status(400).json({ message: 'Completá la patente y el cliente con datos válidos' });
+    if (!patente || !text(nombre, 120) || (clienteId && !validId(clienteId)) || !text(telefono, 40) || !text(marca, 80) || !text(modelo, 80)) return res.status(400).json({ message: 'Completá la patente y el cliente con datos válidos' });
     const record = await store.registerCustomerVehicle(req.tenant, { ...data, patente, clienteId: clienteId || null, nombre: nombre.trim(), telefono: telefono.trim(), marca: marca.trim(), modelo: modelo.trim() });
     publishCustomersChange(req.tenant.id, record.id);
     res.status(201).set('Cache-Control', 'no-store').json(record);
+  } catch (cause) { error(res, cause); }
+});
+router.patch('/:id', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(400).json({ message: 'Cliente inválido' });
+  const body = req.body || {};
+  if ((body.nombre === undefined && body.telefono === undefined) || (body.nombre !== undefined && !text(body.nombre, 120)) || (body.telefono !== undefined && !text(body.telefono, 40))) return res.status(400).json({ message: 'Ingresá un nombre de hasta 120 caracteres y un teléfono de hasta 40' });
+  try {
+    const record = await store.updateCustomer(req.tenant, req.params.id, { nombre: body.nombre?.trim(), telefono: body.telefono?.trim() });
+    publishCustomersChange(req.tenant.id);
+    res.set('Cache-Control', 'no-store').json(record);
   } catch (cause) { error(res, cause); }
 });
 router.post('/vehicles/:id/visits', async (req, res) => {

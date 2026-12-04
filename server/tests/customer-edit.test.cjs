@@ -1,0 +1,73 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { fork } = require('node:child_process');
+const { once } = require('node:events');
+const { randomUUID } = require('node:crypto');
+const { io } = require('socket.io-client');
+
+test('clientes sin nombre: completar datos después, conservar historial y aislar comercios', async () => {
+  const child = fork(require('node:path').join(__dirname, 'fixtures/sales-server.cjs'), [], { env: { ...process.env, TEST_PORT: '0' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+  let socket;
+  try {
+    const [{ port }] = await once(child, 'message', { signal: AbortSignal.timeout(30000) });
+    const base = `http://127.0.0.1:${port}`;
+    const req = (path, token, method = 'GET', body) => fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+    const own = await (await req('/api/tenant/login', null, 'POST', { email: 'el-cano@example.test', password: '123456' })).json();
+    const other = await (await req('/api/tenant/login', null, 'POST', { email: 'lorenzo@example.test', password: '123456' })).json();
+    const path = '/api/tenant/el-cano/customers';
+    const registration = (extra = {}) => ({ solicitudId: randomUUID(), patente: 'ABC123', fecha: '2026-12-04', servicio: 'Cambio de aceite', monto: '100.50', metodoPago: null, ...extra });
+    const initial = registration();
+    let response = await req(path, own.token, 'POST', initial); assert.equal(response.status, 201);
+    const vehicle = await response.json(); assert.equal(vehicle.nombre, ''); assert.equal(vehicle.visitas.length, 1);
+    const initialVisit = vehicle.visitas[0].id;
+    assert.equal((await req(path, own.token, 'POST', initial)).status, 201);
+    const second = await (await req(path, own.token, 'POST', registration({ patente: 'AA123BB', clienteId: vehicle.clienteId }))).json();
+    const anonymous = await (await req(path, own.token, 'POST', registration({ patente: 'ZZ123CC', nombre: '   ' }))).json();
+    assert.equal(anonymous.nombre, ''); assert.notEqual(anonymous.clienteId, vehicle.clienteId, 'no agrupa a clientes distintos por tener el nombre vacío');
+    const ticket = await (await req('/api/tenant/el-cano/socket', own.token, 'POST', {})).json();
+    socket = io(base, { auth: { ticket: ticket.ticket }, transports: ['websocket'], autoConnect: false });
+    const ready = once(socket, 'session:ready', { signal: AbortSignal.timeout(5000) }); socket.connect(); await ready;
+    const changed = once(socket, 'customers:changed', { signal: AbortSignal.timeout(5000) });
+    response = await req(`${path}/${vehicle.clienteId}`, own.token, 'PATCH', { nombre: ' Juan Pérez ', telefono: ' 1161234567 ' });
+    assert.equal(response.status, 200); const customer = await response.json(); await changed;
+    assert.equal(customer.nombre, 'Juan Pérez'); assert.equal(customer.telefono, '1161234567'); assert.equal(customer.id, vehicle.clienteId);
+    for (const id of [vehicle.id, second.id]) {
+      const history = await (await req(`${path}/vehicles/${id}`, own.token)).json();
+      assert.equal(history.nombre, 'Juan Pérez'); assert.equal(history.telefono, '1161234567'); assert.equal(history.visitas.length, 1);
+      if (id === vehicle.id) assert.equal(history.visitas[0].id, initialVisit, 'editar no recrea servicios ni vehículos');
+    }
+    const list = await (await req(path, own.token)).json(); assert.equal(list.clientes.length, 2);
+    assert.equal(list.vehiculos.find((item) => item.id === anonymous.id).nombre, '');
+    response = await req(`${path}/${vehicle.clienteId}`, own.token, 'PATCH', { nombre: 'Nombre corregido' });
+    assert.equal((await response.json()).telefono, '1161234567', 'omitir el teléfono lo conserva');
+    assert.equal((await req(`/api/tenant/lorenzo/customers/${vehicle.clienteId}`, other.token, 'PATCH', { nombre: 'Ajeno' })).status, 404);
+    assert.equal((await req(`${path}/${vehicle.clienteId}`, other.token, 'PATCH', { nombre: 'Ajeno' })).status, 403);
+    assert.equal((await req(`${path}/${vehicle.clienteId}`, null, 'PATCH', { nombre: 'Ajeno' })).status, 401);
+    for (const body of [{ nombre: null }, { nombre: 123 }, { nombre: 'a'.repeat(121) }, { telefono: false }, { telefono: 'a'.repeat(41) }, {}]) assert.equal((await req(`${path}/${vehicle.clienteId}`, own.token, 'PATCH', body)).status, 400);
+    assert.equal((await req(path, own.token, 'POST', registration({ patente: 'BB123CC', nombre: null }))).status, 400);
+    const publicHistory = await (await req('/api/history/vehicle/el-cano/ABC123')).json();
+    assert.equal('nombre' in publicHistory, false); assert.equal('telefono' in publicHistory, false); assert.equal(publicHistory.visitas[0].id, initialVisit);
+    response = await req(`${path}/${vehicle.clienteId}`, own.token, 'PATCH', { nombre: '', telefono: '' });
+    assert.equal(response.status, 200); assert.equal((await response.json()).nombre, '');
+    const editPath = `${path}/vehicles/${vehicle.id}`;
+    const vehicleChanged = once(socket, 'customers:changed', { signal: AbortSignal.timeout(5000) });
+    response = await req(editPath, own.token, 'PATCH', { nombre: ' Ana López ', telefono: ' 1100000000 ', patente: 'zz-999-aa', marca: ' Toyota ', modelo: ' Corolla ' });
+    assert.equal(response.status, 200); const edited = await response.json(); await vehicleChanged;
+    assert.equal(edited.id, vehicle.id); assert.equal(edited.clienteId, vehicle.clienteId); assert.equal(edited.patente, 'ZZ999AA');
+    assert.equal(edited.marca, 'Toyota'); assert.equal(edited.modelo, 'Corolla'); assert.equal(edited.nombre, 'Ana López'); assert.equal(edited.visitas[0].id, initialVisit);
+    const sameCustomerVehicle = await (await req(`${path}/vehicles/${second.id}`, own.token)).json();
+    assert.equal(sameCustomerVehicle.nombre, 'Ana López'); assert.equal(sameCustomerVehicle.patente, second.patente); assert.equal(sameCustomerVehicle.marca, second.marca, 'no cambia los demás vehículos del cliente');
+    response = await req(editPath, own.token, 'PATCH', { nombre: 'No debe guardarse', patente: second.patente });
+    assert.equal(response.status, 409);
+    const preserved = await (await req(editPath, own.token)).json(); assert.equal(preserved.nombre, 'Ana López'); assert.equal(preserved.patente, 'ZZ999AA', 'la patente duplicada revierte todos los cambios');
+    for (const invalid of [{ patente: '' }, { patente: '../secret' }, { patente: null }, { marca: false }, { marca: 'a'.repeat(81) }, { modelo: 'a'.repeat(81) }, {}]) assert.equal((await req(editPath, own.token, 'PATCH', invalid)).status, 400);
+    assert.equal((await req(`/api/tenant/lorenzo/customers/vehicles/${vehicle.id}`, other.token, 'PATCH', { patente: 'ABC123' })).status, 404);
+    assert.equal((await req(editPath, null, 'PATCH', { patente: 'ABC123' })).status, 401);
+    response = await req(editPath, own.token, 'PATCH', { modelo: 'Etios' }); assert.equal(response.status, 200);
+    const partial = await response.json(); assert.equal(partial.nombre, 'Ana López'); assert.equal(partial.patente, 'ZZ999AA'); assert.equal(partial.modelo, 'Etios');
+    assert.equal((await req('/api/history/vehicle/el-cano/ABC123')).status, 404);
+    const renamedHistory = await (await req('/api/history/vehicle/el-cano/ZZ999AA')).json();
+    assert.equal(renamedHistory.visitas[0].id, initialVisit); assert.equal(renamedHistory.marca, 'Toyota'); assert.equal(renamedHistory.modelo, 'Etios');
+    assert.equal('nombre' in renamedHistory, false);
+  } finally { socket?.disconnect(); child.kill(); }
+});

@@ -10,8 +10,8 @@ import './customer-history-qr.css';
 
 export default function CustomerHistoryQR({ slug, vehicleId, plate, businessName, open, onClose }: { slug: string; vehicleId: string; plate: string; businessName: string; open: boolean; onClose: () => void }) {
   const router = useRouter();
-  const [shared, setShared] = useState<{ vehicleId: string; slug: string; link: string } | null>(null);
-  const link = shared?.vehicleId === vehicleId && shared.slug === slug ? shared.link : '';
+  const [shared, setShared] = useState<{ vehicleId: string; slug: string; plate: string; link: string } | null>(null);
+  const link = shared?.vehicleId === vehicleId && shared.slug === slug && shared.plate === plate ? shared.link : '';
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -36,7 +36,7 @@ export default function CustomerHistoryQR({ slug, vehicleId, plate, businessName
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); }
       const data = await response.json();
       if (!response.ok || typeof data.slug !== 'string' || !/^[A-Z0-9]{5,10}$/.test(data.patente)) throw new Error(data.message || 'No se pudo generar el QR');
-      if (!controller.signal.aborted) { setShared({ vehicleId, slug, link: `${window.location.origin}${sharedHistoryPath(data.slug, data.patente)}` }); setError(''); }
+      if (!controller.signal.aborted) { setShared({ vehicleId, slug, plate, link: `${window.location.origin}${sharedHistoryPath(data.slug, data.patente)}` }); setError(''); }
     }).catch((cause) => { if (!controller.signal.aborted) setError(cause.message || 'No se pudo generar el QR'); });
     return () => controller.abort();
   }, [slug, vehicleId, plate, open, retry, router]);
