@@ -1,0 +1,36 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+test('recordatorios: seis meses calendario, fin de mes y fecha límite inclusiva', async () => {
+  const { serviceStatus, lastServiceDate } = await import('../../client/app/lib/service-reminders.ts');
+  for (const [last, today, state, dueDate] of [
+    ['2026-06-04', '2026-12-04', 'normal', '2026-12-04'],
+    ['2026-06-04', '2026-12-05', 'vencido', '2026-12-04'],
+    ['2025-08-31', '2026-03-01', 'vencido', '2026-02-28'],
+    ['2023-08-31', '2024-02-29', 'normal', '2024-02-29'],
+    ['2026-03-31', '2026-10-01', 'vencido', '2026-09-30'],
+    ['2026-12-31', '2027-06-30', 'normal', '2027-06-30'],
+    ['2027-01-01', '2026-12-04', 'normal', '2027-07-01'],
+  ]) assert.deepEqual(serviceStatus(last, today), { state, dueDate });
+  for (const last of [null, '', '2026-02-30']) assert.deepEqual(serviceStatus(last, '2026-12-04'), { state: 'sin_servicios', dueDate: null });
+  assert.equal(lastServiceDate({ ultimaVisita: '2026-11-04' }), '2026-11-04');
+  assert.equal(lastServiceDate({ visitas: [{ fecha: '2026-11-04' }] }), '2026-11-04');
+  assert.equal(serviceStatus('2026-06-04', '2026-12-05').state, 'vencido');
+  assert.equal(serviceStatus('2026-12-05', '2026-12-05').state, 'normal', 'un nuevo servicio reinicia el plazo');
+});
+
+test('WhatsApp: teléfonos, mensaje personalizado y enlace sin envío automático', async () => {
+  const { customerWhatsAppNumber, customerWhatsAppLink } = await import('../../client/app/lib/service-reminders.ts');
+  for (const [phone, expected] of [['11 6136-1408', '5491161361408'], ['+54 9 11 6136-1408', '5491161361408'], ['+54 11 6136-1408', '5491161361408'], ['011 15 6136-1408', '5491161361408'], ['0054 9 11 6136-1408', '5491161361408'], ['+1 415 555 2671', '14155552671']]) assert.equal(customerWhatsAppNumber(phone), expected);
+  for (const phone of ['', '123', 'teléfono inválido', '+12345678901234567890']) assert.equal(customerWhatsAppNumber(phone), null);
+  const vehicle = { nombre: 'Juan Pérez', telefono: '1161361408', patente: 'AB123CD', marca: 'Ford', modelo: 'Fiesta', ultimaVisita: '2026-01-31' };
+  const link = new URL(customerWhatsAppLink(vehicle, 'El Cano'));
+  assert.equal(link.hostname, 'wa.me'); assert.equal(link.pathname, '/5491161361408');
+  const message = link.searchParams.get('text');
+  for (const text of ['Juan Pérez', 'El Cano', 'AB123CD', 'Ford Fiesta', '31/01/2026']) assert.ok(message.includes(text));
+  assert.equal(message.includes('6 meses'), false, 'el contacto es independiente del vencimiento');
+  const normal = new URL(customerWhatsAppLink({ ...vehicle, nombre: '', ultimaVisita: '2026-11-30' }, 'El Cano')).searchParams.get('text');
+  assert.ok(normal.startsWith('Hola, te escribimos')); assert.ok(normal.includes('30/11/2026')); assert.equal(normal.includes('6 meses'), false);
+  assert.ok(customerWhatsAppLink({ ...vehicle, ultimaVisita: null }, 'El Cano'), 'permite contactar incluso sin servicios previos');
+  assert.equal(customerWhatsAppLink({ ...vehicle, telefono: '' }, 'El Cano'), null);
+});

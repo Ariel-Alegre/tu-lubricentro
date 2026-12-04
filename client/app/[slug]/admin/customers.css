@@ -17,9 +17,20 @@
 .customer-table-name { display: grid; gap: 4px; }
 .customer-table-name strong { color: #34475e; font-size: 14px; font-weight: 600; }
 .customer-table-name span { color: #718096; font-size: 12px; }
-.customer-table-actions { display: grid; gap: 6px; }
+.customer-table-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; white-space: nowrap; }
+.customer-table-actions > * { flex: 0 0 auto; }
 .tenant-customers-page .customer-table-actions .ant-btn { max-width: 100%; padding-inline: 8px; font-size: 12px; gap: 6px; }
+.tenant-customers-page .customer-table-actions .customer-add-service-button { min-height: 32px; padding-inline: 8px; gap: 4px; white-space: nowrap; }
 .customer-edit-modal .ant-alert { margin-bottom: 18px; }
+.customer-service-status { display: grid; justify-items: start; gap: 5px; margin-top: 5px; }
+.customer-service-status .ant-tag { margin: 0; }
+.customer-service-status small { color: #718096; font-size: 11px; line-height: 1.5; }
+.customer-service-filter { display: grid; gap: 8px; max-width: 260px; margin-top: 18px; }
+.customer-service-filter > label { margin: 0; font-size: 13px; }
+.customer-whatsapp-action { display: inline-flex; max-width: 100%; }
+.customer-table-actions .customer-whatsapp-action, .customer-table-actions .customer-whatsapp-button { width: auto; }
+.customer-whatsapp-button:not(:disabled) .anticon { color: #1d9859; }
+@media (max-width: 767px) { .customer-service-filter { max-width: 100%; } .history-action-buttons .customer-whatsapp-action { width: 100%; } }
 .customer-history-modal .ant-alert { margin-bottom: 20px; }
 .customer-history-modal .ant-btn-primary { background: #155fa0; border-color: #155fa0; }
 .customer-plate { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; letter-spacing: .08em; color: #155fa0; }

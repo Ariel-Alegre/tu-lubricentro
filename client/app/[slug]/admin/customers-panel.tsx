@@ -5,7 +5,7 @@ import { Alert, AutoComplete, Button, Card, Empty, Form, Input, InputNumber, Mod
 import type { TableProps } from 'antd';
 import { CarOutlined, EditOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined, ToolOutlined, UserOutlined, WalletOutlined } from '@ant-design/icons';
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { startTransition, useEffect, useRef, useState } from 'react';
 import { useRouter } from '../../lib/static-navigation';
 import { normalizePlate, today, visitDate, paymentMethods, type PaymentMethod, type Visit, type CustomerList, type Vehicle, type VehicleHistory } from '../../lib/customers';
 import { formatPrice } from '../../lib/products';
@@ -13,6 +13,9 @@ import './products.css';
 import './customers.css';
 import CustomerHistory from './customer-history';
 import CustomerHistoryQR from './customer-history-qr';
+import { CustomerServiceStatus, CustomerWhatsAppButton } from './customer-contact';
+import { lastServiceDate, serviceStatus, type ServiceState } from '../../lib/service-reminders';
+import { argentinaToday } from '../../lib/statistics';
 
 type Values = { patente?: string; nombre?: string; telefono?: string; marca?: string; modelo?: string; fecha: string; servicio: string; productos?: string[]; kilometraje?: number | null; observaciones?: string; monto: string; metodoPago: PaymentMethod | 'pendiente' };
 type CustomerEditValues = { nombre: string; telefono: string; patente: string; marca: string; modelo: string };
@@ -37,6 +40,8 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [search, setSearch] = useState('');
+  const [serviceDay, setServiceDay] = useState('');
+  const [serviceFilter, setServiceFilter] = useState<ServiceState | 'todos'>('todos');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [formError, setFormError] = useState('');
@@ -50,6 +55,14 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   const requestId = useRef('');
   const searchGeneration = useRef(0);
   const base = `/api/tenant/${slug}/customers`;
+
+  useEffect(() => {
+    const refreshDay = () => startTransition(() => setServiceDay(argentinaToday()));
+    refreshDay();
+    const timer = window.setInterval(refreshDay, 60000);
+    window.addEventListener('focus', refreshDay); document.addEventListener('visibilitychange', refreshDay);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refreshDay); document.removeEventListener('visibilitychange', refreshDay); };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -97,6 +110,12 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     setHistory(null); setSelectedId(id); setHistoryOpen(true);
     setReload((value) => value + 1); setNotice('');
   }
+  function addService(vehicle: Vehicle) {
+    searchGeneration.current++;
+    setHistory({ ...vehicle, visitas: [] }); setSelectedId(vehicle.id);
+    setHistoryOpen(false); setDetailError(''); setDetailLoading(false); setNotice('');
+    open('visit');
+  }
   function closeHistory() {
     searchGeneration.current++; setHistoryOpen(false); setSelectedId('');
     setHistory(null); setDetailError(''); setDetailLoading(false);
@@ -117,9 +136,10 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     finally { if (generation === searchGeneration.current) setDetailLoading(false); }
   }
   async function save(values: Values) {
+    if (mode === 'visit' && !selectedId) { setFormError('Seleccioná el vehículo al que querés agregar el servicio.'); return; }
     setSaving(true); setFormError('');
     try {
-      const response = await fetch(mode === 'visit' ? `${base}/vehicles/${history!.id}/visits` : base, {
+      const response = await fetch(mode === 'visit' ? `${base}/vehicles/${selectedId}/visits` : base, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, metodoPago: values.metodoPago === 'pendiente' ? null : values.metodoPago, kilometraje: values.kilometraje ?? null, solicitudId: requestId.current }),
       });
       const data = await response.json();
@@ -129,7 +149,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     } catch (cause) { setFormError(cause instanceof Error ? cause.message : 'No se pudo guardar'); }
     finally { setSaving(false); }
   }
-  const filtered = list.vehiculos.filter((item) => normalizePlate(item.patente).includes(normalizePlate(search)) || `${item.nombre} ${item.telefono}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')));
+  const filtered = list.vehiculos.filter((item) => (normalizePlate(item.patente).includes(normalizePlate(search)) || `${item.nombre} ${item.telefono}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es'))) && (serviceFilter === 'todos' || serviceStatus(lastServiceDate(item), serviceDay).state === serviceFilter));
   function editCustomer(vehicle: Vehicle) {
     customerForm.resetFields(); customerForm.setFieldsValue({ nombre: vehicle.nombre, telefono: vehicle.telefono, patente: vehicle.patente, marca: vehicle.marca, modelo: vehicle.modelo });
     setCustomerError(''); setEditingCustomer(vehicle);
@@ -169,12 +189,13 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   }
 
   const columns: TableProps<Vehicle>['columns'] = [
-    { title: 'Cliente', key: 'cliente', render: (_, vehicle) => <div className="customer-table-name"><strong>{vehicle.nombre || 'Sin nombre registrado'}</strong>{vehicle.telefono && <span>{vehicle.telefono}</span>}</div> },
-    { title: 'Patente', dataIndex: 'patente', key: 'patente', width: 104, render: (patente: string) => <Tag className="customer-plate">{patente}</Tag> },
-    { title: 'Vehículo', key: 'vehiculo', responsive: ['xl'], render: (_, vehicle) => [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ') || '—' },
+    { title: 'Cliente', key: 'cliente', width: 180, render: (_, vehicle) => <div className="customer-table-name"><strong>{vehicle.nombre || 'Sin nombre registrado'}</strong>{vehicle.telefono && <span>{vehicle.telefono}</span>}</div> },
+    { title: 'Patente', key: 'patente', width: 104, render: (_, vehicle) => <Tag className="customer-plate">{vehicle.patente}</Tag> },
+    { title: 'Vehículo', key: 'vehiculo', width: 160, responsive: ['xl'], render: (_, vehicle) => [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ') || '—' },
     { title: 'Servicios', dataIndex: 'totalVisitas', key: 'atenciones', responsive: ['lg'], width: 110, render: (value?: number) => value ?? 0 },
     { title: 'Última visita', dataIndex: 'ultimaVisita', key: 'ultimaVisita', responsive: ['lg'], width: 140, render: (value?: string) => value ? visitDate(value) : '—' },
-    { title: 'Acciones', key: 'acciones', width: 136, render: (_, vehicle) => <div className="customer-table-actions"><Button className="customer-history-button" icon={<HistoryOutlined />} aria-label={`Ver historial de ${vehicle.nombre || 'cliente sin nombre'}, patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); viewHistory(vehicle.id); }}>Ver historial</Button><Button className="customer-edit-button" icon={<EditOutlined />} aria-label={`Editar cliente de patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); editCustomer(vehicle); }}>Editar cliente</Button></div> },
+    { title: 'Estado del servicio', key: 'estadoServicio', width: 148, render: (_, vehicle) => <CustomerServiceStatus vehicle={vehicle} referenceDay={serviceDay} /> },
+    { title: 'Acciones', key: 'acciones', width: 520, render: (_, vehicle) => <div className="customer-table-actions"><Button type="primary" className="customer-add-service-button" icon={<PlusOutlined />} aria-label={`Agregar servicio a patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); addService(vehicle); }}>Agregar servicio</Button><CustomerWhatsAppButton vehicle={vehicle} businessName={nombre} /><Button className="customer-history-button" icon={<HistoryOutlined />} aria-label={`Ver historial de ${vehicle.nombre || 'cliente sin nombre'}, patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); viewHistory(vehicle.id); }}>Ver historial</Button><Button className="customer-edit-button" icon={<EditOutlined />} aria-label={`Editar cliente de patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); editCustomer(vehicle); }}>Editar cliente</Button></div> },
   ];
 
   return <div className="tenant-customers-page business-page business-page-editor">
@@ -183,14 +204,14 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
       <div className="tenant-products-title"><div><span>CLIENTES DE {nombre.toUpperCase()}</span><h1>Clientes e historial</h1><p>Buscá la patente y agregá un servicio a su historial.</p></div><Button type="primary" icon={<PlusOutlined />} onClick={() => open('register')} disabled={loading}>Registrar cliente / vehículo</Button></div>
       {error && <Alert type="error" showIcon title={error} action={<Button onClick={() => setReload((value) => value + 1)}>Reintentar</Button>} />}
       {success && <Alert type="success" showIcon title={success} closable afterClose={() => setSuccess('')} />}
-      <Card className="customers-search"><label htmlFor="customer-search">Buscar por patente</label><Input.Search id="customer-search" prefix={<SearchOutlined />} placeholder="Ej. AB123CD o ABC123" allowClear value={search} loading={detailLoading && !historyOpen} onChange={(event) => { searchGeneration.current++; setPage(1); if (!selectedId) setDetailLoading(false); setSearch(event.target.value); setNotice(''); }} onSearch={lookup} enterButton="Buscar" /><p>También podés filtrar la tabla escribiendo el nombre o teléfono del cliente.</p>{notice && <Alert type="info" showIcon title={notice} action={/^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? <Button onClick={() => open('register')}>Registrar patente</Button> : undefined} />}</Card>
+      <Card className="customers-search"><label htmlFor="customer-search">Buscar por patente</label><Input.Search id="customer-search" prefix={<SearchOutlined />} placeholder="Ej. AB123CD o ABC123" allowClear value={search} loading={detailLoading && !historyOpen} onChange={(event) => { searchGeneration.current++; setPage(1); if (!selectedId) setDetailLoading(false); setSearch(event.target.value); setNotice(''); }} onSearch={lookup} enterButton="Buscar" /><p>También podés filtrar la tabla escribiendo el nombre o teléfono del cliente.</p><div className="customer-service-filter"><label htmlFor="customer-service-filter">Estado del servicio</label><Select<ServiceState | 'todos'> id="customer-service-filter" value={serviceFilter} onChange={(value) => { setServiceFilter(value); setPage(1); }} options={[{ value: 'todos', label: 'Todos los estados' }, { value: 'normal', label: 'Normal' }, { value: 'vencido', label: 'Vencido' }, { value: 'sin_servicios', label: 'Sin servicios' }]} /></div><p>El estado vence al superar seis meses desde el último servicio registrado.</p>{notice && <Alert type="info" showIcon title={notice} action={/^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? <Button onClick={() => open('register')}>Registrar patente</Button> : undefined} />}</Card>
       <Card className="customers-list" title={<span><UserOutlined /> Mis clientes</span>} extra={<span>{list.clientes.length} {list.clientes.length === 1 ? 'cliente' : 'clientes'} · {list.vehiculos.length} {list.vehiculos.length === 1 ? 'vehículo' : 'vehículos'}</span>} styles={{ body: { padding: 0 } }}>
-        {loading && list.vehiculos.length === 0 ? <ContentSkeleton /> : <Table<Vehicle> rowKey="id" tableLayout="fixed" columns={columns} dataSource={filtered} loading={loading} pagination={{ current: page, onChange: (value) => setPage(value), pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }} onRow={(vehicle) => ({ onClick: () => viewHistory(vehicle.id) })} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search ? 'No encontramos coincidencias.' : 'Todavía no registraste clientes.'} /> }} />}
+        {loading && list.vehiculos.length === 0 ? <ContentSkeleton /> : <Table<Vehicle> rowKey="id" tableLayout="fixed" scroll={{ x: 'max-content' }} columns={columns} dataSource={filtered} loading={loading} pagination={{ current: page, onChange: (value) => setPage(value), pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }} onRow={(vehicle) => ({ onClick: () => viewHistory(vehicle.id) })} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search || serviceFilter !== 'todos' ? 'No encontramos coincidencias.' : 'Todavía no registraste clientes.'} /> }} />}
       </Card>
     </main>
     <Modal className="customer-history-modal" title={<div className="history-modal-title"><HistoryOutlined /><div><strong>Historial del vehículo</strong><small>Todos los cuidados, en un solo lugar</small></div></div>} open={historyOpen && mode === null && !paymentVisit && !shareOpen && !editingCustomer} onCancel={closeHistory} centered footer={<div className="history-modal-footer"><span>Servicios ordenados del más reciente al más antiguo</span><Button onClick={closeHistory}>Cerrar historial</Button></div>} width={860} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { maxHeight: 'min(68vh, 720px)', overflowY: 'auto', padding: 0 }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
       {detailError && <Alert type="error" showIcon title={detailError} action={<Button onClick={() => { setDetailLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} />}
-      {detailLoading ? <ContentSkeleton variant="history" /> : history ? <CustomerHistory history={history} onAdd={() => open('visit')} onCharge={charge} onShare={() => setShareOpen(true)} onEdit={() => editCustomer(history)} /> : !detailError && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Este vehículo todavía no tiene servicios registrados." />}
+      {detailLoading ? <ContentSkeleton variant="history" /> : history ? <CustomerHistory history={history} businessName={nombre} referenceDay={serviceDay} onAdd={() => open('visit')} onCharge={charge} onShare={() => setShareOpen(true)} onEdit={() => editCustomer(history)} /> : !detailError && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Este vehículo todavía no tiene servicios registrados." />}
     </Modal>
     <Modal className="customer-modal" title={<div className="customer-form-title"><span>{mode === 'register' ? <CarOutlined /> : <ToolOutlined />}</span><div><strong>{mode === 'register' ? 'Registrar vehículo y primer servicio' : `Nuevo servicio · ${history?.patente ?? ''}`}</strong><small>{mode === 'register' ? 'Cargá los datos una vez y seguí cada visita por patente.' : 'Agregá un nuevo trabajo al historial del vehículo.'}</small></div></div>} open={mode !== null} centered width={760} onCancel={() => { if (!saving) setMode(null); }} onOk={() => form.submit()} okText={mode === 'register' ? 'Registrar primer servicio' : 'Guardar servicio'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} footer={(_, { OkBtn, CancelBtn }) => <div className="customer-form-footer"><div><span>Total del servicio</span><strong>{total != null && total !== '' ? formatPrice(String(total)) : 'Ingresá el monto'}</strong></div><div className="customer-form-footer-actions"><CancelBtn /><OkBtn /></div></div>} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { padding: '20px 24px', maxHeight: 'min(65dvh, calc(100dvh - 280px), 680px)', overflowY: 'auto', background: '#f6f8fb' }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
       {formError && <Alert type="error" showIcon title={formError} />}
