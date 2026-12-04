@@ -42,8 +42,13 @@
 .sales-item-unit-price { display: grid; gap: 6px; flex: 1; min-width: 130px; }
 .sales-item-unit-price .ant-input-number { width: 100%; }
 .sales-item-bottom .sales-item-subtotal { flex-basis: 100%; display: flex; justify-content: space-between; align-items: baseline; padding-top: 4px; }
-.sales-custom-price { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 11px; color: #155fa0; }
-.sales-custom-price .ant-btn { padding: 0; height: auto; font-size: 11px; }
+.sales-custom-price { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #e2ebf4; border-radius: 10px; background: #f6f9fd; font-size: 11px; color: #607890; }
+.sales-custom-price > span { display: inline-flex; align-items: center; gap: 6px; }
+.sales-custom-price > span::before { content: ''; width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: #155fa0; }
+.tenant-sales-page .sales-custom-price .sales-reset-price.ant-btn { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; height: auto; padding: 4px 10px; border: 1px solid #cfdeed; border-radius: 999px; background: #fff; color: #155fa0; font-size: 11px; font-weight: 500; box-shadow: none; white-space: normal; }
+.tenant-sales-page .sales-custom-price .sales-reset-price.ant-btn:not(:disabled):hover { background: #155fa0; border-color: #155fa0; color: #fff; }
+.tenant-sales-page .sales-custom-price .sales-reset-price.ant-btn:focus-visible { outline: 2px solid #155fa0; outline-offset: 3px; }
+.tenant-sales-page .sales-custom-price .sales-reset-price.ant-btn:disabled { color: #9aa8b8; background: #f0f3f7; border-color: #e1e7ee; }
 .sales-price-hint { margin: 0 22px 18px; color: #7c8b9e; font-size: 11px; line-height: 1.6; }
 .sales-item-controls .ant-input-number { width: 108px; }
 .sales-item-subtotal { display: grid; gap: 6px; text-align: right; min-width: 0; overflow-wrap: anywhere; }

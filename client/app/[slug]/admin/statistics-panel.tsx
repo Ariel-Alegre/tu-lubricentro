@@ -88,11 +88,11 @@ export default function StatisticsPanel() {
   }
   const summary = data?.summary;
   const cards = summary ? [
-    { key: 'income', label: 'Ingresos registrados', value: formatPrice(summary.income), note: 'Ventas + servicios cobrados', icon: <DollarOutlined />, featured: true },
-    { key: 'sales', label: 'Ventas de productos', value: formatPrice(summary.sales), note: `${summary.salesCount} ventas confirmadas`, icon: <ShoppingCartOutlined /> },
+    { key: 'income', label: 'Ingresos registrados', value: formatPrice(summary.income), note: 'Productos + servicios cobrados', icon: <DollarOutlined />, featured: true },
+    { key: 'sales', label: 'Ventas de productos', value: formatPrice(summary.sales), note: `${summary.salesCount} ventas con productos`, icon: <ShoppingCartOutlined /> },
     { key: 'services', label: 'Servicios cobrados', value: formatPrice(summary.services), note: `${summary.paidServicesCount} cobrados · ${summary.servicesCount} realizados`, icon: <ToolOutlined /> },
     { key: 'units', label: 'Productos vendidos', value: summary.units.toLocaleString('es-AR'), note: 'Unidades vendidas en mostrador', icon: <ShoppingOutlined /> },
-    { key: 'average', label: 'Promedio por venta', value: formatPrice(summary.averageSale), note: 'Importe medio por venta de productos', icon: <BarChartOutlined /> },
+    { key: 'average', label: 'Promedio por venta', value: formatPrice(summary.averageSale), note: 'Solo el importe de productos por venta', icon: <BarChartOutlined /> },
     { key: 'pending', label: 'Servicios pendientes', value: formatPrice(summary.pending), note: `${summary.pendingCount} pendientes${summary.unpricedCount ? ` · ${summary.unpricedCount} sin importe` : ''}`, icon: <CalendarOutlined /> },
   ] : [];
   return <div className="tenant-products-page business-page business-page-editor">
@@ -108,7 +108,7 @@ export default function StatisticsPanel() {
         <Card className="stats-products" title="Productos más vendidos" extra={<Tag>Top 10</Tag>}><Table rowKey="id" size="small" dataSource={data.topProducts} pagination={false} scroll={{ x: 500 }} locale={{ emptyText: 'No hay ventas de productos en este período' }} columns={[
           { title: 'Producto', dataIndex: 'nombre' }, { title: 'Unidades', dataIndex: 'units', render: (value: number) => value.toLocaleString('es-AR') }, { title: 'Importe vendido', dataIndex: 'amount', render: (value: string) => formatPrice(value) },
         ]} /></Card>
-        <p className="stats-note">Las ventas se agrupan por fecha de venta y los servicios por fecha del servicio. Solo los servicios con un método de pago registrado suman ingresos; los pendientes se muestran aparte. Los importes no descuentan costos.</p>
+        <p className="stats-note">Servicios cobrados incluye los servicios de Clientes y los agregados como “Otro servicio” en Ventas. Estos últimos se agrupan por fecha de venta; los de Clientes, por fecha del servicio. Los servicios pendientes no suman ingresos. Los importes no descuentan costos.</p>
       </>}
     </main>
   </div>;
