@@ -15,6 +15,10 @@
 .tenant-products-content > .ant-alert { margin-block: 16px; }
 .sales-cart .ant-card-head-wrapper { flex-wrap: wrap; gap: 10px; padding-block: 12px; }
 .sale-ticket-preview { padding: 20px 12px; background: #f2f5f9; border-radius: 10px; }
+.sale-ticket-paper { display: grid; gap: 8px; margin-bottom: 16px; }
+.sale-ticket-paper > label { font-weight: 600; }
+.sale-ticket-paper > .ant-select { width: 100%; min-width: 0; }
+.sale-ticket-paper > p { margin: 0; color: #718096; font-size: 12px; line-height: 1.5; }
 .sale-ticket { width: 320px; max-width: 100%; margin: auto; padding: 20px; box-sizing: border-box; color: #172b3e; background: #fff; font: 13px Arial, sans-serif; overflow-wrap: anywhere; }
 .sale-ticket-header, .sale-ticket-footer { text-align: center; }
 .sale-ticket h2 { margin: 0 0 8px; font-size: 21px; }
