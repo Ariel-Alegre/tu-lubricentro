@@ -6,7 +6,7 @@ import type { InputRef } from 'antd';
 import { BarcodeOutlined, CheckOutlined, DeleteOutlined, EditOutlined, EyeOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, PrinterOutlined, ShoppingCartOutlined, ToolOutlined, UndoOutlined, WalletOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import Link from '../../components/static-link';
-import { startTransition, useEffect, useRef, useState } from 'react';
+import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '../../lib/static-navigation';
 import { useTenantPanel } from './tenant-panel-context';
 import { formatPrice, searchProducts, type Product } from '../../lib/products';
@@ -24,6 +24,9 @@ export default function SalesPanel() {
   const [products, setProducts] = useState<Product[]>([]);
   const [cart, setCart] = useState<Item[]>([]);
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
   const [saleState, setSaleState] = useState<SaleState>('pagado');
   const [statusSale, setStatusSale] = useState<Sale | null>(null);
@@ -61,17 +64,25 @@ export default function SalesPanel() {
   }, [pendingKey]);
   useEffect(() => {
     const controller = new AbortController();
-    async function load() {
-      try {
-        const responses = await Promise.all([fetch(`${base}/products`, { cache: 'no-store', signal: controller.signal }), fetch(`${base}/sales?page=${page}`, { cache: 'no-store', signal: controller.signal })]);
-        if (responses.some((response) => response.status === 401 || response.status === 403)) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
-        const [catalog, history] = await Promise.all(responses.map((response) => response.json()));
-        if (!responses[0].ok || !responses[1].ok) throw Error(catalog.message || history.message || 'No se pudieron cargar las ventas');
-        if (!controller.signal.aborted) { setProducts(catalog); setSales(history); setReceipt((current) => current ? history.rows.find((sale: Sale) => sale.id === current.id) || current : null); setLoadError(''); }
-      } catch (cause) { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : 'No se pudieron cargar las ventas'); }
-      finally { if (!controller.signal.aborted) setLoading(false); }
-    }
-    void load(); return () => controller.abort();
+    fetch(`${base}/products`, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
+      if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); return; }
+      const catalog = await response.json();
+      if (!response.ok) throw Error(catalog.message || 'No se pudieron cargar los productos');
+      if (!controller.signal.aborted) { setProducts(catalog); setCatalogError(''); }
+    }).catch((cause) => { if (!controller.signal.aborted) setCatalogError(cause instanceof Error ? cause.message : 'No se pudieron cargar los productos'); })
+      .finally(() => { if (!controller.signal.aborted) setCatalogLoading(false); });
+    return () => controller.abort();
+  }, [base, reload, catalogVersion, router]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${base}/sales?page=${page}`, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
+      if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); return; }
+      const history = await response.json();
+      if (!response.ok) throw Error(history.message || 'No se pudieron cargar las ventas');
+      if (!controller.signal.aborted) { setSales(history); setReceipt((current) => current ? history.rows.find((sale: Sale) => sale.id === current.id) || current : null); setLoadError(''); }
+    }).catch((cause) => { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : 'No se pudieron cargar las ventas'); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [base, page, reload, catalogVersion, router]);
 
   function editCart(items: Item[]) { requestId.current = ''; setCart(items); setError(''); setSuccess(''); }
@@ -137,25 +148,25 @@ export default function SalesPanel() {
     finally { statusSubmitting.current = false; setStatusSaving(false); }
   }
   const disabled = saving || uncertain;
-  const filteredProducts = searchProducts(products, search);
+  const filteredProducts = useMemo(() => searchProducts(products, deferredSearch), [products, deferredSearch]);
   const productUnits = cart.filter((item) => item.type !== 'service').reduce((sum, item) => sum + item.cantidad, 0);
   const serviceUnits = cart.filter((item) => item.type === 'service').reduce((sum, item) => sum + item.cantidad, 0);
   return <div className="tenant-products-page tenant-sales-page business-page business-page-editor">
     <header className="business-topbar"><div className="business-topbar-inner"><div className="business-platform-brand"><Button className="business-mobile-menu-button" type="text" icon={<MenuOutlined />} aria-label="Abrir menú administrativo" onClick={onOpenMenu} /><Image src="/tu-lubricentro-logo.png" alt="" width={36} height={36} /><strong>Tu Lubricentro</strong></div><div className="business-editor-top-actions"><Link href={`/${tenant.slug}`} target="_blank" className="business-admin-link"><EyeOutlined /><span>Ver perfil público</span></Link><Button icon={<LogoutOutlined />} onClick={onLogout}>Salir</Button></div></div></header>
     <main className="tenant-products-content sales-content">
       <div className="tenant-products-title sales-page-title"><div><span>MOSTRADOR DE {tenant.nombre.toUpperCase()}</span><h1>Ventas</h1><p>Todo listo para una venta simple y ordenada.</p></div><div className="sales-flow" aria-label="Pasos para registrar una venta"><span><b>1</b> Agregá ítems</span><span><b>2</b> Elegí el pago</span><span><b>3</b> Confirmá</span></div></div>
-      {loadError && <Alert type="error" showIcon title={loadError} action={<Button onClick={() => setReload((value) => value + 1)}>Reintentar</Button>} />}
+      {(loadError || catalogError) && <Alert type="error" showIcon title={loadError || catalogError} action={<Button onClick={() => setReload((value) => value + 1)}>Reintentar</Button>} />}
       {error && <Alert type="error" showIcon title={error} />}
       {success && <Alert type="success" showIcon title={success} />}
       <div className="sales-grid">
         <Card title={<div className="sales-section-title"><span className="sales-section-icon"><BarcodeOutlined /></span><div><h2>Catálogo de productos</h2><p>Buscá por nombre o escaneá la etiqueta.</p></div></div>} className="sales-catalog">
           <div className="sales-search"><Input.Search ref={scan} value={search} onChange={(event) => setSearch(event.target.value)} onSearch={scanCode} size="large" allowClear placeholder="Nombre, marca, referencia o código" aria-label="Buscar producto para vender" disabled={disabled} /><span><BarcodeOutlined /> Si usás un lector, escaneá y presioná Enter.</span></div>
-          <div className="sales-results"><span>{loading ? 'Catálogo' : `${filteredProducts.length} ${filteredProducts.length === 1 ? 'producto' : 'productos'}`}</span><span>Precios en ARS</span></div>
-          {loading && products.length === 0 ? <ContentSkeleton /> : <Table<Product> rowKey="id" dataSource={filteredProducts} loading={loading} size="small" pagination={{ pageSize: 8, hideOnSinglePage: true }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search ? 'No encontramos productos con esa búsqueda.' : 'Todavía no hay productos en el catálogo.'} /> }} columns={[
+          <div className="sales-results"><span>{catalogLoading ? 'Catálogo' : `${filteredProducts.length} ${filteredProducts.length === 1 ? 'producto' : 'productos'}`}</span><span>Precios en ARS</span></div>
+          {catalogLoading && products.length === 0 ? <ContentSkeleton /> : <Table<Product> rowKey="id" dataSource={filteredProducts} loading={catalogLoading} size="small" pagination={{ pageSize: 8, hideOnSinglePage: true }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search ? 'No encontramos productos con esa búsqueda.' : 'Todavía no hay productos en el catálogo.'} /> }} columns={[
             { title: 'Producto', render: (_, product) => <div className="sales-product-info"><strong>{product.nombre}</strong><ProductDetails product={product} showCompatibility={false} /><small className="sales-code">{product.barcode || 'Sin código de etiqueta'}</small><small className="sales-mobile-details">{formatPrice(product.precio)} · {product.stock ? `${product.stock} disponibles` : 'Sin stock'}</small>{cart.some((item) => item.productId === product.id) && <span className="sales-in-cart"><CheckOutlined /> {cart.find((item) => item.productId === product.id)?.cantidad} en la venta</span>}</div> },
             { title: 'Precio', dataIndex: 'precio', responsive: ['md'], align: 'right', render: (value: string) => <strong className="sales-price">{formatPrice(value)}</strong> },
             { title: 'Stock', responsive: ['md'], align: 'center', render: (_, product) => <Tag color={product.stock ? 'blue' : 'default'}>{product.stock || 'Agotado'}</Tag> },
-            { title: '', align: 'right', render: (_, product) => <Button className="sales-add-button" icon={<PlusOutlined />} onClick={() => add(product)} disabled={disabled || !product.stock || Boolean(loadError) || (cart.find((item) => item.productId === product.id)?.cantidad ?? 0) >= (product.stock ?? 0)} aria-label={`Vender ${product.nombre}`}>Añadir a venta</Button> },
+            { title: '', align: 'right', render: (_, product) => <Button className="sales-add-button" icon={<PlusOutlined />} onClick={() => add(product)} disabled={disabled || !product.stock || Boolean(loadError || catalogError) || (cart.find((item) => item.productId === product.id)?.cantidad ?? 0) >= (product.stock ?? 0)} aria-label={`Vender ${product.nombre}`}>Añadir a venta</Button> },
           ]} />}
         </Card>
         <Card title={<div className="sales-section-title"><span className="sales-section-icon"><ShoppingCartOutlined /></span><div><h2>Resumen de venta</h2><p>Revisá los ítems antes de cobrar.</p></div></div>} className="sales-cart" extra={<Tag>{cart.length} ítems</Tag>}>
@@ -174,7 +185,7 @@ export default function SalesPanel() {
           <Select id="sale-payment" aria-label="Método de pago de la venta" size="large" options={paymentMethods} value={method} disabled={disabled} onChange={(value) => { setMethod(value); requestId.current = ''; }} style={{ width: '100%' }} />
           <div className="sales-total"><div><span>{saleState === 'pendiente' ? 'Total pendiente' : 'Total a cobrar'}</span><small>{productUnits} {productUnits === 1 ? 'producto' : 'productos'} · {serviceUnits} {serviceUnits === 1 ? 'servicio' : 'servicios'}</small></div><strong>{formatPrice((total / 100).toFixed(2))}<small>ARS</small></strong></div>
           {uncertain && !saving && <p className="sales-help">No se recibió la confirmación. Reintentá esta misma venta; el sistema evita cobrarla y descontar stock dos veces.</p>}
-          <Button className="sales-confirm-button" type="primary" size="large" block icon={<CheckOutlined />} loading={saving} onClick={confirm} disabled={!cart.length || loading || Boolean(loadError) || (!uncertain && (conflict || invalidPrice || total > 999999999999))}>{uncertain && !saving ? 'Reintentar confirmación' : saleState === 'pendiente' ? 'Registrar venta pendiente' : 'Confirmar venta'}</Button><p className="sales-checkout-note"><PrinterOutlined /> {saleState === 'pendiente' ? 'No suma ingresos hasta que se marque como pagado.' : 'Al confirmar, podés imprimir el ticket.'}</p></div>
+          <Button className="sales-confirm-button" type="primary" size="large" block icon={<CheckOutlined />} loading={saving} onClick={confirm} disabled={!cart.length || loading || catalogLoading || Boolean(loadError || catalogError) || (!uncertain && (conflict || invalidPrice || total > 999999999999))}>{uncertain && !saving ? 'Reintentar confirmación' : saleState === 'pendiente' ? 'Registrar venta pendiente' : 'Confirmar venta'}</Button><p className="sales-checkout-note"><PrinterOutlined /> {saleState === 'pendiente' ? 'No suma ingresos hasta que se marque como pagado.' : 'Al confirmar, podés imprimir el ticket.'}</p></div>
         </Card>
       </div>
       <Card title={<div className="sales-section-title"><span className="sales-section-icon"><HistoryOutlined /></span><div><h2>Historial de ventas</h2><p>Consultá tus operaciones e imprimí sus tickets.</p></div></div>} extra={<Tag>{sales.total} {sales.total === 1 ? 'venta' : 'ventas'}</Tag>} className="sales-history">

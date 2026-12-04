@@ -20,10 +20,12 @@ export function calculateMarkup(cost?: string | null, price?: string | null): st
   return `${difference < BigInt(0) && result !== BigInt(0) ? '-' : ''}${result / BigInt(100)}.${String(result % BigInt(100)).padStart(2, '0')}`;
 }
 export const productTitle = (product: ProductDetails & { nombre: string }) => [product.nombre, product.marca, product.modelo].filter(Boolean).join(' · ');
-export const formatPrice = (value: string) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(Number(value));
+const priceFormatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
+export const formatPrice = (value: string) => priceFormatter.format(Number(value));
 export function searchProducts(products: Product[], query: string) {
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const text = normalize(query.trim());
+  if (!text) return products.slice();
   const exact = text ? products.filter((product) => product.barcode?.toUpperCase() === query.trim().toUpperCase()) : [];
   const terms = text.split(/\s+/).filter(Boolean);
   return exact.length ? exact : products.filter((product) => {
