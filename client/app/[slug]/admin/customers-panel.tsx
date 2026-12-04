@@ -1,7 +1,7 @@
 'use client';
 import { apiFetch as fetch } from '../../lib/static-api';
 import { ContentSkeleton } from '../../components/loading-view';
-import { Alert, AutoComplete, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
+import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
 import type { TableProps } from 'antd';
 import { CarOutlined, EditOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined, ToolOutlined, UserOutlined, WalletOutlined } from '@ant-design/icons';
 import Image from 'next/image';
@@ -17,7 +17,7 @@ import { CustomerServiceStatus, CustomerWhatsAppButton } from './customer-contac
 import { lastServiceDate, serviceStatus, type ServiceState } from '../../lib/service-reminders';
 import { argentinaToday } from '../../lib/statistics';
 
-type Values = { patente?: string; nombre?: string; telefono?: string; marca?: string; modelo?: string; fecha: string; servicio: string; productos?: string[]; kilometraje?: number | null; observaciones?: string; monto: string; metodoPago: PaymentMethod | 'pendiente' };
+type Values = { patente?: string; nombre?: string; telefono?: string; marca?: string; modelo?: string; fecha: string; servicios: string[]; productos?: string[]; kilometraje?: number | null; observaciones?: string; monto: string; metodoPago: PaymentMethod | 'pendiente' };
 type CustomerEditValues = { nombre: string; telefono: string; patente: string; marca: string; modelo: string };
 export default function CustomersPanel({ slug, nombre, version, catalogVersion = 0, onOpenMenu, onLogout }: { slug: string; nombre: string; version: number; catalogVersion?: number; onOpenMenu: () => void; onLogout: () => void }) {
   const router = useRouter();
@@ -227,7 +227,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
         </>}
         <section className="customer-form-section"><div className="customer-form-section-heading"><ToolOutlined /><div><h3>Trabajo realizado</h3><p>Indicá el servicio, los productos y los detalles del servicio.</p></div></div>
         <div className="customer-form-grid"><Form.Item name="fecha" label="Fecha" rules={[{ required: true, message: 'Elegí la fecha' }]}><Input type="date" /></Form.Item><Form.Item name="kilometraje" label="Kilometraje (opcional)"><InputNumber min={0} max={10000000} precision={0} suffix="km" style={{ width: '100%' }} /></Form.Item></div>
-        <Form.Item name="servicio" label="Servicio realizado" rules={[{ required: true, whitespace: true, message: 'Ingresá el servicio realizado' }, { max: 120 }]}><AutoComplete options={serviceOptions} filterOption={(input, option) => String(option?.value).toLocaleLowerCase('es').includes(input.toLocaleLowerCase('es'))} maxLength={120} placeholder="Elegí un servicio o escribí uno nuevo" /></Form.Item>
+        <Form.Item name="servicios" label="Servicios realizados" extra="Seleccioná varios servicios del catálogo o escribí uno y presioná Enter. Podés combinar ambas opciones." rules={[{ required: true, type: 'array', min: 1, max: 12, message: 'Agregá entre 1 y 12 servicios' }, { validator: (_, values: string[] | undefined) => !values || values.every((value) => value.trim().length > 0 && value.length <= 120) ? Promise.resolve() : Promise.reject(new Error('Cada servicio debe tener entre 1 y 120 caracteres')) }]}><Select mode="tags" options={serviceOptions} maxCount={12} tokenSeparators={[';']} filterOption={(input, option) => String(option?.value).toLocaleLowerCase('es').includes(input.toLocaleLowerCase('es'))} placeholder="Seleccioná o escribí los servicios realizados" /></Form.Item>
         <Form.Item name="productos" label="Productos utilizados" extra="Elegí del catálogo o escribí el nombre y presioná Enter. Dejalo vacío si no se utilizaron productos." rules={[{ type: 'array', max: 12, message: 'Podés agregar hasta 12 productos' }]}><Select mode="tags" options={productOptions} tokenSeparators={[';']} placeholder="Ej. Aceite 10W-40, filtro de aceite" /></Form.Item>
         <Form.Item name="observaciones" label="Observaciones (opcional)"><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item>
         </section>

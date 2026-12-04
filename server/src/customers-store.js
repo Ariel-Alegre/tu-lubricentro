@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS lubricentro_atenciones (
   FOREIGN KEY (lubricentro_id, vehiculo_id) REFERENCES lubricentro_vehiculos(lubricentro_id, id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS lubricentro_atenciones_historial_idx ON lubricentro_atenciones(lubricentro_id, vehiculo_id, fecha DESC, creada DESC);
+ALTER TABLE lubricentro_atenciones ALTER COLUMN servicio TYPE TEXT;
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS monto NUMERIC(12,2) CHECK (monto >= 0);
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS metodo_pago VARCHAR(32) CHECK (metodo_pago IS NULL OR (metodo_pago IN ('efectivo','transferencia','debito','credito','mercado_pago','otro') AND monto IS NOT NULL));
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS history_token VARCHAR(64);

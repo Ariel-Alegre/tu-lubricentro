@@ -16,8 +16,12 @@ function error(res, cause) {
 }
 function text(value, max, required = false) { return typeof value === 'string' && value.length <= max && (!required || Boolean(value.trim())); }
 function visit(body) {
-  const { fecha, servicio, productos = [], kilometraje = null, observaciones = '', solicitudId } = body;
-  if (!validId(solicitudId) || typeof fecha !== 'string' || fecha.startsWith('0000') || !/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') || !Number.isFinite(Date.parse(fecha)) || new Date(fecha).toISOString().slice(0, 10) !== fecha || !text(servicio, 120, true) || !Array.isArray(productos) || productos.length > 12 || productos.some((item) => !text(item, 120, true)) || !text(observaciones, 1000) || (kilometraje !== null && (!Number.isInteger(kilometraje) || kilometraje < 0 || kilometraje > 10000000))) {
+  const { fecha, productos = [], kilometraje = null, observaciones = '', solicitudId } = body;
+  if (body.servicios !== undefined && (!Array.isArray(body.servicios) || !body.servicios.length || body.servicios.length > 12 || body.servicios.some((item) => !text(item, 120, true)))) {
+    throw Object.assign(new Error('Elegí o escribí entre 1 y 12 servicios, de hasta 120 caracteres cada uno'), { status: 400 });
+  }
+  const servicio = body.servicios !== undefined ? [...new Set(body.servicios.map((item) => item.trim()))].join(' · ') : body.servicio;
+  if (!validId(solicitudId) || typeof fecha !== 'string' || fecha.startsWith('0000') || !/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') || !Number.isFinite(Date.parse(fecha)) || new Date(fecha).toISOString().slice(0, 10) !== fecha || !text(servicio, body.servicios !== undefined ? 1500 : 120, true) || !Array.isArray(productos) || productos.length > 12 || productos.some((item) => !text(item, 120, true)) || !text(observaciones, 1000) || (kilometraje !== null && (!Number.isInteger(kilometraje) || kilometraje < 0 || kilometraje > 10000000))) {
     throw Object.assign(new Error('Revisá la fecha, el servicio, los productos y el kilometraje'), { status: 400 });
   }
   return { fecha, servicio: servicio.trim(), productos: [...new Set(productos.map((item) => item.trim()))], kilometraje, observaciones: observaciones.trim(), solicitudId, ...payment(body) };
