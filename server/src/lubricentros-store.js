@@ -151,11 +151,11 @@ module.exports = {
       for (const product of products) {
         const values = [product.nombre, product.descripcion, product.precio, product.stock, account.id];
         if (product.id) {
-          const saved = await client.query('UPDATE lubricentro_productos SET nombre=$1, descripcion=$2, precio=$3, stock=$4, barcode=COALESCE($7,barcode), marca=COALESCE($8,marca), modelo=COALESCE($9,modelo), compatibilidad=COALESCE($10,compatibilidad) WHERE lubricentro_id=$5 AND id=$6 RETURNING id', [...values, product.id, product.barcode ?? null, product.marca ?? null, product.modelo ?? null, product.compatibilidad ?? null]);
+          const saved = await client.query('UPDATE lubricentro_productos SET nombre=$1, descripcion=$2, precio=$3, stock=$4, barcode=COALESCE($7,barcode), marca=COALESCE($8,marca), modelo=COALESCE($9,modelo), compatibilidad=COALESCE($10,compatibilidad), costo=COALESCE($11,costo), porcentaje=CASE WHEN $11::numeric IS NOT NULL THEN $12::numeric ELSE porcentaje END WHERE lubricentro_id=$5 AND id=$6 RETURNING id', [...values, product.id, product.barcode ?? null, product.marca ?? null, product.modelo ?? null, product.compatibilidad ?? null, product.costo ?? null, product.porcentaje ?? null]);
           if (!saved.rows.length) { const error = new Error(`El producto ${product.nombre} no existe en este comercio. Revisá su ID.`); error.status = 400; throw error; }
           updated++;
         } else {
-          await client.query('INSERT INTO lubricentro_productos (nombre, descripcion, precio, stock, lubricentro_id, id, barcode, marca, modelo, compatibilidad) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [...values, require('crypto').randomUUID(), product.barcode ?? '', product.marca ?? '', product.modelo ?? '', product.compatibilidad ?? '']);
+          await client.query('INSERT INTO lubricentro_productos (nombre, descripcion, precio, stock, lubricentro_id, id, barcode, marca, modelo, compatibilidad, costo, porcentaje) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [...values, require('crypto').randomUUID(), product.barcode ?? '', product.marca ?? '', product.modelo ?? '', product.compatibilidad ?? '', product.costo ?? null, product.porcentaje ?? null]);
           created++;
         }
       }

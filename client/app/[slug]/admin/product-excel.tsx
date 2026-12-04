@@ -13,6 +13,7 @@ export default function ProductExcel({ slug, products, disabled, onImported }: {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<ImportProduct[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -31,7 +32,7 @@ export default function ProductExcel({ slug, products, disabled, onImported }: {
     try {
       if (!/\.xlsx$/i.test(file.name) || file.size > 5 * 1024 * 1024) throw new Error('Elegí un archivo Excel .xlsx de hasta 5 MB');
       const result = await readProductWorkbook(await file.arrayBuffer());
-      setRows(result.products); setErrors(result.errors); setOpen(true);
+      setRows(result.products); setErrors(result.errors); setWarnings(result.warnings); setOpen(true);
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo leer el archivo Excel'); }
     finally { setBusy(false); }
     return Upload.LIST_IGNORE;
@@ -60,11 +61,12 @@ export default function ProductExcel({ slug, products, disabled, onImported }: {
       <p>Revisá los datos antes de guardar. Las filas sin ID crean productos; con ID actualizan los existentes. El stock se reemplaza por la cantidad indicada. Los productos que no estén en el archivo y las fotos existentes se conservan.</p>
       <p><strong>{newCount} nuevos · {rows.length - newCount} para actualizar</strong></p>
       {error && <Alert type="error" showIcon title={error} />}
+      {!!warnings.length && <Alert type="warning" showIcon title={`${warnings.length} observaciones: revisá los cambios antes de confirmar`} description={<ul>{warnings.slice(0, 20).map((message) => <li key={message}>{message}</li>)}{warnings.length > 20 && <li>Y {warnings.length - 20} observaciones más. Los códigos originales se conservan en la descripción.</li>}</ul>} />}
       {!!errors.length && <Alert type="error" showIcon title="Corregí el archivo y volvé a importarlo. No se guardó ningún cambio." description={<ul>{errors.slice(0, 20).map((message) => <li key={message}>{message}</li>)}{errors.length > 20 && <li>Y {errors.length - 20} errores más.</li>}</ul>} />}
       <Table dataSource={rows.map((row, index) => ({ ...row, key: index }))} size="small" pagination={{ pageSize: 8 }} scroll={{ x: 650 }} columns={[
         { title: 'Acción', render: (_, row) => row.id ? 'Actualizar' : 'Crear' },
         { title: 'Nombre', dataIndex: 'nombre' }, { title: 'Marca', dataIndex: 'marca' }, { title: 'Modelo / referencia', dataIndex: 'modelo' }, { title: 'Compatibilidad', dataIndex: 'compatibilidad', ellipsis: true }, { title: 'Código', dataIndex: 'barcode' }, { title: 'Descripción', dataIndex: 'descripcion', ellipsis: true },
-        { title: 'Precio (ARS)', dataIndex: 'precio' }, { title: 'Stock', dataIndex: 'stock' },
+        { title: 'Costo (ARS)', dataIndex: 'costo' }, { title: 'Precio (ARS)', dataIndex: 'precio' }, { title: 'Stock', dataIndex: 'stock' },
       ]} />
     </Modal>
   </div>;

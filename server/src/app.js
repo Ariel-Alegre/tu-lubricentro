@@ -22,7 +22,7 @@ server.use(cors({
   optionsSuccessStatus: 204,
 }));
 server.use(bodyParser.urlencoded({ extended: true, limit: '64kb', parameterLimit: 100 }));
-// Admite las planillas de 1000 productos y evita procesar cuerpos de hasta 50 MB.
+// Admite las planillas de 2000 productos y evita procesar cuerpos de hasta 50 MB.
 server.use(bodyParser.json({ limit: '8mb' }));
 server.use(cookieParser());
 server.use(morgan('dev', { skip: (req) => req.originalUrl.startsWith('/api/history/') }));

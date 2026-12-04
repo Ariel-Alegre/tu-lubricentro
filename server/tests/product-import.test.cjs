@@ -25,10 +25,10 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
     const req = (products, auth = token) => fetch(base + '/api/tenant/uno/products/import', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${auth}` } : {}) }, body: JSON.stringify({ products }) });
-    const fresh = { id: '', nombre: 'Filtro', descripcion: 'Nuevo', precio: '120.50', stock: 4, barcode: 'FILTRO-1', marca: 'MANN', modelo: 'W 712/95', compatibilidad: 'Ford Fiesta 1.6' };
+    const fresh = { id: '', nombre: 'Filtro', descripcion: 'Nuevo', precio: '120.50', costo: '100', stock: 4, barcode: 'FILTRO-1', marca: 'MANN', modelo: 'W 712/95', compatibilidad: 'Ford Fiesta 1.6' };
     assert.equal((await req([fresh], '')).status, 401);
     assert.equal((await req([fresh], signAccount(await store.findAccountById(other.id)))).status, 403);
-    for (const rows of [[], Array(1001).fill(fresh), [{ ...fresh, stock: -1 }], [{ ...fresh, precio: '2.123' }], [{ ...fresh, nombre: '' }], [{ ...fresh, id: product.id }, { ...fresh, id: product.id }]]) assert.equal((await req(rows)).status, 400);
+    for (const rows of [[], Array(2001).fill(fresh), [{ ...fresh, stock: -1 }], [{ ...fresh, precio: '2.123' }], [{ ...fresh, nombre: '' }], [{ ...fresh, id: product.id }, { ...fresh, id: product.id }]]) assert.equal((await req(rows)).status, 400);
     const update = { ...fresh, id: product.id, nombre: 'Aceite actualizado', stock: 0, barcode: '0007791234567' };
     assert.equal((await req([update, fresh, { ...fresh, id: foreign.id }])).status, 400);
     assert.equal((await store.listProducts(own.id)).length, 1, 'rollback de altas parciales');
@@ -40,6 +40,7 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
     const response = await req([update, fresh]); assert.equal(response.status, 200); assert.deepEqual(await response.json(), { created: 1, updated: 1 }); await changed;
     assert.equal((await store.listProducts(own.id)).length, 2);
     const edited = await store.findOwnedProduct(own.id, product.id); assert.equal(edited.stock, 0); assert.equal(edited.hasImage, true);
+    assert.equal(Number(edited.costo), 100); assert.equal(Number(edited.porcentaje), 20.5);
     assert.equal(edited.barcode, '0007791234567');
     assert.equal((await req([{ ...fresh, barcode: 'OTRO-CODIGO' }, { ...fresh, barcode: update.barcode }])).status, 409);
     assert.equal((await store.listProducts(own.id)).length, 2, 'un código repetido revierte toda la importación');
@@ -51,6 +52,9 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
     assert.equal((await req([{ ...update, marca: 7 }])).status, 400);
     assert.equal((await req([{ ...update, modelo: 'X'.repeat(121) }])).status, 400);
     assert.equal((await store.findOwnedProduct(other.id, foreign.id)).nombre, 'Ajeno');
+    const bulk = Array.from({ length: 1435 }, (_, i) => ({ id: '', nombre: `Importado ${i}`, precio: '30000', costo: '15000', stock: 2, barcode: `BULK-${i}` }));
+    const imported = await req(bulk); assert.equal(imported.status, 200); assert.deepEqual(await imported.json(), { created: 1435, updated: 0 });
+    assert.equal((await store.listProducts(own.id)).length, 1437);
     await db.query('UPDATE panel_lubricentros SET auth_version=auth_version+1 WHERE id=$1', [own.id]);
     await assert.rejects(store.importProducts(account, [fresh]), /acceso cambió/);
   } finally {
@@ -58,6 +62,27 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
     Object.defineProperty(pg, 'Pool', descriptor); if (host === undefined) delete process.env.DB_HOST; else process.env.DB_HOST = host;
     delete require.cache[path]; await db.close();
   }
+});
+
+test('reporte de punto de venta: XML prefijado sin referencias, 1435 productos y observaciones visibles', async () => {
+  const JSZip = require('../../client/node_modules/jszip');
+  const { readProductWorkbook } = await import('../../client/app/lib/product-excel.ts');
+  const zip = new JSZip();
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  zip.file('xl/workbook.xml', `<x:workbook xmlns:x="${ns}"><x:sheets><x:sheet name="Productos" sheetId="1" /></x:sheets></x:workbook>`);
+  const row = (values) => `<x:row>${values.map((v) => `<x:c t="${typeof v === 'number' ? 'n' : 'str'}"><x:v>${v}</x:v></x:c>`).join('')}</x:row>`;
+  const headers = row(['Codigo', 'Nombre', 'Precio de Costo', 'Precio de Venta', 'Stock']);
+  const rows = Array.from({ length: 1435 }, (_, i) => row([i === 0 ? 'FILTRO-Ñ' : `CODE-${i}`, `Producto ${i}`, 15000, 30000, i === 1 ? 'No aplica' : 2])).join('');
+  zip.file('xl/worksheets/sheet1.xml', `<x:worksheet xmlns:x="${ns}"><x:sheetData>${headers}${rows}</x:sheetData></x:worksheet>`);
+  const parsed = await readProductWorkbook(await zip.generateAsync({ type: 'nodebuffer' }));
+  assert.equal(parsed.products.length, 1435); assert.deepEqual(parsed.errors, []); assert.equal(parsed.warnings.length, 2);
+  assert.equal(parsed.products[0].costo, '15000'); assert.equal(parsed.products[0].precio, '30000');
+  assert.match(parsed.products[0].barcode, /^TL-[A-Z0-9-]+$/); assert.match(parsed.products[0].descripcion, /Código original: FILTRO-Ñ/);
+  assert.equal(parsed.products[1].stock, 0); assert.equal(parsed.products[1].barcode, 'CODE-1');
+  const normalized = require('../src/product-import').normalizeImport(parsed.products);
+  assert.equal(normalized.length, 1435); assert.equal(normalized[0].porcentaje, '100.00');
+  zip.file('xl/worksheets/sheet1.xml', `<x:worksheet xmlns:x="${ns}"><x:sheetData>${headers}${row(['X', 'P', 1, 2, 1]).replace('<x:c ', '<x:c r="B2" ')}</x:sheetData></x:worksheet>`);
+  await assert.rejects(readProductWorkbook(await zip.generateAsync({ type: 'nodebuffer' })), /formato de Excel/);
 });
 
 test('Excel real: exportación e importación con decimales, stock cero, fórmulas y errores de fila', async () => {

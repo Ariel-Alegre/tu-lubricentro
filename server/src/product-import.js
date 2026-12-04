@@ -1,6 +1,6 @@
 const { normalizeProductDetails } = require('./product-details');
 function normalizeImport(rows) {
-  if (!Array.isArray(rows) || !rows.length || rows.length > 1000) throw new Error('Importá entre 1 y 1000 productos por archivo');
+  if (!Array.isArray(rows) || !rows.length || rows.length > 2000) throw new Error('Importá entre 1 y 2000 productos por archivo');
   const ids = new Set();
   return rows.map((row, index) => {
     const fail = (message) => { throw new Error(`Fila ${index + 2}: ${message}`); };
@@ -16,7 +16,12 @@ function normalizeImport(rows) {
     if (!Number.isInteger(stock) || stock < 0 || stock > 2147483647) fail('stock inválido, usá unidades enteras desde 0');
     let details;
     try { details = normalizeProductDetails(row); } catch (error) { fail(error.message); }
-    return { id: id.toLowerCase(), nombre: nombre.trim(), descripcion: descripcion.trim(), precio: String(precio), stock, ...(barcode !== undefined ? { barcode: barcode.trim().toUpperCase() } : {}), ...details };
+    let pricing = {};
+    if (row.costo !== undefined) {
+      try { pricing = require('./product-pricing').normalizeProductPricing({ costo: row.costo, precio, pricingMode: 'sale' }); }
+      catch (error) { fail(error.message); }
+    }
+    return { id: id.toLowerCase(), nombre: nombre.trim(), descripcion: descripcion.trim(), precio: String(precio), stock, ...(barcode !== undefined ? { barcode: barcode.trim().toUpperCase() } : {}), ...details, ...pricing };
   });
 }
 module.exports = { normalizeImport };
