@@ -3,7 +3,7 @@ import { apiFetch as fetch } from '../../lib/static-api';
 import { ContentSkeleton } from '../../components/loading-view';
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
 import type { InputRef } from 'antd';
-import { BarcodeOutlined, CheckOutlined, DeleteOutlined, EyeOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, PrinterOutlined, ShoppingCartOutlined, ToolOutlined, UndoOutlined, WalletOutlined } from '@ant-design/icons';
+import { BarcodeOutlined, CheckOutlined, DeleteOutlined, EditOutlined, EyeOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, PrinterOutlined, ShoppingCartOutlined, ToolOutlined, UndoOutlined, WalletOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import Link from '../../components/static-link';
 import { startTransition, useEffect, useRef, useState } from 'react';
@@ -12,7 +12,7 @@ import { useTenantPanel } from './tenant-panel-context';
 import { formatPrice, searchProducts, type Product } from '../../lib/products';
 import { amountInCents, paymentLabel, paymentMethods, type PaymentMethod } from '../../lib/customers';
 import ProductDetails from '../../components/product-details';
-import { saleDate as date, saleItemKey, type SaleItem as Item, type Sale } from '../../lib/sales';
+import { saleDate as date, saleItemKey, saleStates, saleStateLabel, type SaleState, type SaleItem as Item, type Sale } from '../../lib/sales';
 import SaleTicket from './sale-ticket';
 import './products.css';
 import './sales.css';
@@ -25,6 +25,13 @@ export default function SalesPanel() {
   const [cart, setCart] = useState<Item[]>([]);
   const [search, setSearch] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('efectivo');
+  const [saleState, setSaleState] = useState<SaleState>('pagado');
+  const [statusSale, setStatusSale] = useState<Sale | null>(null);
+  const [statusTarget, setStatusTarget] = useState<SaleState>('pagado');
+  const [statusMethod, setStatusMethod] = useState<PaymentMethod>('efectivo');
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [statusError, setStatusError] = useState('');
+  const statusSubmitting = useRef(false);
   const [sales, setSales] = useState<{ rows: Sale[]; total: number }>({ rows: [], total: 0 });
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
@@ -47,9 +54,9 @@ export default function SalesPanel() {
       const saved = JSON.parse(sessionStorage.getItem(pendingKey) || 'null');
       if (!saved) return;
       const valid = /^[0-9a-f-]{36}$/i.test(saved.solicitudId) && paymentMethods.some((m) => m.value === saved.metodoPago) && Array.isArray(saved.items) && saved.items.length > 0 && saved.items.length <= 100 && saved.items.every((item: Item) => item && (item.type === 'service' ? typeof item.serviceId === 'string' : typeof item.productId === 'string') && typeof item.nombre === 'string' && typeof item.precio === 'string' && /^\d{1,10}(\.\d{1,2})?$/.test(item.precio) && Number.isInteger(item.cantidad) && item.cantidad > 0 && item.cantidad <= 1000000);
-      if (!valid) { sessionStorage.removeItem(pendingKey); return; }
+      if (!valid || !['pagado', 'pendiente'].includes(saved.estado ?? 'pagado')) { sessionStorage.removeItem(pendingKey); return; }
       requestId.current = saved.solicitudId;
-      startTransition(() => { setCart(saved.items); setMethod(saved.metodoPago); setUncertain(true); });
+      startTransition(() => { setCart(saved.items); setMethod(saved.metodoPago); setSaleState(saved.estado ?? 'pagado'); setUncertain(true); });
     } catch { /* El servidor sigue validando cada confirmación aunque el navegador no tenga almacenamiento. */ }
   }, [pendingKey]);
   useEffect(() => {
@@ -60,7 +67,7 @@ export default function SalesPanel() {
         if (responses.some((response) => response.status === 401 || response.status === 403)) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
         const [catalog, history] = await Promise.all(responses.map((response) => response.json()));
         if (!responses[0].ok || !responses[1].ok) throw Error(catalog.message || history.message || 'No se pudieron cargar las ventas');
-        if (!controller.signal.aborted) { setProducts(catalog); setSales(history); setLoadError(''); }
+        if (!controller.signal.aborted) { setProducts(catalog); setSales(history); setReceipt((current) => current ? history.rows.find((sale: Sale) => sale.id === current.id) || current : null); setLoadError(''); }
       } catch (cause) { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : 'No se pudieron cargar las ventas'); }
       finally { if (!controller.signal.aborted) setLoading(false); }
     }
@@ -99,17 +106,35 @@ export default function SalesPanel() {
     if (submitting.current || !cart.length) return;
     submitting.current = true; setSaving(true); setError(''); setSuccess('');
     requestId.current ||= crypto.randomUUID();
-    try { sessionStorage.setItem(pendingKey, JSON.stringify({ solicitudId: requestId.current, metodoPago: method, items: cart })); } catch { /* Reintentar conserva la clave mientras la página siga abierta. */ }
+    try { sessionStorage.setItem(pendingKey, JSON.stringify({ solicitudId: requestId.current, metodoPago: method, estado: saleState, items: cart })); } catch { /* Reintentar conserva la clave mientras la página siga abierta. */ }
     setUncertain(true);
     try {
-      const response = await fetch(`${base}/sales`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ solicitudId: requestId.current, metodoPago: method, items: cart.map((item) => item.type === 'service' ? { type: 'service', serviceId: item.serviceId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : { productId: item.productId, cantidad: item.cantidad, precio: item.precio, ...(item.precioManual ? { precioManual: true } : {}) }) }), signal: AbortSignal.timeout(25000) });
+      const response = await fetch(`${base}/sales`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ solicitudId: requestId.current, metodoPago: method, estado: saleState, items: cart.map((item) => item.type === 'service' ? { type: 'service', serviceId: item.serviceId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : { productId: item.productId, cantidad: item.cantidad, precio: item.precio, ...(item.precioManual ? { precioManual: true } : {}) }) }), signal: AbortSignal.timeout(25000) });
       const data = await response.json();
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
       if (!response.ok) { if (response.status < 500) { setUncertain(false); try { sessionStorage.removeItem(pendingKey); } catch {} } if (response.status === 409) setReload((value) => value + 1); throw Error(data.message || 'No se pudo registrar la venta'); }
       try { sessionStorage.removeItem(pendingKey); } catch {}
-      setUncertain(false); setCart([]); requestId.current = ''; setSuccess(`Venta registrada. Total: ${formatPrice(data.sale.total)}`); setReceipt(data.sale); setPage(1); setReload((value) => value + 1);
+      setUncertain(false); setCart([]); setSaleState('pagado'); requestId.current = ''; setSuccess(`Venta registrada · ${saleStateLabel(data.sale.estado || 'pagado')}. Total: ${formatPrice(data.sale.total)}`); setReceipt(data.sale); setPage(1); setReload((value) => value + 1);
     } catch (cause) { setError(cause instanceof Error && !['TypeError', 'TimeoutError', 'AbortError'].includes(cause.name) ? cause.message : 'No recibimos la confirmación. Reintentá esta misma venta.'); }
     finally { submitting.current = false; setSaving(false); }
+  }
+  function openStatus(sale: Sale) {
+    setStatusSale(sale); setStatusTarget(sale.estado || 'pagado'); setStatusMethod(sale.metodoPago); setStatusError('');
+  }
+  async function saveStatus() {
+    if (!statusSale || statusSubmitting.current) return;
+    statusSubmitting.current = true; setStatusSaving(true); setStatusError('');
+    try {
+      const response = await fetch(`${base}/sales/${statusSale.id}/estado`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estado: statusTarget, estadoAnterior: statusSale.estado || 'pagado', ...(statusTarget === 'pagado' ? { metodoPago: statusMethod } : {}) }), signal: AbortSignal.timeout(25000) });
+      const data = await response.json();
+      if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); return; }
+      if (!response.ok) throw Error(data.message || 'No se pudo actualizar el estado');
+      const updated: Sale = data.sale;
+      setSales((current) => ({ ...current, rows: current.rows.map((sale) => sale.id === updated.id ? updated : sale) }));
+      setReceipt((current) => current?.id === updated.id ? updated : current);
+      setStatusSale(null); setSuccess(`Estado de venta actualizado: ${saleStateLabel(updated.estado || 'pagado')}.`); setReload((value) => value + 1);
+    } catch (cause) { setStatusError(cause instanceof Error && !['TypeError', 'TimeoutError', 'AbortError'].includes(cause.name) ? cause.message : 'No recibimos la confirmación. Podés reintentar el mismo cambio; no se devolverá stock dos veces.'); setReload((value) => value + 1); }
+    finally { statusSubmitting.current = false; setStatusSaving(false); }
   }
   const disabled = saving || uncertain;
   const filteredProducts = searchProducts(products, search);
@@ -143,24 +168,33 @@ export default function SalesPanel() {
           {productUnits > 0 && <p className="sales-price-hint">Los precios que modifiques acá se aplican solo a esta venta. El catálogo conserva sus precios.</p>}
           {invalidPrice && <Alert type="warning" showIcon title="Completá un precio válido para cada ítem antes de cobrar." />}
           {conflict && !uncertain && <Alert type="warning" showIcon title="Revisá el precio o stock de los productos." description="Corregí las cantidades o actualizá los precios para continuar." action={<Button onClick={() => editCart(cart.map((item) => { const p = products.find((product) => product.id === item.productId); return p && !item.precioManual ? { ...item, precio: p.precio } : item; }))}>Actualizar precios</Button>} />}
-          <div className="sales-checkout"><label className="sales-payment-label" htmlFor="sale-payment"><WalletOutlined /> Método de pago</label>
+          <div className="sales-checkout"><label className="sales-payment-label" htmlFor="sale-state">Estado de la venta</label>
+          <Select<SaleState> id="sale-state" aria-label="Estado de la nueva venta" size="large" value={saleState} options={saleStates.filter((state) => state.value !== 'cancelado')} disabled={disabled} onChange={(value) => { setSaleState(value); requestId.current = ''; }} style={{ width: '100%', marginBottom: 18 }} />
+          <label className="sales-payment-label" htmlFor="sale-payment"><WalletOutlined /> {saleState === 'pendiente' ? 'Método de pago previsto' : 'Método de pago'}</label>
           <Select id="sale-payment" aria-label="Método de pago de la venta" size="large" options={paymentMethods} value={method} disabled={disabled} onChange={(value) => { setMethod(value); requestId.current = ''; }} style={{ width: '100%' }} />
-          <div className="sales-total"><div><span>Total a cobrar</span><small>{productUnits} {productUnits === 1 ? 'producto' : 'productos'} · {serviceUnits} {serviceUnits === 1 ? 'servicio' : 'servicios'}</small></div><strong>{formatPrice((total / 100).toFixed(2))}<small>ARS</small></strong></div>
+          <div className="sales-total"><div><span>{saleState === 'pendiente' ? 'Total pendiente' : 'Total a cobrar'}</span><small>{productUnits} {productUnits === 1 ? 'producto' : 'productos'} · {serviceUnits} {serviceUnits === 1 ? 'servicio' : 'servicios'}</small></div><strong>{formatPrice((total / 100).toFixed(2))}<small>ARS</small></strong></div>
           {uncertain && !saving && <p className="sales-help">No se recibió la confirmación. Reintentá esta misma venta; el sistema evita cobrarla y descontar stock dos veces.</p>}
-          <Button className="sales-confirm-button" type="primary" size="large" block icon={<CheckOutlined />} loading={saving} onClick={confirm} disabled={!cart.length || loading || Boolean(loadError) || (!uncertain && (conflict || invalidPrice || total > 999999999999))}>{uncertain && !saving ? 'Reintentar confirmación' : 'Confirmar venta'}</Button><p className="sales-checkout-note"><PrinterOutlined /> Al confirmar, podés imprimir el ticket.</p></div>
+          <Button className="sales-confirm-button" type="primary" size="large" block icon={<CheckOutlined />} loading={saving} onClick={confirm} disabled={!cart.length || loading || Boolean(loadError) || (!uncertain && (conflict || invalidPrice || total > 999999999999))}>{uncertain && !saving ? 'Reintentar confirmación' : saleState === 'pendiente' ? 'Registrar venta pendiente' : 'Confirmar venta'}</Button><p className="sales-checkout-note"><PrinterOutlined /> {saleState === 'pendiente' ? 'No suma ingresos hasta que se marque como pagado.' : 'Al confirmar, podés imprimir el ticket.'}</p></div>
         </Card>
       </div>
       <Card title={<div className="sales-section-title"><span className="sales-section-icon"><HistoryOutlined /></span><div><h2>Historial de ventas</h2><p>Consultá tus operaciones e imprimí sus tickets.</p></div></div>} extra={<Tag>{sales.total} {sales.total === 1 ? 'venta' : 'ventas'}</Tag>} className="sales-history">
-        <Table<Sale> rowKey="id" dataSource={sales.rows} size="small" scroll={{ x: 620 }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Todavía no registraste ventas." /> }} pagination={{ current: page, pageSize: 20, total: sales.total, onChange: setPage, showSizeChanger: false }} columns={[
+        <Table<Sale> rowKey="id" dataSource={sales.rows} rowClassName={(sale) => sale.estado === 'cancelado' ? 'sales-history-cancelled' : ''} size="small" scroll={{ x: 780 }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Todavía no registraste ventas." /> }} pagination={{ current: page, pageSize: 20, total: sales.total, onChange: setPage, showSizeChanger: false }} columns={[
           { title: 'Fecha / operación', render: (_, sale) => <div className="sales-history-date"><strong>{date(sale.fecha)}</strong><small>#{sale.id.slice(0, 8).toUpperCase()}</small></div> },
           { title: 'Ítems', render: (_, sale) => sale.items.reduce((sum, item) => sum + item.cantidad, 0) },
-          { title: 'Método de pago', dataIndex: 'metodoPago', render: (value: PaymentMethod) => <Tag>{paymentLabel(value)}</Tag> },
+          { title: 'Estado', render: (_, sale) => { const state = sale.estado || 'pagado'; const badge = <Tag color={state === 'pagado' ? 'green' : state === 'pendiente' ? 'orange' : 'default'}>{saleStateLabel(state)}</Tag>; return state === 'cancelado' ? badge : <Button type="text" className="sales-state-button" aria-label={`Cambiar estado de venta ${sale.id.slice(0, 8)}`} onClick={() => openStatus(sale)}>{badge}<EditOutlined /></Button>; } },
+          { title: 'Método de pago', render: (_, sale) => sale.estado === 'cancelado' ? '—' : <div><Tag>{paymentLabel(sale.metodoPago)}</Tag>{sale.estado === 'pendiente' && <small className="sales-method-planned">Previsto</small>}</div> },
           { title: 'Total', dataIndex: 'total', align: 'right', render: (value: string) => <strong className="sales-price">{formatPrice(value)}</strong> },
           { title: '', align: 'right', render: (_, sale) => <Button icon={<PrinterOutlined />} onClick={() => setReceipt(sale)}>Ver ticket</Button> },
         ]} />
       </Card>
     </main>
     <SaleTicket sale={receipt} business={tenant} onClose={() => setReceipt(null)} />
+    <Modal className="sale-status-modal" title="Cambiar estado de la venta" open={Boolean(statusSale)} onCancel={() => { if (!statusSaving) setStatusSale(null); }} onOk={saveStatus} okText={statusTarget === 'cancelado' ? 'Cancelar venta y devolver stock' : 'Guardar estado'} confirmLoading={statusSaving} cancelText="Volver" cancelButtonProps={{ disabled: statusSaving }} okButtonProps={{ danger: statusTarget === 'cancelado' }}>
+      {statusSale && <><p className="sales-help">Venta #{statusSale.id.slice(0, 8).toUpperCase()} · {formatPrice(statusSale.total)}</p>{statusError && <Alert showIcon type="error" title={statusError} />}
+      <label className="sales-payment-label" htmlFor="history-sale-state">Estado</label><Select<SaleState> id="history-sale-state" value={statusTarget} options={saleStates} disabled={statusSaving} onChange={setStatusTarget} style={{ width: '100%' }} />
+      {statusTarget === 'pagado' && <><label className="sales-payment-label" htmlFor="history-sale-payment">Método de pago</label><Select id="history-sale-payment" value={statusMethod} options={paymentMethods} disabled={statusSaving} onChange={setStatusMethod} style={{ width: '100%' }} /></>}
+      <Alert className="sales-state-info" showIcon type={statusTarget === 'cancelado' ? 'warning' : 'info'} title={statusTarget === 'cancelado' ? 'Se devolverá el stock de los productos que sigan en el catálogo. Esta venta dejará de contar en estadísticas y no podrá reactivarse.' : statusTarget === 'pendiente' ? 'El importe quedará pendiente de cobro y no sumará ingresos. El stock se mantiene descontado.' : 'El importe sumará a los ingresos y dejará de figurar como pendiente. El stock no se vuelve a descontar.'} /></>}
+    </Modal>
     <Modal title="Agregar otro servicio" open={serviceOpen} onCancel={() => setServiceOpen(false)} onOk={() => serviceForm.submit()} okText="Agregar a la venta" cancelText="Cancelar">
       <p className="sales-help">Cargá el trabajo realizado y su importe. Se agrega únicamente a esta venta.</p>
       <Form form={serviceForm} layout="vertical" requiredMark={false} onFinish={addService} disabled={disabled}>

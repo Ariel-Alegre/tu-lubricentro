@@ -72,6 +72,12 @@
 .sales-history-date { display: grid; gap: 4px; }
 .sales-history-date strong { color: #425970; font-size: 13px; font-weight: 500; }
 .sales-history-date small { font-size: 11px; color: #91a0b1; }
+.sales-state-button .ant-tag { margin: 0; }
+.sales-state-button .anticon { color: #7c8b9e; font-size: 12px; }
+.sales-state-info { margin-top: 20px; }
+.sales-method-planned { display: block; margin-top: 4px; color: #7c8b9e; font-size: 11px; }
+.sales-history-cancelled .sales-price { color: #91a0b1; text-decoration: line-through; }
+.sale-status-modal .ant-modal-footer .ant-btn-primary { height: auto; min-height: 32px; white-space: normal; }
 .tenant-products-content > .ant-alert { margin-block: 16px; }
 .sales-cart .ant-card-head-wrapper, .sales-history .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; }
 .sale-ticket-preview { padding: 20px 12px; background: #f2f5f9; border-radius: 10px; }

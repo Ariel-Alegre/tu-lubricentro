@@ -93,7 +93,7 @@ export default function StatisticsPanel() {
     { key: 'services', label: 'Servicios cobrados', value: formatPrice(summary.services), note: `${summary.paidServicesCount} cobrados · ${summary.servicesCount} realizados`, icon: <ToolOutlined /> },
     { key: 'units', label: 'Productos vendidos', value: summary.units.toLocaleString('es-AR'), note: 'Unidades vendidas en mostrador', icon: <ShoppingOutlined /> },
     { key: 'average', label: 'Promedio por venta', value: formatPrice(summary.averageSale), note: 'Solo el importe de productos por venta', icon: <BarChartOutlined /> },
-    { key: 'pending', label: 'Servicios pendientes', value: formatPrice(summary.pending), note: `${summary.pendingCount} pendientes${summary.unpricedCount ? ` · ${summary.unpricedCount} sin importe` : ''}`, icon: <CalendarOutlined /> },
+    { key: 'pending', label: 'Pendiente de cobro', value: formatPrice(summary.pending), note: `${summary.pendingCount} operaciones pendientes${summary.unpricedCount ? ` · ${summary.unpricedCount} sin importe` : ''}`, icon: <CalendarOutlined /> },
   ] : [];
   return <div className="tenant-products-page business-page business-page-editor">
     <header className="business-topbar"><div className="business-topbar-inner"><div className="business-platform-brand"><Button className="business-mobile-menu-button" type="text" icon={<MenuOutlined />} aria-label="Abrir menú administrativo" onClick={onOpenMenu} /><Image src="/tu-lubricentro-logo.png" alt="" width={36} height={36} /><strong>Tu Lubricentro</strong></div><div className="business-editor-top-actions"><Link href={`/${tenant.slug}`} target="_blank" className="business-admin-link"><EyeOutlined /><span>Ver perfil público</span></Link><Button icon={<LogoutOutlined />} onClick={onLogout}>Salir</Button></div></div></header>
@@ -108,7 +108,7 @@ export default function StatisticsPanel() {
         <Card className="stats-products" title="Productos más vendidos" extra={<Tag>Top 10</Tag>}><Table rowKey="id" size="small" dataSource={data.topProducts} pagination={false} scroll={{ x: 500 }} locale={{ emptyText: 'No hay ventas de productos en este período' }} columns={[
           { title: 'Producto', dataIndex: 'nombre' }, { title: 'Unidades', dataIndex: 'units', render: (value: number) => value.toLocaleString('es-AR') }, { title: 'Importe vendido', dataIndex: 'amount', render: (value: string) => formatPrice(value) },
         ]} /></Card>
-        <p className="stats-note">Servicios cobrados incluye los servicios de Clientes y los agregados como “Otro servicio” en Ventas. Estos últimos se agrupan por fecha de venta; los de Clientes, por fecha del servicio. Los servicios pendientes no suman ingresos. Los importes no descuentan costos.</p>
+        <p className="stats-note">Solo las ventas y servicios pagados suman ingresos, gráficos y medios de pago. Pendiente de cobro incluye las ventas pendientes y los servicios de Clientes sin pagar. Las ventas canceladas quedan fuera de las estadísticas. “Otro servicio” se incluye en Servicios cobrados, según la fecha de venta; los de Clientes, por fecha del servicio. Los importes no descuentan costos.</p>
       </>}
     </main>
   </div>;

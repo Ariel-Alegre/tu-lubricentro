@@ -63,6 +63,17 @@ test('estadísticas: fechas inclusivas en Argentina, importes exactos, pendiente
     assert.equal(combined.payments[0].amount, '2221.09'); assert.equal(combined.payments[0].operations, 3, 'la venta mixta cuenta como un cobro, sin duplicar operaciones');
     const monthly = await store.statistics(own.id, normalizePeriod('2028-01-01', '2028-12-31'));
     assert.equal(monthly.series[2].sales, '19.99'); assert.equal(monthly.series[2].services, '2201.10');
+    await db.query("UPDATE lubricentro_ventas SET estado='pendiente' WHERE lubricentro_id=$1 AND request_hash='mixed'", [own.id]);
+    const pendingStats = await store.statistics(own.id, normalizePeriod('2028-03-01', '2028-03-01'));
+    assert.equal(pendingStats.summary.income, '1600.60'); assert.equal(Number(pendingStats.summary.sales), 0); assert.equal(pendingStats.summary.services, '1600.60');
+    assert.equal(pendingStats.summary.pending, '670.49'); assert.equal(pendingStats.summary.pendingCount, 2); assert.equal(pendingStats.summary.paidServicesCount, 2);
+    assert.equal(pendingStats.summary.units, 0); assert.deepEqual(pendingStats.topProducts, []); assert.equal(pendingStats.payments[0].operations, 2);
+    assert.equal(pendingStats.series[0].services, '1600.60'); assert.equal(Number(pendingStats.series[0].sales), 0);
+    await db.query("UPDATE lubricentro_ventas SET estado='cancelado' WHERE lubricentro_id=$1 AND request_hash IN ('mixed','manual')", [own.id]);
+    const cancelledStats = await store.statistics(own.id, normalizePeriod('2028-03-01', '2028-03-01'));
+    assert.equal(cancelledStats.summary.income, '100.10'); assert.equal(cancelledStats.summary.services, '100.10'); assert.equal(cancelledStats.summary.pending, '50.00');
+    assert.equal(cancelledStats.summary.salesCount, 0); assert.equal(cancelledStats.summary.servicesCount, 2); assert.equal(cancelledStats.summary.paidServicesCount, 1);
+    assert.equal(cancelledStats.payments[0].amount, '100.10'); assert.equal(cancelledStats.payments[0].operations, 1); assert.deepEqual(cancelledStats.topProducts, []);
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve)); const base = `http://127.0.0.1:${server.address().port}`;
     const token = signAccount(await store.findAccountById(own.id));
     const req = (query, auth = token, slug = 'el-cano') => fetch(`${base}/api/tenant/${slug}/statistics?${query}`, { headers: auth ? { Authorization: `Bearer ${auth}` } : {} });

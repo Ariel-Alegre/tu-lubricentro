@@ -4,7 +4,8 @@ const uuid = (value) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[
 const paymentMethods = new Set(['efectivo', 'transferencia', 'debito', 'credito', 'mercado_pago', 'otro']);
 const cents = (price) => { const [whole, decimal = ''] = price.split('.'); return BigInt(whole) * 100n + BigInt(decimal.padEnd(2, '0')); };
 const money = (value) => `${value / 100n}.${String(value % 100n).padStart(2, '0')}`;
-const columns = 'id, fecha, total, metodo_pago AS "metodoPago", items';
+const columns = 'id, fecha, total, metodo_pago AS "metodoPago", items, estado';
+const states = new Set(['pagado', 'pendiente', 'cancelado']);
 
 const schema = `CREATE TABLE IF NOT EXISTS lubricentro_ventas (
   id UUID PRIMARY KEY,
@@ -17,10 +18,13 @@ const schema = `CREATE TABLE IF NOT EXISTS lubricentro_ventas (
   items JSONB NOT NULL,
   UNIQUE (lubricentro_id, solicitud_id)
 );
-CREATE INDEX IF NOT EXISTS lubricentro_ventas_fecha_idx ON lubricentro_ventas(lubricentro_id, fecha DESC, id DESC);`;
+CREATE INDEX IF NOT EXISTS lubricentro_ventas_fecha_idx ON lubricentro_ventas(lubricentro_id, fecha DESC, id DESC);
+ALTER TABLE lubricentro_ventas ADD COLUMN IF NOT EXISTS estado TEXT NOT NULL DEFAULT 'pagado' CHECK (estado IN ('pagado','pendiente','cancelado'));`;
 
 function normalizeSale(body) {
   if (!body || !uuid(body.solicitudId) || !paymentMethods.has(body.metodoPago) || !Array.isArray(body.items) || !body.items.length || body.items.length > 100) throw fail(400, 'Agregá productos o servicios y elegí un método de pago válido');
+  const estado = body.estado === undefined ? 'pagado' : body.estado;
+  if (!['pagado', 'pendiente'].includes(estado)) throw fail(400, 'Elegí Pagado o Pendiente para registrar la venta');
   const ids = new Set();
   const items = body.items.map((item) => {
     if (item?.type === 'service') {
@@ -38,7 +42,13 @@ function normalizeSale(body) {
     ids.add(productId);
     return { productId, cantidad: item.cantidad, precio: money(cents(item.precio)), ...(item.precioManual ? { precioManual: true } : {}) };
   }).sort((a, b) => (a.productId || `service:${a.serviceId}`).localeCompare(b.productId || `service:${b.serviceId}`));
-  return { solicitudId: body.solicitudId.toLowerCase(), metodoPago: body.metodoPago, items };
+  return { solicitudId: body.solicitudId.toLowerCase(), metodoPago: body.metodoPago, items, estado };
+}
+
+function normalizeSaleState(body) {
+  if (!body || !states.has(body.estado) || !states.has(body.estadoAnterior)) throw fail(400, 'Elegí un estado válido para la venta');
+  if (body.metodoPago !== undefined && (body.estado !== 'pagado' || !paymentMethods.has(body.metodoPago))) throw fail(400, 'Elegí un método de pago válido');
+  return { estado: body.estado, estadoAnterior: body.estadoAnterior, metodoPago: body.metodoPago };
 }
 
 function methods({ database, transaction }) {
@@ -53,7 +63,8 @@ function methods({ database, transaction }) {
       return transaction(async (client) => {
         const active = (await client.query("SELECT id FROM panel_lubricentros WHERE id=$1 AND estado='Activo' AND auth_version=$2 FOR UPDATE", [account.id, account.auth_version])).rows[0];
         if (!active) throw fail(403, 'Tu acceso cambió. Volvé a iniciar sesión.');
-        const hash = createHash('sha256').update(JSON.stringify({ metodoPago: data.metodoPago, items: data.items })).digest('hex');
+        // Mantener la huella de las ventas pagadas anteriores a los estados.
+        const hash = createHash('sha256').update(JSON.stringify({ metodoPago: data.metodoPago, items: data.items, ...(data.estado === 'pendiente' ? { estado: data.estado } : {}) })).digest('hex');
         const previous = (await client.query(`SELECT ${columns}, request_hash FROM lubricentro_ventas WHERE lubricentro_id=$1 AND solicitud_id=$2`, [account.id, data.solicitudId])).rows[0];
         if (previous) {
           if (previous.request_hash !== hash) throw fail(409, 'Esta confirmación ya corresponde a otra venta. Revisá el historial.');
@@ -77,10 +88,30 @@ function methods({ database, transaction }) {
         });
         if (total > 999999999999n) throw fail(400, 'El total de la venta supera el importe permitido');
         for (const item of items) if (item.type !== 'service') await client.query('UPDATE lubricentro_productos SET stock=stock-$1 WHERE lubricentro_id=$2 AND id=$3', [item.cantidad, account.id, item.productId]);
-        const sale = (await client.query(`INSERT INTO lubricentro_ventas (id,lubricentro_id,solicitud_id,request_hash,total,metodo_pago,items) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb) RETURNING ${columns}`, [randomUUID(), account.id, data.solicitudId, hash, money(total), data.metodoPago, JSON.stringify(items)])).rows[0];
+        const sale = (await client.query(`INSERT INTO lubricentro_ventas (id,lubricentro_id,solicitud_id,request_hash,total,metodo_pago,items,estado) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8) RETURNING ${columns}`, [randomUUID(), account.id, data.solicitudId, hash, money(total), data.metodoPago, JSON.stringify(items), data.estado || 'pagado'])).rows[0];
         return { sale, created: true };
+      });
+    },
+    async updateSaleState(account, id, data) {
+      return transaction(async (client) => {
+        const active = (await client.query("SELECT id FROM panel_lubricentros WHERE id=$1 AND estado='Activo' AND auth_version=$2 FOR UPDATE", [account.id, account.auth_version])).rows[0];
+        if (!active) throw fail(403, 'Tu acceso cambió. Volvé a iniciar sesión.');
+        const current = (await client.query(`SELECT ${columns} FROM lubricentro_ventas WHERE lubricentro_id=$1 AND id=$2 FOR UPDATE`, [account.id, id])).rows[0];
+        if (!current) throw fail(404, 'Venta no encontrada');
+        const method = data.metodoPago || current.metodoPago;
+        if (current.estado === data.estado && method === current.metodoPago) return { sale: current, changed: false };
+        if (current.estado !== data.estadoAnterior) throw fail(409, 'El estado de esta venta cambió. Actualizá el historial antes de continuar.');
+        if (current.estado === 'cancelado') throw fail(409, 'Una venta cancelada no se puede reactivar. Registrá una nueva venta.');
+        if (data.estado === 'cancelado') {
+          for (const item of current.items) if (item.type !== 'service') {
+            try { await client.query('UPDATE lubricentro_productos SET stock=stock+$1 WHERE lubricentro_id=$2 AND id=$3', [item.cantidad, account.id, item.productId]); }
+            catch (cause) { if (cause.code === '22003') throw fail(409, 'No se pudo devolver el stock porque supera el máximo permitido. Revisá el producto.'); throw cause; }
+          }
+        }
+        const sale = (await client.query(`UPDATE lubricentro_ventas SET estado=$1, metodo_pago=$2 WHERE lubricentro_id=$3 AND id=$4 RETURNING ${columns}`, [data.estado, method, account.id, id])).rows[0];
+        return { sale, changed: true };
       });
     },
   };
 }
-module.exports = { schema, methods, normalizeSale };
+module.exports = { schema, methods, normalizeSale, normalizeSaleState };

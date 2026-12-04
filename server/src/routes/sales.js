@@ -1,7 +1,7 @@
 const { Router } = require('express');
 const { requireTenant } = require('../tenant-auth');
 const store = require('../lubricentros-store');
-const { normalizeSale } = require('../sales-store');
+const { normalizeSale, normalizeSaleState } = require('../sales-store');
 const { publishProfileChange } = require('../realtime');
 const router = Router({ mergeParams: true });
 router.use(requireTenant);
@@ -16,6 +16,14 @@ router.post('/', async (req, res) => {
     const result = await store.createSale(req.tenant, normalizeSale(req.body));
     if (result.created) publishProfileChange(req.tenant.id, req.tenant.slug, true, 'products');
     res.status(result.created ? 201 : 200).set('Cache-Control', 'no-store').json({ sale: result.sale });
+  } catch (cause) { error(res, cause); }
+});
+router.patch('/:id/estado', async (req, res) => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) return res.status(400).json({ message: 'Identificador de venta inválido' });
+  try {
+    const result = await store.updateSaleState(req.tenant, req.params.id, normalizeSaleState(req.body));
+    if (result.changed) publishProfileChange(req.tenant.id, req.tenant.slug, true, 'products');
+    res.set('Cache-Control', 'no-store').json({ sale: result.sale });
   } catch (cause) { error(res, cause); }
 });
 module.exports = router;
