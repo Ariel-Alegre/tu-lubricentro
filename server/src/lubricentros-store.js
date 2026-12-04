@@ -70,7 +70,9 @@ async function database() {
     ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS modelo TEXT NOT NULL DEFAULT '';
     ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS compatibilidad TEXT NOT NULL DEFAULT '';
     ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS costo NUMERIC(12,2) CHECK (costo >= 0);
-    ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS porcentaje NUMERIC(6,2) CHECK (porcentaje >= 0);
+    ALTER TABLE lubricentro_productos ADD COLUMN IF NOT EXISTS porcentaje NUMERIC(6,2);
+    ALTER TABLE lubricentro_productos DROP CONSTRAINT IF EXISTS lubricentro_productos_porcentaje_check;
+    ALTER TABLE lubricentro_productos ADD CONSTRAINT lubricentro_productos_porcentaje_check CHECK (porcentaje >= -100);
     CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_productos_barcode_unique ON lubricentro_productos(lubricentro_id, barcode) WHERE barcode <> '';
     ${customers.schema}
     ${sales.schema}

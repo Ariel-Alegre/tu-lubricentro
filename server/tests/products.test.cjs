@@ -80,7 +80,9 @@ test('productos aislados por comercio, precios válidos y catálogo público', a
     assert.equal(priced.costo, '1000'); assert.equal(priced.porcentaje, '50');
     response = await req('el-cano', 'PUT', { nombre: 'Con ganancia', precio: '1', costo: '2000', porcentaje: '25' }, priced.id);
     assert.equal(response.status, 200); assert.equal((await response.json()).precio, '2500.00');
-    for (const pricing of [{ costo: '-1', porcentaje: '50' }, { costo: '10' }, { costo: '10', porcentaje: '-1' }, { costo: '9999999999.99', porcentaje: '50' }]) {
+    response = await req('el-cano', 'PUT', { nombre: 'Venta manual', precio: '100001', costo: '100000', porcentaje: '99', pricingMode: 'sale' }, priced.id);
+    const exact = await response.json(); assert.equal(response.status, 200); assert.equal(exact.precio, '100001'); assert.equal(exact.porcentaje, '0.00');
+    for (const pricing of [{ costo: '-1', porcentaje: '50' }, { costo: '10' }, { costo: '10', porcentaje: '-101' }, { costo: '9999999999.99', porcentaje: '50' }]) {
       assert.equal((await req('el-cano', 'PUT', { nombre: 'Inválido', precio: '1', ...pricing }, priced.id)).status, 400);
     }
     response = await req('el-cano', 'PUT', { nombre: 'Manual', precio: '900', costo: null, porcentaje: null }, priced.id);

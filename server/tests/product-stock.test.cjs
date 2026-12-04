@@ -66,6 +66,8 @@ test('stock persistente: migración de productos existentes, enteros, aislamient
     const publicPriced = (await store.publicProducts('comercio-0')).find((p) => p.id === priced.id);
     assert.equal(publicPriced.precio, '3000.00');
     assert.equal('costo' in publicPriced, false); assert.equal('porcentaje' in publicPriced, false);
+    const loss = await store.updateProduct(own, priced.id, { ...values, costo: '1000', porcentaje: '-10', precio: '900' });
+    assert.equal(loss.porcentaje, '-10.00'); assert.equal(loss.precio, '900.00');
     const manual = await store.updateProduct(own, priced.id, { ...values, costo: null, porcentaje: null });
     assert.equal(manual.costo, null); assert.equal(manual.porcentaje, null);
     for (const [key, value] of Object.entries(details)) assert.equal(filter[key], value);

@@ -8,7 +8,7 @@ import Image from 'next/image';
 import Link from '../../components/static-link';
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from '../../lib/static-navigation';
-import { calculateSalePrice, formatPrice, searchProducts, type Product } from '../../lib/products';
+import { calculateMarkup, calculateSalePrice, formatPrice, searchProducts, type Product } from '../../lib/products';
 import './products.css';
 import ProductPhoto from '../../components/product-photo';
 import ProductExcel from './product-excel';
@@ -22,7 +22,9 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
   const [form] = Form.useForm<Values>();
   const cost = Form.useWatch('costo', form);
   const percentage = Form.useWatch('porcentaje', form);
-  const calculatedPrice = calculateSalePrice(cost, percentage);
+  const salePrice = Form.useWatch('precio', form);
+  const [pricingMode, setPricingMode] = useState<'sale' | 'markup'>('markup');
+  const calculatedPrice = pricingMode === 'sale' ? salePrice : calculateSalePrice(cost, percentage);
   const hasPricing = cost != null || percentage != null;
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,6 +61,7 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
   const edit = useCallback((product: Product | null) => {
     selectedPhoto.current = null; setPhoto(null); setPreview('');
     setEditing(product); setFormError(''); form.resetFields();
+    setPricingMode(product ? 'sale' : 'markup');
     if (product) form.setFieldsValue({ nombre: product.nombre, descripcion: product.descripcion, precio: String(product.precio), costo: product.costo ?? null, porcentaje: product.porcentaje ?? null, stock: product.stock ?? 0, barcode: product.barcode || '', marca: product.marca || '', modelo: product.modelo || '', compatibilidad: product.compatibilidad || '' });
     setOpen(true);
   }, [form]);
@@ -78,11 +81,12 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
   }
   async function save(values: Values) {
     const usingPricing = values.costo != null || values.porcentaje != null;
-    const salePrice = usingPricing ? calculateSalePrice(values.costo, values.porcentaje) : values.precio;
+    const salePrice = usingPricing && pricingMode === 'markup' ? calculateSalePrice(values.costo, values.porcentaje) : values.precio;
     if (salePrice == null) { setFormError('Completá el costo y el porcentaje. El precio de venta no puede superar $9.999.999.999,99.'); return; }
+    if (usingPricing && pricingMode === 'sale' && Number(values.costo) > 0 && calculateMarkup(values.costo, salePrice) === null) { setFormError('El porcentaje calculado supera el máximo de 9999,99%. Revisá el costo y el precio de venta.'); return; }
     setSaving(true); setFormError('');
     try {
-      const response = await fetch(editing ? `${base}/${editing.id}` : base, { method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, precio: salePrice, costo: values.costo ?? null, porcentaje: values.porcentaje ?? null }) });
+      const response = await fetch(editing ? `${base}/${editing.id}` : base, { method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, pricingMode, precio: salePrice, costo: values.costo ?? null, porcentaje: values.porcentaje ?? null }) });
       let data = await response.json();
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); }
       if (!response.ok) throw new Error(data.message || 'No se pudo guardar el producto');
@@ -90,6 +94,8 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
       setProducts((items) => items.some((item) => item.id === savedProduct.id) ? items.map((item) => item.id === savedProduct.id ? savedProduct : item) : [savedProduct, ...items]);
       // Si falla la foto, el siguiente intento edita el mismo producto en vez de duplicarlo.
       setEditing(savedProduct);
+      setPricingMode('sale');
+      form.setFieldsValue({ precio: savedProduct.precio, costo: savedProduct.costo ?? null, porcentaje: savedProduct.porcentaje ?? null });
       if (photo) {
         try {
           const body = new FormData(); body.append('image', photo);
@@ -150,9 +156,15 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
     <Modal className="tenant-product-modal" title={editing ? 'Editar producto' : 'Agregar producto'} open={open} onCancel={() => { if (!saving) setOpen(false); }} onOk={() => form.submit()} okText={editing ? 'Guardar cambios' : 'Agregar producto'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }}>
       {formError && <Alert type="error" showIcon title={formError} style={{ marginBottom: 20 }} />}
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{ stock: 0 }} disabled={saving} onValuesChange={(changed, values) => {
-        if ('costo' in changed || 'porcentaje' in changed) {
+        if ('precio' in changed) {
+          setPricingMode('sale');
+          form.setFieldValue('porcentaje', calculateMarkup(values.costo, values.precio));
+        } else if ('porcentaje' in changed || ('costo' in changed && pricingMode === 'markup')) {
+          setPricingMode('markup');
           const price = calculateSalePrice(values.costo, values.porcentaje);
           if (price !== null) form.setFieldValue('precio', price);
+        } else if ('costo' in changed) {
+          form.setFieldValue('porcentaje', calculateMarkup(values.costo, values.precio));
         }
       }}>
         <Form.Item label="Foto del producto (opcional)">
@@ -173,16 +185,18 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
         <Form.Item label="Descripción (opcional)" name="descripcion" rules={[{ max: 1000 }]}><Input.TextArea rows={3} maxLength={1000} showCount placeholder="Presentación, marca o características" /></Form.Item>
         <div className="product-pricing-box">
           <h3>Calculá tu precio de venta</h3>
-          <p>Ingresá cuánto te cuesta y qué porcentaje querés agregar sobre el costo.</p>
+          <p>Con el costo cargado, cambiá el porcentaje para calcular la venta o el precio de venta para calcular el porcentaje.</p>
           <div className="product-details-fields">
             <Form.Item label="Precio de costo (ARS)" name="costo" dependencies={['porcentaje']} rules={[({ getFieldValue }) => ({ validator(_, value) { return getFieldValue('porcentaje') != null && value == null ? Promise.reject(new Error('Ingresá el precio de costo')) : Promise.resolve(); } })]}><InputNumber<string> stringMode min="0" max="9999999999.99" precision={2} prefix="$" placeholder="Ej. 1000" style={{ width: '100%' }} /></Form.Item>
-            <Form.Item label="Ganancia sobre el costo" name="porcentaje" dependencies={['costo']} rules={[({ getFieldValue }) => ({ validator(_, value) { return getFieldValue('costo') != null && value == null ? Promise.reject(new Error('Ingresá el porcentaje')) : Promise.resolve(); } })]}><InputNumber<string> stringMode min="0" max="9999.99" precision={2} suffix="%" placeholder="Ej. 50" style={{ width: '100%' }} /></Form.Item>
+            <Form.Item label="Ganancia sobre el costo" name="porcentaje" dependencies={['costo']} rules={[({ getFieldValue }) => ({ validator(_, value) { return pricingMode === 'markup' && getFieldValue('costo') != null && value == null ? Promise.reject(new Error('Ingresá el porcentaje o el precio de venta')) : Promise.resolve(); } })]}><InputNumber<string> stringMode min="-100" max="9999.99" precision={2} suffix="%" placeholder="Ej. 50" style={{ width: '100%' }} /></Form.Item>
           </div>
-          <div className="product-pricing-result" role="status" aria-live="polite"><span>Precio de venta calculado</span><strong>{calculatedPrice !== null ? formatPrice(calculatedPrice) : '—'}</strong><small>{calculatedPrice !== null ? `${formatPrice(String(cost))} + ${percentage}% sobre el costo` : 'Completá ambos campos para calcularlo.'}</small></div>
-          {hasPricing && calculatedPrice === null && cost != null && percentage != null && <Alert type="warning" showIcon title="Revisá los importes: el precio calculado supera el máximo permitido." />}
-          {hasPricing && <Button type="link" onClick={() => form.setFieldsValue({ costo: null, porcentaje: null })}>Ingresar precio de venta manualmente</Button>}
+          <div className="product-pricing-result" role="status" aria-live="polite"><span>Precio de venta</span><strong>{calculatedPrice != null ? formatPrice(calculatedPrice) : '—'}</strong><small>{cost != null && percentage != null ? `Costo ${formatPrice(String(cost))} · ${percentage}% sobre el costo` : 'Ingresá el costo y el porcentaje o el precio de venta.'}</small></div>
+          {hasPricing && pricingMode === 'markup' && calculatedPrice === null && cost != null && percentage != null && <Alert type="warning" showIcon title="Revisá los importes: el precio calculado supera el máximo permitido." />}
+          {cost != null && Number(cost) === 0 && pricingMode === 'sale' && <Alert type="info" showIcon title="Con costo cero se guarda el precio de venta, pero no se puede calcular un porcentaje." />}
+          {cost != null && salePrice != null && Number(salePrice) < Number(cost) && <Alert type="warning" showIcon title="El precio de venta está por debajo del costo." />}
+          {hasPricing && <Button type="link" onClick={() => form.setFieldsValue({ costo: null, porcentaje: null })}>Quitar costo y porcentaje</Button>}
         </div>
-        <Form.Item label="Precio de venta (ARS)" name="precio" extra={hasPricing ? 'Se calcula automáticamente con el costo y el porcentaje.' : 'Podés escribirlo directamente o usar el cálculo de arriba.'} rules={[{ required: true, message: 'Ingresá el precio de venta' }]}><InputNumber<string> stringMode min="0" max="9999999999.99" precision={2} prefix="$" readOnly={hasPricing} placeholder="0.00" style={{ width: '100%' }} /></Form.Item>
+        <Form.Item label="Precio de venta (ARS)" name="precio" extra="Podés modificarlo: si cargaste un costo, el porcentaje se actualiza automáticamente." rules={[{ required: true, message: 'Ingresá el precio de venta' }]}><InputNumber<string> stringMode min="0" max="9999999999.99" precision={2} prefix="$" placeholder="0.00" style={{ width: '100%' }} /></Form.Item>
         <Form.Item label="Stock disponible (unidades)" name="stock" rules={[{ required: true, message: 'Ingresá las unidades disponibles' }, { type: 'integer', min: 0, max: 2147483647, message: 'Ingresá una cantidad entera mayor o igual a 0' }]}><InputNumber min={0} max={2147483647} precision={0} placeholder="0" style={{ width: '100%' }} /></Form.Item>
       </Form>
     </Modal>
