@@ -69,6 +69,28 @@ test('ventas: cobro, centavos exactos, stock atómico, reintentos, concurrencia,
     assert.equal(await stock(mixedProduct.id), 1);
     const updatedHistory = (await (await req(salesPath, undefined, own.token)).json()).rows;
     assert.ok(updatedHistory.some((row) => row.id === serviceSale.id && row.items[0].nombre === 'Mano de obra'));
+    const customProduct = await (await req(productsPath, { nombre: 'Precio por venta', precio: '100.00', stock: 8 }, own.token)).json();
+    const customBody = make([{ productId: customProduct.id, cantidad: 2, precio: '80.25', precioManual: true }]);
+    const customResponse = await req(salesPath, customBody, own.token);
+    assert.equal(customResponse.status, 201); const customSale = (await customResponse.json()).sale;
+    assert.equal(customSale.total, '160.50'); assert.equal(customSale.items[0].precio, '80.25');
+    assert.equal(customSale.items[0].precioCatalogo, '100.00'); assert.equal(customSale.items[0].precioManual, true);
+    assert.equal(await stock(customProduct.id), 6);
+    assert.equal((await req(salesPath, customBody, own.token)).status, 200); assert.equal(await stock(customProduct.id), 6, 'reintentar conserva el precio acordado sin duplicar stock');
+    assert.equal((await req(salesPath, { ...customBody, items: [{ ...customBody.items[0], precio: '90.00' }] }, own.token)).status, 409);
+    for (const precio of ['120.10', '0.00']) {
+      const result = await req(salesPath, make([{ productId: customProduct.id, cantidad: 1, precio, precioManual: true }]), own.token);
+      assert.equal(result.status, 201); assert.equal((await result.json()).sale.total, precio);
+    }
+    for (const precio of ['-1', '', '1.234', '10000000000', null, 50]) assert.equal((await req(salesPath, make([{ productId: customProduct.id, cantidad: 1, precio, precioManual: true }]), own.token)).status, 400);
+    assert.equal((await req(salesPath, make([{ productId: customProduct.id, cantidad: 1, precio: '50', precioManual: 'true' }]), own.token)).status, 400);
+    assert.equal((await req(salesPath, make([{ productId: customProduct.id, cantidad: 5, precio: '50', precioManual: true }]), own.token)).status, 409, 'un precio manual respeta el stock');
+    const unchanged = (await (await req(productsPath, undefined, own.token)).json()).find((p) => p.id === customProduct.id);
+    assert.equal(unchanged.precio, '100.00', 'cobrar otro precio no modifica el producto'); assert.equal(unchanged.stock, 4);
+    const publicProfile = await (await req('/api/lubricentros/el-cano')).json();
+    assert.equal(publicProfile.products.find((p) => p.id === customProduct.id).precio, '100.00');
+    const pricedHistory = (await (await req(salesPath, undefined, own.token)).json()).rows.find((s) => s.id === customSale.id);
+    assert.equal(pricedHistory.items[0].precio, '80.25'); assert.equal(pricedHistory.total, '160.50');
     const root = await (await req('/api/admin/login', { email: 'root@example.test', password: 'root-test-password' })).json();
     const account = await (await req('/api/tenant/el-cano/session', undefined, own.token)).json();
     await req(`/api/admin/lubricentros/${account.id}/estado`, { estado: 'Inactivo' }, root.token, 'PATCH');

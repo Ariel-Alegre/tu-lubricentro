@@ -3,7 +3,7 @@ import { apiFetch as fetch } from '../../lib/static-api';
 import { ContentSkeleton } from '../../components/loading-view';
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
 import type { InputRef } from 'antd';
-import { DeleteOutlined, EyeOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, ShoppingCartOutlined } from '@ant-design/icons';
+import { BarcodeOutlined, CheckOutlined, DeleteOutlined, EyeOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, PrinterOutlined, ShoppingCartOutlined, ToolOutlined, WalletOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import Link from '../../components/static-link';
 import { startTransition, useEffect, useRef, useState } from 'react';
@@ -88,11 +88,12 @@ export default function SalesPanel() {
     setServiceOpen(false); serviceForm.resetFields();
   }
   const total = cart.reduce((sum, item) => sum + amountInCents(item.precio) * item.cantidad, 0);
+  const invalidPrice = cart.some((item) => !/^\d{1,10}(\.\d{1,2})?$/.test(item.precio));
   const conflict = cart.some((item) => {
     if (!Number.isInteger(item.cantidad) || item.cantidad < 1 || item.cantidad > 1000000) return true;
     if (item.type === 'service') return false;
     const product = products.find((p) => p.id === item.productId);
-    return !product || (product.stock || 0) < item.cantidad || amountInCents(product.precio) !== amountInCents(item.precio);
+    return !product || (product.stock || 0) < item.cantidad || (!item.precioManual && amountInCents(product.precio) !== amountInCents(item.precio));
   });
   async function confirm() {
     if (submitting.current || !cart.length) return;
@@ -101,7 +102,7 @@ export default function SalesPanel() {
     try { sessionStorage.setItem(pendingKey, JSON.stringify({ solicitudId: requestId.current, metodoPago: method, items: cart })); } catch { /* Reintentar conserva la clave mientras la página siga abierta. */ }
     setUncertain(true);
     try {
-      const response = await fetch(`${base}/sales`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ solicitudId: requestId.current, metodoPago: method, items: cart.map((item) => item.type === 'service' ? { type: 'service', serviceId: item.serviceId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : { productId: item.productId, cantidad: item.cantidad, precio: item.precio }) }), signal: AbortSignal.timeout(25000) });
+      const response = await fetch(`${base}/sales`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ solicitudId: requestId.current, metodoPago: method, items: cart.map((item) => item.type === 'service' ? { type: 'service', serviceId: item.serviceId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : { productId: item.productId, cantidad: item.cantidad, precio: item.precio, ...(item.precioManual ? { precioManual: true } : {}) }) }), signal: AbortSignal.timeout(25000) });
       const data = await response.json();
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
       if (!response.ok) { if (response.status < 500) { setUncertain(false); try { sessionStorage.removeItem(pendingKey); } catch {} } if (response.status === 409) setReload((value) => value + 1); throw Error(data.message || 'No se pudo registrar la venta'); }
@@ -111,45 +112,51 @@ export default function SalesPanel() {
     finally { submitting.current = false; setSaving(false); }
   }
   const disabled = saving || uncertain;
-  return <div className="tenant-products-page business-page business-page-editor">
+  const filteredProducts = searchProducts(products, search);
+  const productUnits = cart.filter((item) => item.type !== 'service').reduce((sum, item) => sum + item.cantidad, 0);
+  const serviceUnits = cart.filter((item) => item.type === 'service').reduce((sum, item) => sum + item.cantidad, 0);
+  return <div className="tenant-products-page tenant-sales-page business-page business-page-editor">
     <header className="business-topbar"><div className="business-topbar-inner"><div className="business-platform-brand"><Button className="business-mobile-menu-button" type="text" icon={<MenuOutlined />} aria-label="Abrir menú administrativo" onClick={onOpenMenu} /><Image src="/tu-lubricentro-logo.png" alt="" width={36} height={36} /><strong>Tu Lubricentro</strong></div><div className="business-editor-top-actions"><Link href={`/${tenant.slug}`} target="_blank" className="business-admin-link"><EyeOutlined /><span>Ver perfil público</span></Link><Button icon={<LogoutOutlined />} onClick={onLogout}>Salir</Button></div></div></header>
-    <main className="tenant-products-content">
-      <div className="tenant-products-title"><div><span>MOSTRADOR DE {tenant.nombre.toUpperCase()}</span><h1>Ventas</h1><p>Vendé productos y servicios, registrá el cobro e imprimí el ticket.</p></div></div>
+    <main className="tenant-products-content sales-content">
+      <div className="tenant-products-title sales-page-title"><div><span>MOSTRADOR DE {tenant.nombre.toUpperCase()}</span><h1>Ventas</h1><p>Todo listo para una venta simple y ordenada.</p></div><div className="sales-flow" aria-label="Pasos para registrar una venta"><span><b>1</b> Agregá ítems</span><span><b>2</b> Elegí el pago</span><span><b>3</b> Confirmá</span></div></div>
       {loadError && <Alert type="error" showIcon title={loadError} action={<Button onClick={() => setReload((value) => value + 1)}>Reintentar</Button>} />}
       {error && <Alert type="error" showIcon title={error} />}
       {success && <Alert type="success" showIcon title={success} />}
       <div className="sales-grid">
-        <Card title="Elegí los productos" className="sales-catalog">
-          <Input.Search ref={scan} value={search} onChange={(event) => setSearch(event.target.value)} onSearch={scanCode} allowClear placeholder="Nombre, marca, referencia o escanear etiqueta" aria-label="Buscar producto para vender" disabled={disabled} />
-          <p className="sales-help">Buscá y agregá un producto, o escaneá su etiqueta con tu lector y presioná Enter.</p>
-          {loading && products.length === 0 ? <ContentSkeleton /> : <Table<Product> rowKey="id" dataSource={searchProducts(products, search)} loading={loading} size="small" pagination={{ pageSize: 8, hideOnSinglePage: true }} columns={[
-            { title: 'Producto', render: (_, product) => <div><strong>{product.nombre}</strong><ProductDetails product={product} /><small className="sales-code">{product.barcode}</small><small className="sales-mobile-details">{formatPrice(product.precio)} · Stock: {product.stock || 0}</small></div> },
-            { title: 'Precio', dataIndex: 'precio', responsive: ['md'], render: (value: string) => formatPrice(value) },
-            { title: 'Stock', responsive: ['md'], render: (_, product) => <Tag color={product.stock ? 'blue' : 'red'}>{product.stock || 0}</Tag> },
-            { title: '', render: (_, product) => <Button className="sales-add-button" icon={<PlusOutlined />} onClick={() => add(product)} disabled={disabled || !product.stock || Boolean(loadError)} aria-label={`Vender ${product.nombre}`}>Añadir a la venta</Button> },
+        <Card title={<div className="sales-section-title"><span className="sales-section-icon"><BarcodeOutlined /></span><div><h2>Catálogo de productos</h2><p>Buscá por nombre o escaneá la etiqueta.</p></div></div>} className="sales-catalog">
+          <div className="sales-search"><Input.Search ref={scan} value={search} onChange={(event) => setSearch(event.target.value)} onSearch={scanCode} size="large" allowClear placeholder="Nombre, marca, referencia o código" aria-label="Buscar producto para vender" disabled={disabled} /><span><BarcodeOutlined /> Si usás un lector, escaneá y presioná Enter.</span></div>
+          <div className="sales-results"><span>{loading ? 'Catálogo' : `${filteredProducts.length} ${filteredProducts.length === 1 ? 'producto' : 'productos'}`}</span><span>Precios en ARS</span></div>
+          {loading && products.length === 0 ? <ContentSkeleton /> : <Table<Product> rowKey="id" dataSource={filteredProducts} loading={loading} size="small" pagination={{ pageSize: 8, hideOnSinglePage: true }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search ? 'No encontramos productos con esa búsqueda.' : 'Todavía no hay productos en el catálogo.'} /> }} columns={[
+            { title: 'Producto', render: (_, product) => <div className="sales-product-info"><strong>{product.nombre}</strong><ProductDetails product={product} showCompatibility={false} /><small className="sales-code">{product.barcode || 'Sin código de etiqueta'}</small><small className="sales-mobile-details">{formatPrice(product.precio)} · {product.stock ? `${product.stock} disponibles` : 'Sin stock'}</small>{cart.some((item) => item.productId === product.id) && <span className="sales-in-cart"><CheckOutlined /> {cart.find((item) => item.productId === product.id)?.cantidad} en la venta</span>}</div> },
+            { title: 'Precio', dataIndex: 'precio', responsive: ['md'], align: 'right', render: (value: string) => <strong className="sales-price">{formatPrice(value)}</strong> },
+            { title: 'Stock', responsive: ['md'], align: 'center', render: (_, product) => <Tag color={product.stock ? 'blue' : 'default'}>{product.stock || 'Agotado'}</Tag> },
+            { title: '', align: 'right', render: (_, product) => <Button className="sales-add-button" icon={<PlusOutlined />} onClick={() => add(product)} disabled={disabled || !product.stock || Boolean(loadError) || (cart.find((item) => item.productId === product.id)?.cantidad ?? 0) >= (product.stock ?? 0)} aria-label={`Vender ${product.nombre}`}>Añadir a venta</Button> },
           ]} />}
         </Card>
-        <Card title={<><ShoppingCartOutlined /> Nueva venta</>} className="sales-cart" extra={<Button icon={<PlusOutlined />} disabled={disabled || cart.length >= 100} onClick={() => { serviceForm.resetFields(); setServiceOpen(true); }}>Otro servicio</Button>}>
-          {!cart.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Agregá productos o un servicio para comenzar." /> : cart.map((item) => <div className="sales-item" key={saleItemKey(item)}>
-            <div><strong>{item.nombre}</strong>{item.type === 'service' ? <Tag color="blue">Servicio manual</Tag> : <ProductDetails product={item} showCompatibility={false} />}<small>{formatPrice(item.precio)} por unidad</small></div>
-            <div className="sales-item-controls"><InputNumber aria-label={`Cantidad de ${item.nombre}`} min={1} max={1000000} precision={0} value={item.cantidad} disabled={disabled} onChange={(value) => editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, cantidad: typeof value === 'number' ? value : 0 } : row))} /><Button icon={<DeleteOutlined />} aria-label={`Quitar ${item.nombre}`} disabled={disabled} onClick={() => editCart(cart.filter((row) => saleItemKey(row) !== saleItemKey(item)))} /></div>
-            <strong>{formatPrice((amountInCents(item.precio) * item.cantidad / 100).toFixed(2))}</strong>
-          </div>)}
-          {conflict && !uncertain && <Alert type="warning" title="Cambió el precio o el stock. Revisá las cantidades y actualizá los precios." action={<Button onClick={() => editCart(cart.map((item) => { const p = products.find((product) => product.id === item.productId); return p ? { ...item, precio: p.precio } : item; }))}>Actualizar precios</Button>} />}
-          <label className="sales-payment-label" htmlFor="sale-payment">Método de pago</label>
-          <Select id="sale-payment" aria-label="Método de pago de la venta" options={paymentMethods} value={method} disabled={disabled} onChange={(value) => { setMethod(value); requestId.current = ''; }} style={{ width: '100%' }} />
-          <div className="sales-total"><span>Total a cobrar</span><strong>{formatPrice((total / 100).toFixed(2))}</strong></div>
+        <Card title={<div className="sales-section-title"><span className="sales-section-icon"><ShoppingCartOutlined /></span><div><h2>Resumen de venta</h2><p>Revisá los ítems antes de cobrar.</p></div></div>} className="sales-cart" extra={<Tag>{cart.length} ítems</Tag>}>
+          <div className="sales-cart-items">{!cart.length ? <div className="sales-empty"><span><ShoppingCartOutlined /></span><h3>Tu venta comienza acá</h3><p>Elegí productos del catálogo o agregá un servicio manual.</p></div> : cart.map((item) => <div className="sales-item" key={saleItemKey(item)}>
+            <div className="sales-item-heading"><div><strong>{item.nombre}</strong>{item.type === 'service' ? <span className="sales-item-type"><ToolOutlined /> Servicio manual</span> : <ProductDetails product={item} showCompatibility={false} />}<small>{formatPrice(item.precio)} por unidad</small></div><Button type="text" icon={<DeleteOutlined />} aria-label={`Quitar ${item.nombre}`} disabled={disabled} onClick={() => editCart(cart.filter((row) => saleItemKey(row) !== saleItemKey(item)))} /></div>
+            <div className="sales-item-bottom"><div className="sales-item-unit-price"><label htmlFor={`sale-price-${saleItemKey(item)}`}>Precio unitario (ARS)</label><InputNumber<string> id={`sale-price-${saleItemKey(item)}`} aria-label={`Precio de venta de ${item.nombre}`} stringMode min="0" max="9999999999.99" precision={2} prefix="$" value={item.precio} status={item.precio === '' ? 'error' : undefined} disabled={disabled} onChange={(value) => editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, precio: value ?? '', ...(row.type !== 'service' ? { precioManual: true } : {}) } : row))} /></div><div className="sales-item-controls"><label htmlFor={`sale-quantity-${saleItemKey(item)}`}>Cantidad</label><InputNumber id={`sale-quantity-${saleItemKey(item)}`} aria-label={`Cantidad de ${item.nombre}`} min={1} max={1000000} precision={0} value={item.cantidad} disabled={disabled} onChange={(value) => editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, cantidad: typeof value === 'number' ? value : 0 } : row))} /></div><div className="sales-item-subtotal"><span>Subtotal</span><strong>{formatPrice((amountInCents(item.precio) * item.cantidad / 100).toFixed(2))}</strong></div></div>
+            {item.precioManual && item.type !== 'service' && <div className="sales-custom-price"><span>Precio ajustado para esta venta</span><Button type="link" size="small" disabled={disabled || !products.some((p) => p.id === item.productId)} onClick={() => { const original = products.find((p) => p.id === item.productId); if (original) editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, precio: original.precio, precioManual: false } : row)); }}>Restablecer precio</Button></div>}
+          </div>)}</div>
+          <Button className="sales-service-button" type="dashed" block icon={<PlusOutlined />} disabled={disabled || cart.length >= 100} onClick={() => { serviceForm.resetFields(); setServiceOpen(true); }}>Agregar otro servicio</Button>
+          {productUnits > 0 && <p className="sales-price-hint">Los precios que modifiques acá se aplican solo a esta venta. El catálogo conserva sus precios.</p>}
+          {invalidPrice && <Alert type="warning" showIcon title="Completá un precio válido para cada ítem antes de cobrar." />}
+          {conflict && !uncertain && <Alert type="warning" showIcon title="Revisá el precio o stock de los productos." description="Corregí las cantidades o actualizá los precios para continuar." action={<Button onClick={() => editCart(cart.map((item) => { const p = products.find((product) => product.id === item.productId); return p && !item.precioManual ? { ...item, precio: p.precio } : item; }))}>Actualizar precios</Button>} />}
+          <div className="sales-checkout"><label className="sales-payment-label" htmlFor="sale-payment"><WalletOutlined /> Método de pago</label>
+          <Select id="sale-payment" aria-label="Método de pago de la venta" size="large" options={paymentMethods} value={method} disabled={disabled} onChange={(value) => { setMethod(value); requestId.current = ''; }} style={{ width: '100%' }} />
+          <div className="sales-total"><div><span>Total a cobrar</span><small>{productUnits} {productUnits === 1 ? 'producto' : 'productos'} · {serviceUnits} {serviceUnits === 1 ? 'servicio' : 'servicios'}</small></div><strong>{formatPrice((total / 100).toFixed(2))}<small>ARS</small></strong></div>
           {uncertain && !saving && <p className="sales-help">No se recibió la confirmación. Reintentá esta misma venta; el sistema evita cobrarla y descontar stock dos veces.</p>}
-          <Button type="primary" size="large" block loading={saving} onClick={confirm} disabled={!cart.length || loading || Boolean(loadError) || (!uncertain && (conflict || total > 999999999999))}>{uncertain && !saving ? 'Reintentar confirmación' : 'Confirmar venta'}</Button>
+          <Button className="sales-confirm-button" type="primary" size="large" block icon={<CheckOutlined />} loading={saving} onClick={confirm} disabled={!cart.length || loading || Boolean(loadError) || (!uncertain && (conflict || invalidPrice || total > 999999999999))}>{uncertain && !saving ? 'Reintentar confirmación' : 'Confirmar venta'}</Button><p className="sales-checkout-note"><PrinterOutlined /> Al confirmar, podés imprimir el ticket.</p></div>
         </Card>
       </div>
-      <Card title="Historial de ventas" className="sales-history">
-        <Table<Sale> rowKey="id" dataSource={sales.rows} size="small" scroll={{ x: 620 }} pagination={{ current: page, pageSize: 20, total: sales.total, onChange: setPage, showSizeChanger: false }} columns={[
-          { title: 'Fecha', dataIndex: 'fecha', render: (value: string) => date(value) },
+      <Card title={<div className="sales-section-title"><span className="sales-section-icon"><HistoryOutlined /></span><div><h2>Historial de ventas</h2><p>Consultá tus operaciones e imprimí sus tickets.</p></div></div>} extra={<Tag>{sales.total} {sales.total === 1 ? 'venta' : 'ventas'}</Tag>} className="sales-history">
+        <Table<Sale> rowKey="id" dataSource={sales.rows} size="small" scroll={{ x: 620 }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Todavía no registraste ventas." /> }} pagination={{ current: page, pageSize: 20, total: sales.total, onChange: setPage, showSizeChanger: false }} columns={[
+          { title: 'Fecha / operación', render: (_, sale) => <div className="sales-history-date"><strong>{date(sale.fecha)}</strong><small>#{sale.id.slice(0, 8).toUpperCase()}</small></div> },
           { title: 'Ítems', render: (_, sale) => sale.items.reduce((sum, item) => sum + item.cantidad, 0) },
-          { title: 'Pago', dataIndex: 'metodoPago', render: (value: PaymentMethod) => paymentLabel(value) },
-          { title: 'Total', dataIndex: 'total', render: (value: string) => formatPrice(value) },
-          { title: '', render: (_, sale) => <Button onClick={() => setReceipt(sale)}>Ver ticket</Button> },
+          { title: 'Método de pago', dataIndex: 'metodoPago', render: (value: PaymentMethod) => <Tag>{paymentLabel(value)}</Tag> },
+          { title: 'Total', dataIndex: 'total', align: 'right', render: (value: string) => <strong className="sales-price">{formatPrice(value)}</strong> },
+          { title: '', align: 'right', render: (_, sale) => <Button icon={<PrinterOutlined />} onClick={() => setReceipt(sale)}>Ver ticket</Button> },
         ]} />
       </Card>
     </main>

@@ -32,10 +32,11 @@ function normalizeSale(body) {
     }
     if (item?.type !== undefined && item.type !== 'product') throw fail(400, 'Tipo de ítem inválido');
     if (!item || !uuid(item.productId) || !Number.isInteger(item.cantidad) || item.cantidad < 1 || item.cantidad > 1000000 || typeof item.precio !== 'string' || !/^\d{1,10}(\.\d{1,2})?$/.test(item.precio)) throw fail(400, 'Revisá los productos, cantidades y precios de la venta');
+    if (item.precioManual !== undefined && typeof item.precioManual !== 'boolean') throw fail(400, 'Indicá si el precio fue modificado para esta venta');
     const productId = item.productId.toLowerCase();
     if (ids.has(productId)) throw fail(400, 'Cada producto debe aparecer una sola vez en la venta');
     ids.add(productId);
-    return { productId, cantidad: item.cantidad, precio: money(cents(item.precio)) };
+    return { productId, cantidad: item.cantidad, precio: money(cents(item.precio)), ...(item.precioManual ? { precioManual: true } : {}) };
   }).sort((a, b) => (a.productId || `service:${a.serviceId}`).localeCompare(b.productId || `service:${b.serviceId}`));
   return { solicitudId: body.solicitudId.toLowerCase(), metodoPago: body.metodoPago, items };
 }
@@ -70,9 +71,9 @@ function methods({ database, transaction }) {
           }
           const product = products.find((p) => p.id === item.productId);
           if (product.stock < item.cantidad) throw fail(409, `Stock insuficiente para ${product.nombre}. Disponible: ${product.stock}.`);
-          if (cents(product.precio) !== cents(item.precio)) throw fail(409, `Cambió el precio de ${product.nombre}. Actualizá los precios antes de confirmar.`);
-          const subtotal = cents(product.precio) * BigInt(item.cantidad); total += subtotal;
-          return { productId: product.id, nombre: product.nombre, barcode: product.barcode, marca: product.marca, modelo: product.modelo, compatibilidad: product.compatibilidad, precio: product.precio, cantidad: item.cantidad, subtotal: money(subtotal) };
+          if (!item.precioManual && cents(product.precio) !== cents(item.precio)) throw fail(409, `Cambió el precio de ${product.nombre}. Actualizá los precios antes de confirmar.`);
+          const subtotal = cents(item.precio) * BigInt(item.cantidad); total += subtotal;
+          return { productId: product.id, nombre: product.nombre, barcode: product.barcode, marca: product.marca, modelo: product.modelo, compatibilidad: product.compatibilidad, precio: item.precio, cantidad: item.cantidad, subtotal: money(subtotal), ...(item.precioManual ? { precioManual: true, precioCatalogo: product.precio } : {}) };
         });
         if (total > 999999999999n) throw fail(400, 'El total de la venta supera el importe permitido');
         for (const item of items) if (item.type !== 'service') await client.query('UPDATE lubricentro_productos SET stock=stock-$1 WHERE lubricentro_id=$2 AND id=$3', [item.cantidad, account.id, item.productId]);
