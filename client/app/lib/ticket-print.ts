@@ -47,5 +47,8 @@ export function customerQrPrintStyles(paper: TicketPaper) {
 export function productLabelPrintStyles(paper: TicketPaper) {
   const config = ticketPapers[paper];
   return `.product-label-preview{box-sizing:border-box;display:block;width:${config.width - config.margin * 2}mm;max-width:100%;margin:0 auto;padding:0;border:0;background:#fff;color:#000;break-inside:avoid}
-  .product-label-preview svg{display:block;width:100%;max-width:100%;height:auto}`;
+  .product-label-preview svg{display:block;width:100%;max-width:100%;height:auto}
+  .product-label-qr{box-sizing:border-box;width:48mm;max-width:100%;margin:0 auto;padding:4mm;background:#fff;text-align:center}
+  .product-label-qr>div{width:100%!important;height:auto!important;padding:0!important}
+  .product-label-qr p{margin:2mm 0 0;font:11px monospace;overflow-wrap:anywhere}`;
 }

@@ -20,7 +20,7 @@ async function save(req, res) {
   let details, pricing;
   try { details = normalizeProductDetails(req.body || {}); pricing = normalizeProductPricing(req.body || {}); }
   catch (error) { return res.status(400).json({ message: error.message }); }
-  if (barcode !== undefined && (typeof barcode !== 'string' || (barcode.trim() && !/^[A-Za-z0-9._/-]{1,64}$/.test(barcode.trim())))) return res.status(400).json({ message: 'Usá un código de hasta 64 letras, números, puntos, guiones o barras' });
+  if (barcode !== undefined && (typeof barcode !== 'string' || (barcode.trim() && !/^(?!.*[<>])[\p{L}\p{M}\p{N}\p{P}\p{S}]{1,64}$/u.test(barcode.trim())))) return res.status(400).json({ message: 'Usá un código de hasta 64 caracteres imprimibles; se acepta Ñ y signos' });
   if (typeof nombre !== 'string' || !nombre.trim() || nombre.length > 120 || typeof descripcion !== 'string' || descripcion.length > 1000) return res.status(400).json({ message: 'Ingresá un nombre de hasta 120 caracteres y una descripción de hasta 1000' });
   if (!['string', 'number'].includes(typeof precio) || !/^\d{1,10}(\.\d{1,2})?$/.test(String(precio))) return res.status(400).json({ message: 'Ingresá un precio válido, sin valores negativos y con hasta dos decimales' });
   if (req.params.id && !validId(req.params.id)) return res.status(400).json({ message: 'Identificador inválido' });

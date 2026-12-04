@@ -6,7 +6,7 @@ function normalizeImport(rows) {
     const fail = (message) => { throw new Error(`Fila ${index + 2}: ${message}`); };
     if (!row || typeof row !== 'object') fail('producto inválido');
     const { id = '', nombre, descripcion = '', precio, stock, barcode } = row;
-    if (barcode !== undefined && (typeof barcode !== 'string' || (barcode.trim() && !/^[A-Za-z0-9._/-]{1,64}$/.test(barcode.trim())))) fail('código de etiqueta inválido');
+    if (barcode !== undefined && (typeof barcode !== 'string' || (barcode.trim() && !/^(?!.*[<>])[\p{L}\p{M}\p{N}\p{P}\p{S}]{1,64}$/u.test(barcode.trim())))) fail('código de etiqueta inválido');
     if (typeof id !== 'string' || (id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) fail('ID inválido');
     if (id && ids.has(id.toLowerCase())) fail('ID repetido');
     if (id) ids.add(id.toLowerCase());

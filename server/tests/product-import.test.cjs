@@ -52,9 +52,15 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
     assert.equal((await req([{ ...update, marca: 7 }])).status, 400);
     assert.equal((await req([{ ...update, modelo: 'X'.repeat(121) }])).status, 400);
     assert.equal((await store.findOwnedProduct(other.id, foreign.id)).nombre, 'Ajeno');
-    const bulk = Array.from({ length: 1435 }, (_, i) => ({ id: '', nombre: `Importado ${i}`, precio: '30000', costo: '15000', stock: 2, barcode: `BULK-${i}` }));
+    const bulk = Array.from({ length: 1435 }, (_, i) => ({ id: '', nombre: `Importado ${i}`, precio: '30000', costo: '15000', stock: 2, barcode: i === 0 ? "BULK-Ñ'´" : `BULK-${i}` }));
     const imported = await req(bulk); assert.equal(imported.status, 200); assert.deepEqual(await imported.json(), { created: 1435, updated: 0 });
     assert.equal((await store.listProducts(own.id)).length, 1437);
+    assert.equal((await store.listProducts(own.id)).find((p) => p.nombre === 'Importado 0').barcode, "BULK-Ñ'´");
+    const create = await fetch(base + '/api/tenant/uno/products', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ nombre: 'Unicode manual', precio: '10', stock: 1, barcode: "CÓDIGO-Ñ'´" }) });
+    assert.equal(create.status, 201); const manual = await create.json(); assert.equal(manual.barcode, "CÓDIGO-Ñ'´");
+    const edit = await fetch(base + `/api/tenant/uno/products/${manual.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ nombre: manual.nombre, precio: '12', stock: 1, barcode: "EDITADO-Ñ'´" }) });
+    assert.equal(edit.status, 200); assert.equal((await edit.json()).barcode, "EDITADO-Ñ'´");
+    for (const barcode of ['A\nB', 'A\u0000B', 'X'.repeat(65)]) assert.equal((await req([{ ...fresh, barcode }])).status, 400);
     await db.query('UPDATE panel_lubricentros SET auth_version=auth_version+1 WHERE id=$1', [own.id]);
     await assert.rejects(store.importProducts(account, [fresh]), /acceso cambió/);
   } finally {
@@ -75,9 +81,9 @@ test('reporte de punto de venta: XML prefijado sin referencias, 1435 productos y
   const rows = Array.from({ length: 1435 }, (_, i) => row([i === 0 ? 'FILTRO-Ñ' : `CODE-${i}`, `Producto ${i}`, 15000, 30000, i === 1 ? 'No aplica' : 2])).join('');
   zip.file('xl/worksheets/sheet1.xml', `<x:worksheet xmlns:x="${ns}"><x:sheetData>${headers}${rows}</x:sheetData></x:worksheet>`);
   const parsed = await readProductWorkbook(await zip.generateAsync({ type: 'nodebuffer' }));
-  assert.equal(parsed.products.length, 1435); assert.deepEqual(parsed.errors, []); assert.equal(parsed.warnings.length, 2);
+  assert.equal(parsed.products.length, 1435); assert.deepEqual(parsed.errors, []); assert.equal(parsed.warnings.length, 1);
   assert.equal(parsed.products[0].costo, '15000'); assert.equal(parsed.products[0].precio, '30000');
-  assert.match(parsed.products[0].barcode, /^TL-[A-Z0-9-]+$/); assert.match(parsed.products[0].descripcion, /Código original: FILTRO-Ñ/);
+  assert.equal(parsed.products[0].barcode, 'FILTRO-Ñ'); assert.equal(parsed.products[0].descripcion, '');
   assert.equal(parsed.products[1].stock, 0); assert.equal(parsed.products[1].barcode, 'CODE-1');
   const normalized = require('../src/product-import').normalizeImport(parsed.products);
   assert.equal(normalized.length, 1435); assert.equal(normalized[0].porcentaje, '100.00');

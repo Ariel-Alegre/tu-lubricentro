@@ -54,16 +54,11 @@ export async function readProductWorkbook(buffer: ArrayBuffer): Promise<{ produc
     try {
       const get = (key: string) => columns[key] ? scalar(row.getCell(columns[key]).value) : '';
       const id = get('id').toLowerCase(), nombre = get('nombre'), descripcion = get('descripcion'), precio = get('precio').replace(',', '.'), stockText = get('stock');
-      let barcode = get('codigo').toUpperCase();
-      const originalCode = barcode;
+      const barcode = get('codigo').toUpperCase();
       const cost = get('precio de costo').replace(',', '.');
       let importedStock = stockText;
       if (external && normalize(stockText) === 'no aplica') {
         importedStock = '0'; warnings.push(`Fila ${i}: el stock decía “No aplica”; se importará con 0 unidades.`);
-      }
-      if (external && barcode && !/^[A-Za-z0-9._/-]{1,64}$/.test(barcode)) {
-        barcode = `TL-${globalThis.crypto.randomUUID()}`.toUpperCase();
-        warnings.push(`Fila ${i}: el código “${originalCode}” no es compatible con las etiquetas del sistema. Se generó un código nuevo y se conservó el original en la descripción.`);
       }
       if (cost && !/^\d{1,10}(\.\d{1,2})?$/.test(cost)) throw new Error('precio de costo inválido');
       const details: ProductDetails = {};
@@ -76,7 +71,7 @@ export async function readProductWorkbook(buffer: ArrayBuffer): Promise<{ produc
           details[field] = value;
         }
       }
-      if (barcode && !/^[A-Za-z0-9._/-]{1,64}$/.test(barcode)) throw new Error('código de etiqueta inválido');
+      if (barcode && !/^(?!.*[<>])[\p{L}\p{M}\p{N}\p{P}\p{S}]{1,64}$/u.test(barcode)) throw new Error('código de etiqueta inválido');
       if (![id, nombre, descripcion, precio, stockText, barcode, ...Object.values(details)].some(Boolean)) continue;
       if (id && (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) || ids.has(id))) throw new Error('ID inválido o repetido');
       if (!nombre || nombre.length > 120) throw new Error('el nombre es obligatorio y admite hasta 120 caracteres');
@@ -84,7 +79,7 @@ export async function readProductWorkbook(buffer: ArrayBuffer): Promise<{ produc
       if (!/^\d{1,10}(\.\d{1,2})?$/.test(precio)) throw new Error('el precio debe ser positivo o cero, sin separador de miles y con hasta dos decimales');
       if (!/^\d+$/.test(importedStock) || Number(importedStock) > 2147483647) throw new Error('el stock debe ser un número entero desde 0');
       if (id) ids.add(id);
-      products.push({ id, nombre, descripcion: originalCode !== barcode ? `${descripcion}${descripcion ? '\n' : ''}Código original: ${originalCode}` : descripcion, precio, stock: Number(importedStock), ...(cost ? { costo: cost } : {}), ...(columns.codigo ? { barcode } : {}), ...details });
+      products.push({ id, nombre, descripcion, precio, stock: Number(importedStock), ...(cost ? { costo: cost } : {}), ...(columns.codigo ? { barcode } : {}), ...details });
     } catch (error) { errors.push(`Fila ${i}: ${error instanceof Error ? error.message : 'datos inválidos'}`); }
   }
   if (!products.length && !errors.length) throw new Error('La planilla no contiene productos');

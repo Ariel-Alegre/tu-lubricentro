@@ -1,5 +1,5 @@
 'use client';
-import { Alert, Button, Modal, Select } from 'antd';
+import { Alert, Button, Modal, QRCode, Select } from 'antd';
 import { PrinterOutlined } from '@ant-design/icons';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import type { Product } from '../../lib/products';
@@ -11,6 +11,8 @@ export default function ProductLabel({ product, onClose }: { product: Product | 
   const [ready, setReady] = useState('');
   const [error, setError] = useState('');
   const [paper, setPaper] = useState<TicketPaper>('58');
+  // JsBarcode reserves non-ASCII bytes for control codes, so Unicode needs QR.
+  const needsQr = Boolean(product?.barcode && !/^[\x20-\x7E]+$/.test(product.barcode));
   useEffect(() => {
     if (!product) return;
     try {
@@ -23,7 +25,7 @@ export default function ProductLabel({ product, onClose }: { product: Product | 
     try { localStorage.setItem('lubricentro:ticket-paper', value); } catch {}
   }
   useEffect(() => {
-    if (!product?.barcode) return;
+    if (!product?.barcode || needsQr) return;
     let cancelled = false;
     import('jsbarcode').then(({ default: barcode }) => {
       if (!cancelled && svg.current) {
@@ -32,10 +34,10 @@ export default function ProductLabel({ product, onClose }: { product: Product | 
       }
     }).catch(() => { if (!cancelled) setError('No se pudo generar la etiqueta'); });
     return () => { cancelled = true; };
-  }, [product]);
+  }, [product, needsQr]);
 
   function print() {
-    if (!label.current || !product?.barcode || ready !== product.barcode) return;
+    if (!label.current || !product?.barcode || (!needsQr && ready !== product.barcode)) return;
     setError('');
     const frame = document.createElement('iframe'); frame.title = 'Imprimir etiqueta'; frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${ticketPapers[paper].width}mm;height:1px;border:0`; document.body.append(frame);
     const doc = frame.contentDocument; const win = frame.contentWindow;
@@ -51,8 +53,8 @@ export default function ProductLabel({ product, onClose }: { product: Product | 
     }, 100);
     window.setTimeout(() => frame.remove(), 60000);
   }
-  return <Modal title="Etiqueta del producto" open={Boolean(product)} onCancel={onClose} footer={<><Button onClick={onClose}>Cerrar</Button><Button type="primary" icon={<PrinterOutlined />} disabled={!product?.barcode || ready !== product.barcode} onClick={print}>Imprimir etiqueta</Button></>} width={620}>
+  return <Modal title="Etiqueta del producto" open={Boolean(product)} onCancel={onClose} footer={<><Button onClick={onClose}>Cerrar</Button><Button type="primary" icon={<PrinterOutlined />} disabled={!product?.barcode || (!needsQr && ready !== product.barcode)} onClick={print}>Imprimir etiqueta</Button></>} width={620}>
     {error && <Alert type="error" title={error} showIcon />}
-    {product && <><p>Imprimí y pegá esta etiqueta. En Productos, seleccioná “Escanear etiqueta” y usá tu lector de código de barras.</p><div className="product-label-paper"><label htmlFor="product-label-paper">Tamaño del papel</label><Select<TicketPaper> id="product-label-paper" value={paper} onChange={changePaper} options={Object.entries(ticketPapers).map(([value, config]) => ({ value: value as TicketPaper, label: config.label }))} /><p>Elegí el mismo tamaño en la impresora, con escala 100% y sin encabezados ni pies de página del navegador.</p></div><style>{productLabelPrintStyles(paper)}</style><div className="product-label-scroll"><div className="product-label-preview" ref={label}><svg ref={svg} role="img" aria-label={`Código ${product.barcode}`} /></div></div></>}
+    {product && <><p>Imprimí y pegá esta etiqueta. En Productos, seleccioná “Escanear etiqueta” y usá tu lector de código de barras.</p><div className="product-label-paper"><label htmlFor="product-label-paper">Tamaño del papel</label><Select<TicketPaper> id="product-label-paper" value={paper} onChange={changePaper} options={Object.entries(ticketPapers).map(([value, config]) => ({ value: value as TicketPaper, label: config.label }))} /><p>Elegí el mismo tamaño en la impresora, con escala 100% y sin encabezados ni pies de página del navegador.</p></div><style>{productLabelPrintStyles(paper)}</style>{needsQr && <Alert type="info" showIcon title="Este código incluye caracteres como Ñ: la etiqueta usa QR para conservarlos. Para leerla necesitás un lector 2D compatible con QR, o ingresar el código manualmente." />}<div className="product-label-scroll"><div className="product-label-preview" ref={label}>{needsQr ? <div className="product-label-qr"><QRCode type="svg" value={product.barcode!} size={200} bordered={false} /><p>{product.barcode}</p></div> : <svg ref={svg} role="img" aria-label={`Código ${product.barcode}`} />}</div></div></>}
   </Modal>;
 }
