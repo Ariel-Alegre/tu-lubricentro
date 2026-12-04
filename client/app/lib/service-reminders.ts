@@ -44,8 +44,8 @@ export function customerWhatsAppLink(vehicle: Vehicle & { visitas?: { fecha: str
   if (!phone) return null;
   const last = lastServiceDate(vehicle);
   const greeting = `Hola${vehicle.nombre.trim() ? `, ${vehicle.nombre.trim()}` : ''} 👋 Te escribimos de *${businessName}*.`;
-  const car = `${[vehicle.marca, vehicle.modelo].filter(Boolean).join(' ')}${vehicle.marca || vehicle.modelo ? ' · ' : ''}${vehicle.patente}`;
-  const details = [`🚗 *Tu vehículo:* ${car}`, ...(parseDay(last) ? [`🔧 *Último servicio:* ${formatDay(last!)}`] : [])].join('\n');
+  const car = [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ') || 'Sin marca o modelo registrado';
+  const details = [`🚗 *Tu vehículo:* ${car}`, `🪪 *Patente:* ${vehicle.patente}`, ...(parseDay(last) ? [`🔧 *Último servicio:* ${formatDay(last!)}`] : [])].join('\n');
   const message = `${greeting}\n\n${details}\n\nEstamos a disposición para cualquier consulta o para coordinar tu próximo servicio. 📅\n\n¡Gracias por confiar en nosotros! 🤝`;
   // Abrir directamente el destino evita que el acortador reprocese el texto Unicode.
   return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;

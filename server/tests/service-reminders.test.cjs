@@ -29,10 +29,10 @@ test('WhatsApp: teléfonos, mensaje personalizado y enlace sin envío automátic
   const message = link.searchParams.get('text');
   for (const text of ['Juan Pérez', 'El Cano', 'AB123CD', 'Ford Fiesta', '31/01/2026']) assert.ok(message.includes(text));
   assert.ok(message.startsWith('Hola, Juan Pérez 👋'));
-  assert.ok(message.includes('🚗 *Tu vehículo:* Ford Fiesta · AB123CD\n🔧 *Último servicio:* 31/01/2026'));
+  assert.ok(message.includes('🚗 *Tu vehículo:* Ford Fiesta\n🪪 *Patente:* AB123CD\n🔧 *Último servicio:* 31/01/2026'));
   assert.ok(message.endsWith('¡Gracias por confiar en nosotros! 🤝'));
   assert.equal(message.includes('\uFFFD'), false, 'no genera caracteres de reemplazo');
-  for (const emoji of ['\u{1F44B}', '\u{1F697}', '\u{1F527}', '\u{1F4C5}', '\u{1F91D}']) {
+  for (const emoji of ['\u{1F44B}', '\u{1F697}', '\u{1FAAA}', '\u{1F527}', '\u{1F4C5}', '\u{1F91D}']) {
     assert.ok(link.href.includes(encodeURIComponent(emoji)), 'conserva el emoji en UTF-8 dentro del enlace');
     assert.ok(message.includes(emoji), 'recupera el emoji original al decodificar una sola vez');
   }
