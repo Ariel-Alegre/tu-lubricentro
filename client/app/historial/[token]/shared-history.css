@@ -10,7 +10,10 @@
 .shared-history-brand h1 { font-size: 28px; font-weight: 750; margin: 4px 0; letter-spacing: .05em; overflow-wrap: anywhere; }
 .shared-history-brand p, .shared-history-business > span { color: #748396; font-size: 13px; }
 .shared-history-business { display: grid; gap: 7px; text-align: right; min-width: 0; }
-.shared-history-business a { color: #155fa0; font-weight: 600; overflow-wrap: anywhere; }
+.shared-history-business strong { font-weight: 600; overflow-wrap: anywhere; }
+.shared-history-profile-link { display: inline-flex; align-items: center; justify-self: end; gap: 6px; color: #155fa0; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.shared-history-profile-link:hover { color: #0d467a; }
+@media (max-width: 600px) { .shared-history-profile-link { justify-self: start; } }
 .shared-history-business small { color: #8494a7; font-size: 12px; }
 .shared-history-heading { margin: 28px 0 18px; }
 .shared-history-heading h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }

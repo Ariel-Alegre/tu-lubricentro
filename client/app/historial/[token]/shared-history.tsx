@@ -5,7 +5,7 @@ import { useRouter } from '../../lib/static-navigation';
 import Link from '../../components/static-link';
 import Image from 'next/image';
 import { io } from 'socket.io-client';
-import { CalendarOutlined, CarOutlined, DashboardOutlined, HistoryOutlined, ShoppingOutlined } from '@ant-design/icons';
+import { ArrowRightOutlined, CalendarOutlined, CarOutlined, DashboardOutlined, HistoryOutlined, ShopOutlined, ShoppingOutlined } from '@ant-design/icons';
 import type { SharedHistory } from '../../lib/shared-history';
 import { sharedHistoryPath } from '../../lib/shared-history';
 import { visitDate } from '../../lib/customers';
@@ -54,7 +54,7 @@ export default function SharedHistoryView({ token, slug, plate, initial, initial
     <main className="shared-history-main">
       {error && <div className="shared-history-error" role="alert">{error}<button onClick={() => setRetry((value) => value + 1)}>Reintentar</button></div>}
       {!history ? <section className="shared-history-empty"><HistoryOutlined /><h1>Historial no disponible</h1><p>{error ? 'Estamos intentando conectar con el lubricentro.' : 'Consultá al lubricentro por el enlace de tu vehículo.'}</p></section> : <>
-        <section className="shared-history-hero"><div className="shared-history-brand"><span><CarOutlined /></span><div><small>MI VEHÍCULO</small><h1>{history.patente}</h1><p>{[history.marca, history.modelo].filter(Boolean).join(' ') || 'Historial del vehículo'}</p></div></div><div className="shared-history-business"><span>Atendido en</span><Link href={`/${history.slug}`}>{history.lubricentro}</Link><small>{history.visitas.length} {history.visitas.length === 1 ? 'servicio registrado' : 'servicios registrados'}</small></div></section>
+        <section className="shared-history-hero"><div className="shared-history-brand"><span><CarOutlined /></span><div><small>MI VEHÍCULO</small><h1>{history.patente}</h1><p>{[history.marca, history.modelo].filter(Boolean).join(' ') || 'Historial del vehículo'}</p></div></div><div className="shared-history-business"><span>Atendido en</span><strong>{history.lubricentro}</strong><Link className="shared-history-profile-link" href={`/${history.slug}`}><ShopOutlined /> Ver perfil público <ArrowRightOutlined /></Link><small>{history.visitas.length} {history.visitas.length === 1 ? 'servicio registrado' : 'servicios registrados'}</small></div></section>
         <div className="shared-history-heading"><h2>Servicios realizados</h2><p>Los nuevos servicios de este lubricentro aparecen en el mismo enlace.</p></div>
         {history.visitas.length ? <ol className="shared-history-visits">{history.visitas.map((visit, index) => <li key={visit.id}><div className="shared-history-date"><span><CalendarOutlined /><time dateTime={visit.fecha}>{visitDate(visit.fecha)}</time></span>{index === 0 && <small>Más reciente</small>}</div><h3>{visit.servicio}</h3>{visit.kilometraje !== null && <p className="shared-history-km"><DashboardOutlined />{visit.kilometraje.toLocaleString('es-AR')} km</p>}<h4><ShoppingOutlined /> Productos utilizados</h4><div className="shared-history-products">{visit.productos.length ? visit.productos.map((product) => <span key={product}>{product}</span>) : <p>No se utilizaron productos.</p>}</div></li>)}</ol> : <section className="shared-history-empty"><p>Todavía no hay servicios registrados para este vehículo.</p></section>}
         <p className="shared-history-footnote">Este historial corresponde a los servicios registrados por {history.lubricentro}.</p>
