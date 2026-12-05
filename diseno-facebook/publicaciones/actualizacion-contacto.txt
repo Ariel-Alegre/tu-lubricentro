@@ -1,0 +1,6 @@
+Contacto actualizado: 11 7893-1510
+WhatsApp: https://wa.me/5491178931510
+
+Archivos finales: 01-presentacion-actualizado.png, 02-historial-qr-actualizado.png, 03-ventas-stock-actualizado.png.
+Editados con la herramienta integrada image_gen.
+Prompt aplicado individualmente a cada original: reemplazar únicamente el teléfono 11 6136-1408 por 11 7893-1510, conservando tipografía, ubicación, logo, textos, colores, composición y proporciones.

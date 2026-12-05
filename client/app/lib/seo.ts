@@ -26,7 +26,7 @@ export function pageMetadata(path: string): Metadata {
 
 export const organizationData = {
   '@context': 'https://schema.org', '@graph': [
-    { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/tu-lubricentro-logo.png`, contactPoint: { '@type': 'ContactPoint', telephone: '+54-9-11-6136-1408', contactType: 'customer support', availableLanguage: 'es' } },
+    { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: SITE_NAME, url: SITE_URL, logo: `${SITE_URL}/tu-lubricentro-logo.png`, contactPoint: { '@type': 'ContactPoint', telephone: '+54-9-11-7893-1510', contactType: 'customer support', availableLanguage: 'es' } },
     { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, url: SITE_URL, name: SITE_NAME, inLanguage: 'es-AR', publisher: { '@id': `${SITE_URL}/#organization` } },
   ],
 };
