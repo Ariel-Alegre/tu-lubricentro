@@ -1,8 +1,8 @@
-import { Button, Tag } from 'antd';
-import { WhatsAppOutlined } from '@ant-design/icons';
+import { Button, Dropdown, Tag } from 'antd';
+import { BellOutlined, DownOutlined, SmileOutlined, WhatsAppOutlined } from '@ant-design/icons';
 import type { Vehicle } from '../../lib/customers';
 import { visitDate } from '../../lib/customers';
-import { customerWhatsAppLink, lastServiceDate, serviceStatus } from '../../lib/service-reminders';
+import { customerThankYouWhatsAppLink, customerWhatsAppLink, lastServiceDate, serviceStatus } from '../../lib/service-reminders';
 
 type ServiceVehicle = Vehicle & { visitas?: { fecha: string }[] };
 export function CustomerServiceStatus({ vehicle, referenceDay }: { vehicle: ServiceVehicle; referenceDay: string }) {
@@ -11,7 +11,11 @@ export function CustomerServiceStatus({ vehicle, referenceDay }: { vehicle: Serv
   return <div className="customer-service-status"><Tag color={state === 'normal' ? 'green' : state === 'vencido' ? 'red' : 'default'}>{state === 'normal' ? 'Normal' : state === 'vencido' ? 'Vencido' : 'Sin servicios'}</Tag>{dueDate && <small>{state === 'vencido' ? 'Venció el' : 'Vence el'} {visitDate(dueDate)}</small>}</div>;
 }
 
-export function CustomerWhatsAppButton({ vehicle, businessName }: { vehicle: ServiceVehicle; businessName: string }) {
+export function CustomerWhatsAppButton({ vehicle, businessName, slug }: { vehicle: ServiceVehicle; businessName: string; slug: string }) {
   const href = customerWhatsAppLink(vehicle, businessName);
-  return <span className="customer-whatsapp-action" title={href ? 'Escribir al cliente por WhatsApp en cualquier momento' : 'Agregá un teléfono válido desde Editar cliente, incluyendo el código de área o país.'} onClick={(event) => event.stopPropagation()}><Button className="customer-whatsapp-button" icon={<WhatsAppOutlined />} href={href || undefined} disabled={!href} target="_blank" rel="noopener noreferrer" aria-label={`Enviar WhatsApp al cliente de patente ${vehicle.patente}`}>WhatsApp</Button></span>;
+  const thanksHref = customerThankYouWhatsAppLink(vehicle, businessName, slug);
+  return <span className="customer-whatsapp-action" title={href ? 'Elegí el mensaje que querés enviar al cliente' : 'Agregá un teléfono válido desde Editar cliente, incluyendo el código de área o país.'} onClick={(event) => event.stopPropagation()}><Dropdown trigger={['click']} disabled={!href} menu={{ onClick: ({ domEvent }) => domEvent.stopPropagation(), items: [
+    { key: 'thanks', icon: <SmileOutlined />, label: <a href={thanksHref || undefined} target="_blank" rel="noopener noreferrer">Agradecer la visita</a> },
+    { key: 'reminder', icon: <BellOutlined />, label: <a href={href || undefined} target="_blank" rel="noopener noreferrer">Recordar próximo servicio</a> },
+  ] }}><Button className="customer-whatsapp-button" icon={<WhatsAppOutlined />} disabled={!href} aria-label={`Enviar WhatsApp al cliente de patente ${vehicle.patente}`}>WhatsApp <DownOutlined /></Button></Dropdown></span>;
 }

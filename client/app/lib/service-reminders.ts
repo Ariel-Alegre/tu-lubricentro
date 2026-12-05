@@ -50,3 +50,23 @@ export function customerWhatsAppLink(vehicle: Vehicle & { visitas?: { fecha: str
   // Abrir directamente el destino evita que el acortador reprocese el texto Unicode.
   return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
 }
+
+export function customerThankYouWhatsAppLink(vehicle: Vehicle & { visitas?: { fecha: string }[] }, businessName: string, slug: string): string | null {
+  const phone = customerWhatsAppNumber(vehicle.telefono);
+  if (!phone) return null;
+  const last = lastServiceDate(vehicle);
+  const greeting = `Hola${vehicle.nombre.trim() ? `, ${vehicle.nombre.trim()}` : ''} 👋`;
+  const car = [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ') || 'Sin marca o modelo registrado';
+  const historyUrl = `https://www.tulubricentro.com/${encodeURIComponent(slug)}/${encodeURIComponent(vehicle.patente)}`;
+  const message = [
+    greeting, '',
+    `¡Gracias por elegir *${businessName}* para realizar el servicio de tu vehículo! 🔧`, '',
+    `🚗 *Tu vehículo:* ${car}`,
+    `🪪 *Patente:* ${vehicle.patente}`,
+    ...(parseDay(last) ? [`📅 *Fecha del último servicio:* ${formatDay(last!)}`] : []), '',
+    '📋 *Consultá tu historial de servicios:*', historyUrl, '',
+    'En este enlace podés ver los trabajos realizados y consultar los próximos servicios que registremos para tu vehículo.', '',
+    'Fue un gusto atenderte. ¡Gracias por confiar en nosotros! 🤝',
+  ].join('\n');
+  return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
+}

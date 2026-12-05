@@ -44,3 +44,18 @@ test('WhatsApp: teléfonos, mensaje personalizado y enlace sin envío automátic
   assert.ok(customerWhatsAppLink({ ...vehicle, ultimaVisita: null }, 'El Cano'), 'permite contactar incluso sin servicios previos');
   assert.equal(customerWhatsAppLink({ ...vehicle, telefono: '' }, 'El Cano'), null);
 });
+
+test('agradecimiento: mensaje profesional e historial del vehículo en su lubricentro', async () => {
+  const { customerThankYouWhatsAppLink } = await import('../../client/app/lib/service-reminders.ts');
+  const vehicle = { nombre: 'Iván Pérez', telefono: '1161361408', patente: 'HBW787', marca: 'VOLKSWAGEN', modelo: 'FOX', ultimaVisita: '2026-12-03' };
+  const url = new URL(customerThankYouWhatsAppLink(vehicle, 'Lubricentro Elcano', 'lubricentro-elcano'));
+  assert.equal(url.hostname, 'api.whatsapp.com'); assert.equal(url.searchParams.get('phone'), '5491161361408');
+  const message = url.searchParams.get('text');
+  for (const text of ['Hola, Iván Pérez 👋', '¡Gracias por elegir *Lubricentro Elcano*', 'VOLKSWAGEN FOX', 'HBW787', '03/12/2026', 'https://www.tulubricentro.com/lubricentro-elcano/HBW787']) assert.ok(message.includes(text), text);
+  assert.equal(message.includes('\uFFFD'), false); assert.equal(url.href.includes('%25F0'), false);
+  const secondShop = new URL(customerThankYouWhatsAppLink({ ...vehicle, nombre: '', ultimaVisita: null }, 'Lorenzo', 'lorenzo')).searchParams.get('text');
+  assert.ok(secondShop.startsWith('Hola 👋')); assert.ok(secondShop.includes('/lorenzo/HBW787')); assert.equal(secondShop.includes('Fecha del último servicio'), false);
+  assert.equal(customerThankYouWhatsAppLink({ ...vehicle, telefono: '' }, 'Elcano', 'lubricentro-elcano'), null);
+  const detail = { ...vehicle, ultimaVisita: null, visitas: [{ fecha: '2026-12-04' }] };
+  assert.ok(new URL(customerThankYouWhatsAppLink(detail, 'Elcano', 'lubricentro-elcano')).searchParams.get('text').includes('04/12/2026'));
+});

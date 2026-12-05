@@ -5,7 +5,7 @@ import { formatPrice } from '../../lib/products';
 import './customer-history.css';
 import { CustomerServiceStatus, CustomerWhatsAppButton } from './customer-contact';
 
-export default function CustomerHistory({ history, businessName, referenceDay, onAdd, onCharge, onShare, onEdit }: { history: VehicleHistory; businessName: string; referenceDay: string; onAdd: () => void; onCharge: (visit: Visit) => void; onShare: () => void; onEdit: () => void }) {
+export default function CustomerHistory({ history, businessName, slug, referenceDay, onAdd, onCharge, onShare, onEdit }: { history: VehicleHistory; businessName: string; slug: string; referenceDay: string; onAdd: () => void; onCharge: (visit: Visit) => void; onShare: () => void; onEdit: () => void }) {
   const latest = history.visitas[0];
   const mileage = history.visitas.find((visit) => visit.kilometraje !== null)?.kilometraje;
   const vehicle = [history.marca, history.modelo].filter(Boolean).join(' ') || 'Vehículo registrado';
@@ -22,7 +22,7 @@ export default function CustomerHistory({ history, businessName, referenceDay, o
       </div>
       <div className="history-summary-actions">
         {history.telefono ? <a className="history-phone" href={`tel:${history.telefono.replace(/[^\d+]/g, '')}`}><PhoneOutlined /><span>{history.telefono}</span></a> : <span className="history-no-phone">Sin teléfono registrado</span>}
-        <div className="history-action-buttons"><Button type="primary" icon={<PlusOutlined />} onClick={onAdd}>Agregar servicio</Button><CustomerWhatsAppButton vehicle={history} businessName={businessName} /><Button icon={<EditOutlined />} onClick={onEdit}>Editar cliente</Button><Button icon={<QrcodeOutlined />} onClick={onShare}>QR del cliente</Button></div>
+        <div className="history-action-buttons"><Button type="primary" icon={<PlusOutlined />} onClick={onAdd}>Agregar servicio</Button><CustomerWhatsAppButton vehicle={history} businessName={businessName} slug={slug} /><Button icon={<EditOutlined />} onClick={onEdit}>Editar cliente</Button><Button icon={<QrcodeOutlined />} onClick={onShare}>QR del cliente</Button></div>
       </div>
     </section>
 
