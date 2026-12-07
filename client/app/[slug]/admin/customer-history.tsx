@@ -6,7 +6,7 @@ import './customer-history.css';
 import ServiceWarranty from '../../components/service-warranty';
 import { CustomerServiceStatus, CustomerWhatsAppButton } from './customer-contact';
 
-export default function CustomerHistory({ history, businessName, slug, referenceDay, onAdd, onCharge, onShare, onEdit }: { history: VehicleHistory; businessName: string; slug: string; referenceDay: string; onAdd: () => void; onCharge: (visit: Visit) => void; onShare: () => void; onEdit: () => void }) {
+export default function CustomerHistory({ history, businessName, slug, referenceDay, onAdd, onCharge, onShare, onEdit, onEditVisit }: { history: VehicleHistory; businessName: string; slug: string; referenceDay: string; onAdd: () => void; onCharge: (visit: Visit) => void; onShare: () => void; onEdit: () => void; onEditVisit: (visit: Visit) => void }) {
   const latest = history.visitas[0];
   const mileage = history.visitas.find((visit) => visit.kilometraje !== null)?.kilometraje;
   const vehicle = [history.marca, history.modelo].filter(Boolean).join(' ') || 'Vehículo registrado';
@@ -37,7 +37,7 @@ export default function CustomerHistory({ history, businessName, slug, reference
     <section className="history-records" aria-label="Servicios realizados">
       <div className="history-section-heading"><h3>Historial de servicios</h3><span>Más recientes primero</span></div>
       {history.visitas.length ? <ol className="history-cards">{history.visitas.map((item, index) => <li className="customer-visit" key={item.id}>
-        <div className="history-visit-heading"><span className="customer-visit-date"><CalendarOutlined /><time dateTime={item.fecha}>{visitDate(item.fecha)}</time></span>{index === 0 && <Tag className="history-latest-tag">Más reciente</Tag>}</div>
+        <div className="history-visit-heading"><span className="customer-visit-date"><CalendarOutlined /><time dateTime={item.fecha}>{visitDate(item.fecha)}</time></span><div className="history-visit-actions">{index === 0 && <Tag className="history-latest-tag">Más reciente</Tag>}<Button icon={<EditOutlined />} onClick={() => onEditVisit(item)}>Editar servicio</Button></div></div>
         <h3>{item.servicio}</h3>
         <ServiceWarranty fecha={item.fecha} days={item.garantiaDias} referenceDay={referenceDay} />
         {item.kilometraje !== null && <span className="history-mileage"><DashboardOutlined />{item.kilometraje.toLocaleString('es-AR')} km</span>}

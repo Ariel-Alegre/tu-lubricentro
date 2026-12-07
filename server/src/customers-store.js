@@ -141,6 +141,14 @@ function methods({ database, transaction }) {
         return detail(client, account.id, id);
       });
     },
+    async updateCustomerVisit(account, vehicleId, visitId, data) {
+      return transaction(async (client) => {
+        await authorized(client, account);
+        const updated = await client.query(`UPDATE lubricentro_atenciones SET fecha=$1, servicio=$2, productos=$3::jsonb, kilometraje=$4, observaciones=$5, garantia_dias=$6 WHERE lubricentro_id=$7 AND vehiculo_id=$8 AND id=$9 RETURNING id`, [data.fecha, data.servicio, JSON.stringify(data.productos), data.kilometraje, data.observaciones, data.garantiaDias ?? null, account.id, vehicleId, visitId]);
+        if (!updated.rowCount) throw fail(404, 'Servicio no encontrado');
+        return detail(client, account.id, vehicleId);
+      });
+    },
     async addCustomerVisit(account, id, data) {
       return transaction(async (client) => {
         await authorized(client, account);

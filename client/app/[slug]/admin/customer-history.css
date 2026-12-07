@@ -86,3 +86,6 @@
   .history-charge, .history-balance { align-items: stretch; flex-direction: column; }
   .history-charge-button { width: 100%; }
 }
+
+.history-visit-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) { .history-visit-heading { flex-wrap: wrap; gap: 10px; } }

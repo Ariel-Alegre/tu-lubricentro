@@ -48,8 +48,9 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   const [success, setSuccess] = useState('');
   const [reload, setReload] = useState(0);
   const [page, setPage] = useState(1);
-  const [mode, setMode] = useState<'register' | 'visit' | null>(null);
+  const [mode, setMode] = useState<'register' | 'visit' | 'edit' | null>(null);
   const [saving, setSaving] = useState(false);
+  const [editingVisit, setEditingVisit] = useState<Visit | null>(null);
   const [serviceOptions, setServiceOptions] = useState<{ value: string }[]>([]);
   const [productOptions, setProductOptions] = useState<{ value: string }[]>([]);
   const requestId = useRef('');
@@ -101,9 +102,14 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   }, [slug, catalogVersion]);
 
   function open(mode: 'register' | 'visit') {
-    form.resetFields(); setFormError(''); setSuccess(''); requestId.current = crypto.randomUUID();
+    form.resetFields(); setEditingVisit(null); setFormError(''); setSuccess(''); requestId.current = crypto.randomUUID();
     form.setFieldsValue({ fecha: today(), productos: [], metodoPago: 'pendiente', ...(mode === 'register' && /^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? { patente: normalizePlate(search) } : {}) });
     setMode(mode);
+  }
+  function editVisit(visit: Visit) {
+    form.resetFields(); setFormError(''); setSuccess('');
+    form.setFieldsValue({ fecha: visit.fecha, servicios: visit.servicio.split(' · '), productos: visit.productos, kilometraje: visit.kilometraje, observaciones: visit.observaciones, garantiaDias: visit.garantiaDias ?? null });
+    setEditingVisit(visit); setMode('edit');
   }
   function viewHistory(id: string) {
     searchGeneration.current++; setDetailError(''); setDetailLoading(true);
@@ -136,16 +142,16 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     finally { if (generation === searchGeneration.current) setDetailLoading(false); }
   }
   async function save(values: Values) {
-    if (mode === 'visit' && !selectedId) { setFormError('Seleccioná el vehículo al que querés agregar el servicio.'); return; }
+    if (mode !== 'register' && (!selectedId || (mode === 'edit' && !editingVisit))) { setFormError('Seleccioná el vehículo al que querés agregar el servicio.'); return; }
     setSaving(true); setFormError('');
     try {
-      const response = await fetch(mode === 'visit' ? `${base}/vehicles/${selectedId}/visits` : base, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, metodoPago: values.metodoPago === 'pendiente' ? null : values.metodoPago, kilometraje: values.kilometraje ?? null, solicitudId: requestId.current }),
+      const response = await fetch(mode === 'edit' ? `${base}/vehicles/${selectedId}/visits/${editingVisit!.id}` : mode === 'visit' ? `${base}/vehicles/${selectedId}/visits` : base, {
+        method: mode === 'edit' ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, metodoPago: values.metodoPago === 'pendiente' ? null : values.metodoPago, kilometraje: values.kilometraje ?? null, solicitudId: requestId.current }),
       });
       const data = await response.json();
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); }
       if (!response.ok) throw new Error(data.message || 'No se pudo guardar el servicio');
-      setHistory(data); setSelectedId(data.id); setHistoryOpen(true); setDetailError(''); if (mode === 'register') { setSearch(''); setPage(1); } setNotice(''); setSuccess(mode === 'register' ? 'Cliente, vehículo y primer servicio registrados.' : 'Nuevo servicio agregado al historial.'); setMode(null); setReload((value) => value + 1);
+      setHistory(data); setSelectedId(data.id); setHistoryOpen(true); setDetailError(''); if (mode === 'register') { setSearch(''); setPage(1); } setNotice(''); setSuccess(mode === 'register' ? 'Cliente, vehículo y primer servicio registrados.' : mode === 'edit' ? 'Servicio actualizado.' : 'Nuevo servicio agregado al historial.'); setMode(null); setReload((value) => value + 1);
     } catch (cause) { setFormError(cause instanceof Error ? cause.message : 'No se pudo guardar'); }
     finally { setSaving(false); }
   }
@@ -211,9 +217,9 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     </main>
     <Modal className="customer-history-modal" title={<div className="history-modal-title"><HistoryOutlined /><div><strong>Historial del vehículo</strong><small>Todos los cuidados, en un solo lugar</small></div></div>} open={historyOpen && mode === null && !paymentVisit && !shareOpen && !editingCustomer} onCancel={closeHistory} centered footer={<div className="history-modal-footer"><span>Servicios ordenados del más reciente al más antiguo</span><Button onClick={closeHistory}>Cerrar historial</Button></div>} width={860} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { maxHeight: 'min(68vh, 720px)', overflowY: 'auto', padding: 0 }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
       {detailError && <Alert type="error" showIcon title={detailError} action={<Button onClick={() => { setDetailLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} />}
-      {detailLoading ? <ContentSkeleton variant="history" /> : history ? <CustomerHistory history={history} businessName={nombre} slug={slug} referenceDay={serviceDay} onAdd={() => open('visit')} onCharge={charge} onShare={() => setShareOpen(true)} onEdit={() => editCustomer(history)} /> : !detailError && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Este vehículo todavía no tiene servicios registrados." />}
+      {detailLoading ? <ContentSkeleton variant="history" /> : history ? <CustomerHistory history={history} businessName={nombre} slug={slug} referenceDay={serviceDay} onAdd={() => open('visit')} onCharge={charge} onShare={() => setShareOpen(true)} onEdit={() => editCustomer(history)} onEditVisit={editVisit} /> : !detailError && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Este vehículo todavía no tiene servicios registrados." />}
     </Modal>
-    <Modal className="customer-modal" title={<div className="customer-form-title"><span>{mode === 'register' ? <CarOutlined /> : <ToolOutlined />}</span><div><strong>{mode === 'register' ? 'Registrar vehículo y primer servicio' : `Nuevo servicio · ${history?.patente ?? ''}`}</strong><small>{mode === 'register' ? 'Cargá los datos una vez y seguí cada visita por patente.' : 'Agregá un nuevo trabajo al historial del vehículo.'}</small></div></div>} open={mode !== null} centered width={760} onCancel={() => { if (!saving) setMode(null); }} onOk={() => form.submit()} okText={mode === 'register' ? 'Registrar primer servicio' : 'Guardar servicio'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} footer={(_, { OkBtn, CancelBtn }) => <div className="customer-form-footer"><div><span>Total del servicio</span><strong>{total != null && total !== '' ? formatPrice(String(total)) : 'Ingresá el monto'}</strong></div><div className="customer-form-footer-actions"><CancelBtn /><OkBtn /></div></div>} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { padding: '20px 24px', maxHeight: 'min(65dvh, calc(100dvh - 280px), 680px)', overflowY: 'auto', background: '#f6f8fb' }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
+    <Modal className="customer-modal" title={<div className="customer-form-title"><span>{mode === 'register' ? <CarOutlined /> : <ToolOutlined />}</span><div><strong>{mode === 'register' ? 'Registrar vehículo y primer servicio' : `${mode === 'edit' ? 'Editar servicio' : 'Nuevo servicio'} · ${history?.patente ?? ''}`}</strong><small>{mode === 'register' ? 'Cargá los datos una vez y seguí cada visita por patente.' : mode === 'edit' ? 'Corregí los datos del servicio registrado.' : 'Agregá un nuevo trabajo al historial del vehículo.'}</small></div></div>} open={mode !== null} centered width={760} onCancel={() => { if (!saving) setMode(null); }} onOk={() => form.submit()} okText={mode === 'register' ? 'Registrar primer servicio' : mode === 'edit' ? 'Guardar cambios' : 'Guardar servicio'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} footer={(_, { OkBtn, CancelBtn }) => <div className="customer-form-footer"><div><span>{mode === 'edit' ? 'Historial del vehículo' : 'Total del servicio'}</span><strong>{mode === 'edit' ? history?.patente : total != null && total !== '' ? formatPrice(String(total)) : 'Ingresá el monto'}</strong></div><div className="customer-form-footer-actions"><CancelBtn /><OkBtn /></div></div>} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { padding: '20px 24px', maxHeight: 'min(65dvh, calc(100dvh - 280px), 680px)', overflowY: 'auto', background: '#f6f8fb' }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
       {formError && <Alert type="error" showIcon title={formError} />}
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} disabled={saving} scrollToFirstError={{ focus: true }}>
         {mode === 'register' && <>
@@ -232,13 +238,13 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
         <Form.Item name="productos" label="Productos utilizados" extra="Elegí del catálogo o escribí el nombre y presioná Enter. Dejalo vacío si no se utilizaron productos." rules={[{ type: 'array', max: 12, message: 'Podés agregar hasta 12 productos' }]}><Select mode="tags" options={productOptions} tokenSeparators={[';']} placeholder="Ej. Aceite 10W-40, filtro de aceite" /></Form.Item>
         <Form.Item name="observaciones" label="Observaciones (opcional)"><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item>
         </section>
-        <section className="customer-form-section customer-form-billing"><div className="customer-form-section-heading"><WalletOutlined /><div><h3>Cobro del servicio</h3><p>Cargá el importe y elegí si queda pendiente o ya se pagó.</p></div></div>
+        {mode !== 'edit' && <section className="customer-form-section customer-form-billing"><div className="customer-form-section-heading"><WalletOutlined /><div><h3>Cobro del servicio</h3><p>Cargá el importe y elegí si queda pendiente o ya se pagó.</p></div></div>
         <div className="customer-form-grid">
           <Form.Item name="monto" label="Monto total a cobrar (ARS)" rules={[{ required: true, message: 'Ingresá el total del servicio' }]}><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} placeholder="0.00" style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="metodoPago" label="Estado y método de pago" rules={[{ required: true, message: 'Elegí cómo se paga' }]}><Select options={[{ value: 'pendiente', label: 'Pendiente de pago' }, ...paymentMethods]} /></Form.Item>
         </div>
         <div className="customer-charge-preview"><small>El total debe incluir el servicio y los productos. Si elegís un método de pago, se registra como pagado.</small></div>
-        </section>
+        </section>}
       </Form>
     </Modal>
     <Modal className="customer-edit-modal" title={<span><EditOutlined /> Editar cliente y vehículo</span>} open={Boolean(editingCustomer)} onCancel={() => { if (!customerSaving) setEditingCustomer(null); }} onOk={() => customerForm.submit()} okText="Guardar cambios" cancelText="Cancelar" confirmLoading={customerSaving} cancelButtonProps={{ disabled: customerSaving }} width={560}>
