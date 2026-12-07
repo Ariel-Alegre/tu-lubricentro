@@ -37,7 +37,7 @@ export default function CustomerHistory({ history, businessName, slug, reference
     <section className="history-records" aria-label="Servicios realizados">
       <div className="history-section-heading"><h3>Historial de servicios</h3><span>Más recientes primero</span></div>
       {history.visitas.length ? <ol className="history-cards">{history.visitas.map((item, index) => <li className="customer-visit" key={item.id}>
-        <div className="history-visit-heading"><span className="customer-visit-date"><CalendarOutlined /><time dateTime={item.fecha}>{visitDate(item.fecha)}</time></span><div className="history-visit-actions">{index === 0 && <Tag className="history-latest-tag">Más reciente</Tag>}<Button icon={<EditOutlined />} onClick={() => onEditVisit(item)}>Editar servicio</Button></div></div>
+        <div className="history-visit-heading"><span className="customer-visit-date"><CalendarOutlined /><time dateTime={item.fecha}>{visitDate(item.fecha)}</time></span><div className="history-visit-actions">{item.cambioAceite && <Tag color="blue">Cambio de aceite</Tag>}{index === 0 && <Tag className="history-latest-tag">Más reciente</Tag>}<Button icon={<EditOutlined />} onClick={() => onEditVisit(item)}>Editar servicio</Button></div></div>
         <h3>{item.servicio}</h3>
         <ServiceWarranty fecha={item.fecha} days={item.garantiaDias} referenceDay={referenceDay} />
         {item.kilometraje !== null && <span className="history-mileage"><DashboardOutlined />{item.kilometraje.toLocaleString('es-AR')} km</span>}

@@ -1,7 +1,7 @@
 'use client';
 import { apiFetch as fetch } from '../../lib/static-api';
 import { ContentSkeleton } from '../../components/loading-view';
-import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
+import { Alert, Button, Card, Checkbox, Empty, Form, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
 import type { TableProps } from 'antd';
 import { CarOutlined, EditOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined, ToolOutlined, UserOutlined, WalletOutlined } from '@ant-design/icons';
 import Image from 'next/image';
@@ -14,10 +14,10 @@ import './customers.css';
 import CustomerHistory from './customer-history';
 import CustomerHistoryQR from './customer-history-qr';
 import { CustomerServiceStatus, CustomerWhatsAppButton } from './customer-contact';
-import { lastServiceDate, serviceStatus, type ServiceState } from '../../lib/service-reminders';
+import { lastOilChangeDate, serviceStatus, type ServiceState } from '../../lib/service-reminders';
 import { argentinaToday } from '../../lib/statistics';
 
-type Values = { patente?: string; nombre?: string; telefono?: string; marca?: string; modelo?: string; fecha: string; servicios: string[]; garantiaDias?: number | null; productos?: string[]; kilometraje?: number | null; observaciones?: string; monto: string; metodoPago: PaymentMethod | 'pendiente' };
+type Values = { patente?: string; nombre?: string; telefono?: string; marca?: string; modelo?: string; fecha: string; servicios: string[]; cambioAceite?: boolean; garantiaDias?: number | null; productos?: string[]; kilometraje?: number | null; observaciones?: string; monto: string; metodoPago: PaymentMethod | 'pendiente' };
 type CustomerEditValues = { nombre: string; telefono: string; patente: string; marca: string; modelo: string };
 export default function CustomersPanel({ slug, nombre, version, catalogVersion = 0, onOpenMenu, onLogout }: { slug: string; nombre: string; version: number; catalogVersion?: number; onOpenMenu: () => void; onLogout: () => void }) {
   const router = useRouter();
@@ -103,12 +103,12 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
 
   function open(mode: 'register' | 'visit') {
     form.resetFields(); setEditingVisit(null); setFormError(''); setSuccess(''); requestId.current = crypto.randomUUID();
-    form.setFieldsValue({ fecha: today(), productos: [], metodoPago: 'pendiente', ...(mode === 'register' && /^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? { patente: normalizePlate(search) } : {}) });
+    form.setFieldsValue({ fecha: today(), productos: [], cambioAceite: false, metodoPago: 'pendiente', ...(mode === 'register' && /^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? { patente: normalizePlate(search) } : {}) });
     setMode(mode);
   }
   function editVisit(visit: Visit) {
     form.resetFields(); setFormError(''); setSuccess('');
-    form.setFieldsValue({ fecha: visit.fecha, servicios: visit.servicio.split(' · '), productos: visit.productos, kilometraje: visit.kilometraje, observaciones: visit.observaciones, garantiaDias: visit.garantiaDias ?? null });
+    form.setFieldsValue({ fecha: visit.fecha, servicios: visit.servicio.split(' · '), productos: visit.productos, kilometraje: visit.kilometraje, observaciones: visit.observaciones, garantiaDias: visit.garantiaDias ?? null, cambioAceite: visit.cambioAceite === true });
     setEditingVisit(visit); setMode('edit');
   }
   function viewHistory(id: string) {
@@ -155,7 +155,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     } catch (cause) { setFormError(cause instanceof Error ? cause.message : 'No se pudo guardar'); }
     finally { setSaving(false); }
   }
-  const filtered = list.vehiculos.filter((item) => (normalizePlate(item.patente).includes(normalizePlate(search)) || `${item.nombre} ${item.telefono}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es'))) && (serviceFilter === 'todos' || serviceStatus(lastServiceDate(item), serviceDay).state === serviceFilter));
+  const filtered = list.vehiculos.filter((item) => (normalizePlate(item.patente).includes(normalizePlate(search)) || `${item.nombre} ${item.telefono}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es'))) && (serviceFilter === 'todos' || serviceStatus(lastOilChangeDate(item), serviceDay).state === serviceFilter));
   function editCustomer(vehicle: Vehicle) {
     customerForm.resetFields(); customerForm.setFieldsValue({ nombre: vehicle.nombre, telefono: vehicle.telefono, patente: vehicle.patente, marca: vehicle.marca, modelo: vehicle.modelo });
     setCustomerError(''); setEditingCustomer(vehicle);
@@ -200,7 +200,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     { title: 'Vehículo', key: 'vehiculo', width: 160, responsive: ['xl'], render: (_, vehicle) => [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ') || '—' },
     { title: 'Servicios', dataIndex: 'totalVisitas', key: 'atenciones', responsive: ['lg'], width: 110, render: (value?: number) => value ?? 0 },
     { title: 'Última visita', dataIndex: 'ultimaVisita', key: 'ultimaVisita', responsive: ['lg'], width: 140, render: (value?: string) => value ? visitDate(value) : '—' },
-    { title: 'Estado del servicio', key: 'estadoServicio', width: 148, render: (_, vehicle) => <CustomerServiceStatus vehicle={vehicle} referenceDay={serviceDay} /> },
+    { title: 'Estado del cambio de aceite', key: 'estadoServicio', width: 180, render: (_, vehicle) => <CustomerServiceStatus vehicle={vehicle} referenceDay={serviceDay} /> },
     { title: 'Acciones', key: 'acciones', width: 550, render: (_, vehicle) => <div className="customer-table-actions"><Button type="primary" className="customer-add-service-button" icon={<PlusOutlined />} aria-label={`Agregar servicio a patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); addService(vehicle); }}>Agregar servicio</Button><CustomerWhatsAppButton vehicle={vehicle} businessName={nombre} slug={slug} /><Button className="customer-history-button" icon={<HistoryOutlined />} aria-label={`Ver historial de ${vehicle.nombre || 'cliente sin nombre'}, patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); viewHistory(vehicle.id); }}>Ver historial</Button><Button className="customer-edit-button" icon={<EditOutlined />} aria-label={`Editar cliente de patente ${vehicle.patente}`} onClick={(event) => { event.stopPropagation(); editCustomer(vehicle); }}>Editar cliente</Button></div> },
   ];
 
@@ -210,7 +210,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
       <div className="tenant-products-title"><div><span>CLIENTES DE {nombre.toUpperCase()}</span><h1>Clientes e historial</h1><p>Buscá la patente y agregá un servicio a su historial.</p></div><Button type="primary" icon={<PlusOutlined />} onClick={() => open('register')} disabled={loading}>Registrar cliente / vehículo</Button></div>
       {error && <Alert type="error" showIcon title={error} action={<Button onClick={() => setReload((value) => value + 1)}>Reintentar</Button>} />}
       {success && <Alert type="success" showIcon title={success} closable afterClose={() => setSuccess('')} />}
-      <Card className="customers-search"><label htmlFor="customer-search">Buscar por patente</label><Input.Search id="customer-search" prefix={<SearchOutlined />} placeholder="Ej. AB123CD o ABC123" allowClear value={search} loading={detailLoading && !historyOpen} onChange={(event) => { searchGeneration.current++; setPage(1); if (!selectedId) setDetailLoading(false); setSearch(event.target.value); setNotice(''); }} onSearch={lookup} enterButton="Buscar" /><p>También podés filtrar la tabla escribiendo el nombre o teléfono del cliente.</p><div className="customer-service-filter"><label htmlFor="customer-service-filter">Estado del servicio</label><Select<ServiceState | 'todos'> id="customer-service-filter" value={serviceFilter} onChange={(value) => { setServiceFilter(value); setPage(1); }} options={[{ value: 'todos', label: 'Todos los estados' }, { value: 'normal', label: 'Normal' }, { value: 'vencido', label: 'Vencido' }, { value: 'sin_servicios', label: 'Sin servicios' }]} /></div><p>El estado vence al superar seis meses desde el último servicio registrado.</p>{notice && <Alert type="info" showIcon title={notice} action={/^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? <Button onClick={() => open('register')}>Registrar patente</Button> : undefined} />}</Card>
+      <Card className="customers-search"><label htmlFor="customer-search">Buscar por patente</label><Input.Search id="customer-search" prefix={<SearchOutlined />} placeholder="Ej. AB123CD o ABC123" allowClear value={search} loading={detailLoading && !historyOpen} onChange={(event) => { searchGeneration.current++; setPage(1); if (!selectedId) setDetailLoading(false); setSearch(event.target.value); setNotice(''); }} onSearch={lookup} enterButton="Buscar" /><p>También podés filtrar la tabla escribiendo el nombre o teléfono del cliente.</p><div className="customer-service-filter"><label htmlFor="customer-service-filter">Estado del cambio de aceite</label><Select<ServiceState | 'todos'> id="customer-service-filter" value={serviceFilter} onChange={(value) => { setServiceFilter(value); setPage(1); }} options={[{ value: 'todos', label: 'Todos los estados' }, { value: 'normal', label: 'Normal' }, { value: 'vencido', label: 'Vencido' }, { value: 'sin_servicios', label: 'Sin registro' }]} /></div><p>El estado se calcula desde el último cambio de aceite marcado. Los demás servicios no reinician el plazo de seis meses.</p>{notice && <Alert type="info" showIcon title={notice} action={/^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? <Button onClick={() => open('register')}>Registrar patente</Button> : undefined} />}</Card>
       <Card className="customers-list" title={<span><UserOutlined /> Mis clientes</span>} extra={<span>{list.clientes.length} {list.clientes.length === 1 ? 'cliente' : 'clientes'} · {list.vehiculos.length} {list.vehiculos.length === 1 ? 'vehículo' : 'vehículos'}</span>} styles={{ body: { padding: 0 } }}>
         {loading && list.vehiculos.length === 0 ? <ContentSkeleton /> : <Table<Vehicle> rowKey="id" tableLayout="fixed" scroll={{ x: 'max-content' }} columns={columns} dataSource={filtered} loading={loading} pagination={{ current: page, onChange: (value) => setPage(value), pageSize: 10, hideOnSinglePage: true, showSizeChanger: false }} onRow={(vehicle) => ({ onClick: () => viewHistory(vehicle.id) })} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search || serviceFilter !== 'todos' ? 'No encontramos coincidencias.' : 'Todavía no registraste clientes.'} /> }} />}
       </Card>
@@ -234,6 +234,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
         <section className="customer-form-section"><div className="customer-form-section-heading"><ToolOutlined /><div><h3>Trabajo realizado</h3><p>Indicá el servicio, los productos y los detalles del servicio.</p></div></div>
         <div className="customer-form-grid"><Form.Item name="fecha" label="Fecha" rules={[{ required: true, message: 'Elegí la fecha' }]}><Input type="date" /></Form.Item><Form.Item name="kilometraje" label="Kilometraje (opcional)"><InputNumber min={0} max={10000000} precision={0} suffix="km" style={{ width: '100%' }} /></Form.Item></div>
         <Form.Item name="servicios" label="Servicios realizados" extra="Seleccioná varios servicios del catálogo o escribí uno y presioná Enter. Podés combinar ambas opciones." rules={[{ required: true, type: 'array', min: 1, max: 12, message: 'Agregá entre 1 y 12 servicios' }, { validator: (_, values: string[] | undefined) => !values || values.every((value) => value.trim().length > 0 && value.length <= 120) ? Promise.resolve() : Promise.reject(new Error('Cada servicio debe tener entre 1 y 120 caracteres')) }]}><Select mode="tags" options={serviceOptions} maxCount={12} tokenSeparators={[';']} filterOption={(input, option) => String(option?.value).toLocaleLowerCase('es').includes(input.toLocaleLowerCase('es'))} placeholder="Seleccioná o escribí los servicios realizados" /></Form.Item>
+        <Form.Item name="cambioAceite" valuePropName="checked" extra="Marcá esta opción para calcular el próximo cambio de aceite a los seis meses de este servicio."><Checkbox>Incluye cambio de aceite</Checkbox></Form.Item>
         <Form.Item name="garantiaDias" label="Garantía (opcional)" extra="Ingresá los días de garantía desde la fecha del servicio. Dejalo vacío si no ofrecés garantía." rules={[{ type: 'integer', min: 1, max: 3650, message: 'Ingresá entre 1 y 3650 días enteros' }]}><InputNumber min={1} max={3650} precision={0} suffix="días" placeholder="Ej. 30" style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="productos" label="Productos utilizados" extra="Elegí del catálogo o escribí el nombre y presioná Enter. Dejalo vacío si no se utilizaron productos." rules={[{ type: 'array', max: 12, message: 'Podés agregar hasta 12 productos' }]}><Select mode="tags" options={productOptions} tokenSeparators={[';']} placeholder="Ej. Aceite 10W-40, filtro de aceite" /></Form.Item>
         <Form.Item name="observaciones" label="Observaciones (opcional)"><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item>

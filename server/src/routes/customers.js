@@ -16,7 +16,8 @@ function error(res, cause) {
 }
 function text(value, max, required = false) { return typeof value === 'string' && value.length <= max && (!required || Boolean(value.trim())); }
 function visit(body) {
-  const { fecha, productos = [], kilometraje = null, observaciones = '', solicitudId, garantiaDias = null } = body;
+  const { fecha, productos = [], kilometraje = null, observaciones = '', solicitudId, garantiaDias = null, cambioAceite = false } = body;
+  if (typeof cambioAceite !== 'boolean') throw Object.assign(new Error('Indicá si el servicio incluye cambio de aceite'), { status: 400 });
   if (garantiaDias !== null && (!Number.isInteger(garantiaDias) || garantiaDias < 1 || garantiaDias > 3650)) {
     throw Object.assign(new Error('La garantía es opcional. Ingresá entre 1 y 3650 días enteros o dejala vacía.'), { status: 400 });
   }
@@ -27,7 +28,7 @@ function visit(body) {
   if (!validId(solicitudId) || typeof fecha !== 'string' || fecha.startsWith('0000') || !/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') || !Number.isFinite(Date.parse(fecha)) || new Date(fecha).toISOString().slice(0, 10) !== fecha || !text(servicio, body.servicios !== undefined ? 1500 : 120, true) || !Array.isArray(productos) || productos.length > 12 || productos.some((item) => !text(item, 120, true)) || !text(observaciones, 1000) || (kilometraje !== null && (!Number.isInteger(kilometraje) || kilometraje < 0 || kilometraje > 10000000))) {
     throw Object.assign(new Error('Revisá la fecha, el servicio, los productos y el kilometraje'), { status: 400 });
   }
-  return { fecha, servicio: servicio.trim(), productos: [...new Set(productos.map((item) => item.trim()))], kilometraje, observaciones: observaciones.trim(), solicitudId, garantiaDias, ...payment(body) };
+  return { fecha, servicio: servicio.trim(), productos: [...new Set(productos.map((item) => item.trim()))], kilometraje, observaciones: observaciones.trim(), solicitudId, garantiaDias, cambioAceite, ...payment(body) };
 }
 router.get('/', async (req, res) => {
   try { res.set('Cache-Control', 'no-store').json(await store.listCustomers(req.tenant.id)); } catch (cause) { error(res, cause); }
@@ -96,6 +97,7 @@ router.patch('/vehicles/:id/visits/:visitId', async (req, res) => {
   try {
     // Editing work details preserves the existing charge and its payment method.
     const data = visit({ ...(req.body || {}), solicitudId: req.params.visitId, monto: '0', metodoPago: null });
+    if (req.body?.cambioAceite === undefined) delete data.cambioAceite;
     const record = await store.updateCustomerVisit(req.tenant, req.params.id, req.params.visitId, data);
     publishCustomersChange(req.tenant.id, record.id);
     res.set('Cache-Control', 'no-store').json(record);

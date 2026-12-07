@@ -2,13 +2,13 @@ import { Button, Dropdown, Tag } from 'antd';
 import { BellOutlined, DownOutlined, SmileOutlined, WhatsAppOutlined } from '@ant-design/icons';
 import type { Vehicle } from '../../lib/customers';
 import { visitDate } from '../../lib/customers';
-import { customerThankYouWhatsAppLink, customerWhatsAppLink, lastServiceDate, serviceStatus } from '../../lib/service-reminders';
+import { customerThankYouWhatsAppLink, customerWhatsAppLink, lastOilChangeDate, serviceStatus } from '../../lib/service-reminders';
 
-type ServiceVehicle = Vehicle & { visitas?: { fecha: string }[] };
+type ServiceVehicle = Vehicle & { visitas?: { fecha: string; cambioAceite?: boolean }[] };
 export function CustomerServiceStatus({ vehicle, referenceDay }: { vehicle: ServiceVehicle; referenceDay: string }) {
   if (!referenceDay) return <span>—</span>;
-  const { state, dueDate } = serviceStatus(lastServiceDate(vehicle), referenceDay);
-  return <div className="customer-service-status"><Tag color={state === 'normal' ? 'green' : state === 'vencido' ? 'red' : 'default'}>{state === 'normal' ? 'Normal' : state === 'vencido' ? 'Vencido' : 'Sin servicios'}</Tag>{dueDate && <small>{state === 'vencido' ? 'Venció el' : 'Vence el'} {visitDate(dueDate)}</small>}</div>;
+  const { state, dueDate } = serviceStatus(lastOilChangeDate(vehicle), referenceDay);
+  return <div className="customer-service-status" title="Estado del cambio de aceite"><Tag color={state === 'normal' ? 'green' : state === 'vencido' ? 'red' : 'default'}>{state === 'normal' ? 'Normal' : state === 'vencido' ? 'Vencido' : 'Sin registro'}</Tag>{dueDate && <small>{state === 'vencido' ? 'Venció el' : 'Vence el'} {visitDate(dueDate)}</small>}</div>;
 }
 
 export function CustomerWhatsAppButton({ vehicle, businessName, slug }: { vehicle: ServiceVehicle; businessName: string; slug: string }) {

@@ -19,6 +19,18 @@ test('recordatorios: seis meses calendario, fin de mes y fecha límite inclusiva
   assert.equal(serviceStatus('2026-12-05', '2026-12-05').state, 'normal', 'un nuevo servicio reinicia el plazo');
 });
 
+test('cambio de aceite: solo considera registros marcados y conserva la última visita general', async () => {
+  const { lastOilChangeDate, lastServiceDate, serviceStatus } = await import('../../client/app/lib/service-reminders.ts');
+  const vehicle = { ultimaVisita: '2026-12-07', visitas: [{ fecha: '2026-12-07', cambioAceite: false }, { fecha: '2026-01-07', cambioAceite: true }] };
+  assert.equal(lastServiceDate(vehicle), '2026-12-07');
+  assert.equal(lastOilChangeDate(vehicle), '2026-01-07');
+  assert.equal(serviceStatus(lastOilChangeDate(vehicle), '2026-12-07').state, 'vencido');
+  assert.equal(lastOilChangeDate({ ultimoCambioAceite: null, ...vehicle }), null);
+  assert.equal(lastOilChangeDate({ ultimoCambioAceite: '2026-02-07', ...vehicle }), '2026-02-07');
+  assert.equal(lastOilChangeDate({ visitas: [{ fecha: '2026-12-07' }] }), null);
+  assert.equal(lastOilChangeDate({ visitas: [...vehicle.visitas, { fecha: '2026-11-07', cambioAceite: true }] }), '2026-11-07');
+});
+
 test('WhatsApp: teléfonos, mensaje personalizado y enlace sin envío automático', async () => {
   const { customerWhatsAppNumber, customerWhatsAppLink } = await import('../../client/app/lib/service-reminders.ts');
   for (const [phone, expected] of [['11 6136-1408', '5491161361408'], ['+54 9 11 6136-1408', '5491161361408'], ['+54 11 6136-1408', '5491161361408'], ['011 15 6136-1408', '5491161361408'], ['0054 9 11 6136-1408', '5491161361408'], ['+1 415 555 2671', '14155552671']]) assert.equal(customerWhatsAppNumber(phone), expected);

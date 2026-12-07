@@ -19,6 +19,11 @@ export function serviceStatus(lastService?: string | null, referenceDay?: string
 }
 export const lastServiceDate = (vehicle: Vehicle & { visitas?: { fecha: string }[] }) => vehicle.ultimaVisita ?? vehicle.visitas?.[0]?.fecha ?? null;
 
+export function lastOilChangeDate(vehicle: Vehicle & { visitas?: { fecha: string; cambioAceite?: boolean }[] }) {
+  if (vehicle.ultimoCambioAceite !== undefined) return vehicle.ultimoCambioAceite;
+  return (vehicle.visitas ?? []).reduce<string | null>((last, visit) => visit.cambioAceite && parseDay(visit.fecha) && (!last || visit.fecha > last) ? visit.fecha : last, null);
+}
+
 export function customerWhatsAppNumber(phone: string): string | null {
   if (!phone || !/^[+\d\s().-]+$/.test(phone.trim())) return null;
   let digits = phone.replace(/\D/g, '');

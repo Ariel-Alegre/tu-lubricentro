@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS lubricentro_atenciones (
 CREATE INDEX IF NOT EXISTS lubricentro_atenciones_historial_idx ON lubricentro_atenciones(lubricentro_id, vehiculo_id, fecha DESC, creada DESC);
 ALTER TABLE lubricentro_atenciones ALTER COLUMN servicio TYPE TEXT;
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS garantia_dias INTEGER CHECK (garantia_dias BETWEEN 1 AND 3650);
+ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS cambio_aceite BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS monto NUMERIC(12,2) CHECK (monto >= 0);
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS metodo_pago VARCHAR(32) CHECK (metodo_pago IS NULL OR (metodo_pago IN ('efectivo','transferencia','debito','credito','mercado_pago','otro') AND monto IS NOT NULL));
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS history_token VARCHAR(64);
@@ -39,11 +40,12 @@ function methods({ database, transaction }) {
   async function detail(client, owner, id) {
     const vehicle = (await client.query(`SELECT ${vehicleColumns} FROM lubricentro_vehiculos v JOIN lubricentro_clientes c ON c.id=v.cliente_id AND c.lubricentro_id=v.lubricentro_id WHERE v.lubricentro_id=$1 AND v.id=$2`, [owner, id])).rows[0];
     if (!vehicle) return null;
-    vehicle.visitas = (await client.query(`SELECT id, to_char(fecha,'YYYY-MM-DD') AS fecha, servicio, productos, kilometraje, observaciones, monto, metodo_pago AS "metodoPago", garantia_dias AS "garantiaDias" FROM lubricentro_atenciones WHERE lubricentro_id=$1 AND vehiculo_id=$2 ORDER BY fecha DESC, creada DESC, id DESC`, [owner, id])).rows;
+    vehicle.visitas = (await client.query(`SELECT id, to_char(fecha,'YYYY-MM-DD') AS fecha, servicio, productos, kilometraje, observaciones, monto, metodo_pago AS "metodoPago", garantia_dias AS "garantiaDias", cambio_aceite AS "cambioAceite" FROM lubricentro_atenciones WHERE lubricentro_id=$1 AND vehiculo_id=$2 ORDER BY fecha DESC, creada DESC, id DESC`, [owner, id])).rows;
+    vehicle.ultimoCambioAceite = vehicle.visitas.find((visit) => visit.cambioAceite)?.fecha ?? null;
     return vehicle;
   }
   async function append(client, account, vehicleId, data) {
-    await client.query(`INSERT INTO lubricentro_atenciones (id,lubricentro_id,vehiculo_id,solicitud_id,fecha,servicio,productos,kilometraje,observaciones,monto,metodo_pago,garantia_dias) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12)`, [randomUUID(), account.id, vehicleId, data.solicitudId, data.fecha, data.servicio, JSON.stringify(data.productos), data.kilometraje, data.observaciones, data.monto ?? null, data.metodoPago ?? null, data.garantiaDias ?? null]);
+    await client.query(`INSERT INTO lubricentro_atenciones (id,lubricentro_id,vehiculo_id,solicitud_id,fecha,servicio,productos,kilometraje,observaciones,monto,metodo_pago,garantia_dias,cambio_aceite) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13)`, [randomUUID(), account.id, vehicleId, data.solicitudId, data.fecha, data.servicio, JSON.stringify(data.productos), data.kilometraje, data.observaciones, data.monto ?? null, data.metodoPago ?? null, data.garantiaDias ?? null, data.cambioAceite ?? false]);
   }
   async function publicDetail(record) {
     if (!record) return null;
@@ -89,7 +91,7 @@ function methods({ database, transaction }) {
     async listCustomers(owner) {
       const client = await database();
       const [vehicles, customers] = await Promise.all([
-        client.query(`SELECT ${vehicleColumns}, COUNT(a.id)::int AS "totalVisitas", to_char(MAX(a.fecha),'YYYY-MM-DD') AS "ultimaVisita" FROM lubricentro_vehiculos v JOIN lubricentro_clientes c ON c.id=v.cliente_id AND c.lubricentro_id=v.lubricentro_id LEFT JOIN lubricentro_atenciones a ON a.vehiculo_id=v.id AND a.lubricentro_id=v.lubricentro_id WHERE v.lubricentro_id=$1 GROUP BY v.id,c.id ORDER BY c.nombre,v.patente`, [owner]),
+        client.query(`SELECT ${vehicleColumns}, COUNT(a.id)::int AS "totalVisitas", to_char(MAX(a.fecha),'YYYY-MM-DD') AS "ultimaVisita", to_char(MAX(a.fecha) FILTER (WHERE a.cambio_aceite),'YYYY-MM-DD') AS "ultimoCambioAceite" FROM lubricentro_vehiculos v JOIN lubricentro_clientes c ON c.id=v.cliente_id AND c.lubricentro_id=v.lubricentro_id LEFT JOIN lubricentro_atenciones a ON a.vehiculo_id=v.id AND a.lubricentro_id=v.lubricentro_id WHERE v.lubricentro_id=$1 GROUP BY v.id,c.id ORDER BY c.nombre,v.patente`, [owner]),
         client.query(`SELECT id,nombre,telefono FROM lubricentro_clientes WHERE lubricentro_id=$1 ORDER BY nombre,id`, [owner]),
       ]);
       return { vehiculos: vehicles.rows, clientes: customers.rows };
@@ -144,7 +146,7 @@ function methods({ database, transaction }) {
     async updateCustomerVisit(account, vehicleId, visitId, data) {
       return transaction(async (client) => {
         await authorized(client, account);
-        const updated = await client.query(`UPDATE lubricentro_atenciones SET fecha=$1, servicio=$2, productos=$3::jsonb, kilometraje=$4, observaciones=$5, garantia_dias=$6 WHERE lubricentro_id=$7 AND vehiculo_id=$8 AND id=$9 RETURNING id`, [data.fecha, data.servicio, JSON.stringify(data.productos), data.kilometraje, data.observaciones, data.garantiaDias ?? null, account.id, vehicleId, visitId]);
+        const updated = await client.query(`UPDATE lubricentro_atenciones SET fecha=$1, servicio=$2, productos=$3::jsonb, kilometraje=$4, observaciones=$5, garantia_dias=$6, cambio_aceite=COALESCE($7,cambio_aceite) WHERE lubricentro_id=$8 AND vehiculo_id=$9 AND id=$10 RETURNING id`, [data.fecha, data.servicio, JSON.stringify(data.productos), data.kilometraje, data.observaciones, data.garantiaDias ?? null, data.cambioAceite ?? null, account.id, vehicleId, visitId]);
         if (!updated.rowCount) throw fail(404, 'Servicio no encontrado');
         return detail(client, account.id, vehicleId);
       });
