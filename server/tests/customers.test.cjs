@@ -40,7 +40,7 @@ test('clientes e historial por patente: PostgreSQL real en memoria, aislamiento,
     response = await req(`/vehicles/${first.id}`); assert.equal(JSON.stringify(await response.json()).includes(historyToken), false, 'el enlace no se filtra en consultas comunes');
     const sharedResponse = await fetch(`${base}/api/history/${historyToken}`); assert.equal(sharedResponse.status, 200); assert.equal(sharedResponse.headers.get('cache-control'), 'no-store');
     const shared = await sharedResponse.json(); assert.deepEqual(Object.keys(shared).sort(), ['lubricentro','slug','patente','marca','modelo','visitas'].sort());
-    assert.deepEqual(Object.keys(shared.visitas[0]).sort(), ['id','fecha','servicio','productos','kilometraje'].sort()); assert.equal(shared.patente, 'AB123CD');
+    assert.deepEqual(Object.keys(shared.visitas[0]).sort(), ['id','fecha','servicio','productos','kilometraje','garantiaDias'].sort()); assert.equal(shared.patente, 'AB123CD');
     const byPlate = await (await fetch(`${base}/api/history/vehicle/el-cano/ab123cd`)).json(); assert.deepEqual(byPlate, shared, 'consulta directa sin clave por lubricentro y patente');
     assert.equal((await fetch(`${base}/api/history/vehicle/lorenzo/AB123CD`)).status, 404);
     assert.equal(JSON.stringify(shared).includes(body.nombre), false); assert.equal(JSON.stringify(shared).includes(body.observaciones), false);

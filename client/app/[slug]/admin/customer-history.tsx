@@ -3,6 +3,7 @@ import { CalendarOutlined, CarOutlined, DashboardOutlined, EditOutlined, FileTex
 import { visitDate, paymentLabel, amountInCents, type Visit, type VehicleHistory } from '../../lib/customers';
 import { formatPrice } from '../../lib/products';
 import './customer-history.css';
+import ServiceWarranty from '../../components/service-warranty';
 import { CustomerServiceStatus, CustomerWhatsAppButton } from './customer-contact';
 
 export default function CustomerHistory({ history, businessName, slug, referenceDay, onAdd, onCharge, onShare, onEdit }: { history: VehicleHistory; businessName: string; slug: string; referenceDay: string; onAdd: () => void; onCharge: (visit: Visit) => void; onShare: () => void; onEdit: () => void }) {
@@ -38,6 +39,7 @@ export default function CustomerHistory({ history, businessName, slug, reference
       {history.visitas.length ? <ol className="history-cards">{history.visitas.map((item, index) => <li className="customer-visit" key={item.id}>
         <div className="history-visit-heading"><span className="customer-visit-date"><CalendarOutlined /><time dateTime={item.fecha}>{visitDate(item.fecha)}</time></span>{index === 0 && <Tag className="history-latest-tag">Más reciente</Tag>}</div>
         <h3>{item.servicio}</h3>
+        <ServiceWarranty fecha={item.fecha} days={item.garantiaDias} referenceDay={referenceDay} />
         {item.kilometraje !== null && <span className="history-mileage"><DashboardOutlined />{item.kilometraje.toLocaleString('es-AR')} km</span>}
         <div className="history-products"><h4><ShoppingOutlined /> Productos utilizados</h4><div className="customer-visit-products">{item.productos.length ? item.productos.map((product) => <Tag key={product}>{product}</Tag>) : <span>No se utilizaron productos en este servicio.</span>}</div></div>
         {item.observaciones && <div className="history-notes"><span><FileTextOutlined /> Observaciones</span><p>{item.observaciones}</p></div>}

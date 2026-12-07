@@ -1,0 +1,7 @@
+.service-warranty { display: flex; align-items: flex-start; gap: 10px; margin: 14px 0; padding: 12px 14px; border: 1px solid #dbe7f3; border-radius: 10px; background: #f1f7fd; color: #155fa0; }
+.service-warranty > .anticon { margin-top: 2px; font-size: 20px; }
+.service-warranty > div { min-width: 0; display: grid; gap: 4px; }
+.service-warranty strong { font-size: 14px; font-weight: 650; }
+.service-warranty span:not(.anticon) { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.service-warranty.vigente { color: #237049; background: #f0faf4; border-color: #cce7d7; }
+.service-warranty.vencida { color: #b33939; background: #fff3f2; border-color: #f1ceca; }

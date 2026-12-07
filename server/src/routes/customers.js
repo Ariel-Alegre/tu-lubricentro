@@ -16,7 +16,10 @@ function error(res, cause) {
 }
 function text(value, max, required = false) { return typeof value === 'string' && value.length <= max && (!required || Boolean(value.trim())); }
 function visit(body) {
-  const { fecha, productos = [], kilometraje = null, observaciones = '', solicitudId } = body;
+  const { fecha, productos = [], kilometraje = null, observaciones = '', solicitudId, garantiaDias = null } = body;
+  if (garantiaDias !== null && (!Number.isInteger(garantiaDias) || garantiaDias < 1 || garantiaDias > 3650)) {
+    throw Object.assign(new Error('La garantía es opcional. Ingresá entre 1 y 3650 días enteros o dejala vacía.'), { status: 400 });
+  }
   if (body.servicios !== undefined && (!Array.isArray(body.servicios) || !body.servicios.length || body.servicios.length > 12 || body.servicios.some((item) => !text(item, 120, true)))) {
     throw Object.assign(new Error('Elegí o escribí entre 1 y 12 servicios, de hasta 120 caracteres cada uno'), { status: 400 });
   }
@@ -24,7 +27,7 @@ function visit(body) {
   if (!validId(solicitudId) || typeof fecha !== 'string' || fecha.startsWith('0000') || !/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') || !Number.isFinite(Date.parse(fecha)) || new Date(fecha).toISOString().slice(0, 10) !== fecha || !text(servicio, body.servicios !== undefined ? 1500 : 120, true) || !Array.isArray(productos) || productos.length > 12 || productos.some((item) => !text(item, 120, true)) || !text(observaciones, 1000) || (kilometraje !== null && (!Number.isInteger(kilometraje) || kilometraje < 0 || kilometraje > 10000000))) {
     throw Object.assign(new Error('Revisá la fecha, el servicio, los productos y el kilometraje'), { status: 400 });
   }
-  return { fecha, servicio: servicio.trim(), productos: [...new Set(productos.map((item) => item.trim()))], kilometraje, observaciones: observaciones.trim(), solicitudId, ...payment(body) };
+  return { fecha, servicio: servicio.trim(), productos: [...new Set(productos.map((item) => item.trim()))], kilometraje, observaciones: observaciones.trim(), solicitudId, garantiaDias, ...payment(body) };
 }
 router.get('/', async (req, res) => {
   try { res.set('Cache-Control', 'no-store').json(await store.listCustomers(req.tenant.id)); } catch (cause) { error(res, cause); }
