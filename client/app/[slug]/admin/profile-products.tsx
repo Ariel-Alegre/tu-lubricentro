@@ -3,13 +3,13 @@ import { apiFetch as fetch } from '../../lib/static-api';
 import { ContentSkeleton } from '../../components/loading-view';
 
 import { Alert, Button } from 'antd';
-import { PlusOutlined, ShoppingOutlined } from '@ant-design/icons';
+import { ShoppingOutlined } from '@ant-design/icons';
 import { useEffect, useState } from 'react';
 import { useRouter } from '../../lib/static-navigation';
 import ProductVisibility from './product-visibility';
 import type { Product } from '../../lib/products';
 
-export default function ProfileProducts({ slug, nombre, version, imageVersion, onCreateProduct }: { slug: string; nombre: string; version: number; imageVersion: number; onCreateProduct: () => void }) {
+export default function ProfileProducts({ slug, nombre, version, imageVersion }: { slug: string; nombre: string; version: number; imageVersion: number }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -27,7 +27,7 @@ export default function ProfileProducts({ slug, nombre, version, imageVersion, o
   }, [slug, version, retry, router]);
 
   return <section className="business-card profile-products">
-    <div className="profile-products-heading"><h2>Productos del perfil público</h2><div className="profile-products-actions"><Button icon={<ShoppingOutlined />} href={`/${slug}/admin/productos`}>Administrar productos</Button><Button type="primary" icon={<PlusOutlined />} onClick={onCreateProduct}>Nuevo producto</Button></div></div>
+    <div className="profile-products-heading"><h2>Productos del perfil público</h2><div className="profile-products-actions"><Button icon={<ShoppingOutlined />} href={`/${slug}/admin/productos`}>Administrar productos</Button></div></div>
     <p className="business-intro">Configurá cómo se muestran los productos de {nombre} a tus clientes.</p>
     {error ? <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setRetry((value) => value + 1); }}>Reintentar</Button>} /> : loading ? <ContentSkeleton variant="cards" /> : <ProductVisibility products={products} imageVersion={imageVersion + version} />}
   </section>;
