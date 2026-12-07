@@ -15,6 +15,7 @@ type PanelContext = {
   onOpenMenu: () => void;
   onLogout: () => Promise<void>;
   onImageUpdated: (tenant: Tenant) => void;
+  onCatalogSettingsUpdated: (tenant: Tenant) => void;
 };
 export const TenantPanelContext = createContext<PanelContext | null>(null);
 export function useTenantPanel() {

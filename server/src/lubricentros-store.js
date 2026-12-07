@@ -47,6 +47,8 @@ async function database() {
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS opening_hours JSONB NOT NULL DEFAULT '[]';
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS business_open BOOLEAN;
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS temporarily_closed BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS show_product_prices BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS show_product_stock BOOLEAN NOT NULL DEFAULT FALSE;
     CREATE TABLE IF NOT EXISTS lubricentro_servicios (
       id UUID PRIMARY KEY,
       lubricentro_id UUID NOT NULL REFERENCES panel_lubricentros(id) ON DELETE CASCADE,
@@ -83,7 +85,7 @@ async function database() {
   return pool;
 }
 
-const PUBLIC_COLUMNS = 'id, nombre, slug, email, telefono, direccion, ciudad, provincia, responsable, estado, opening_hours AS "openingHours", temporarily_closed AS "temporarilyClosed", google_reviews_url AS "reviewsUrl", google_maps_url AS "mapsUrl", fecha_alta AS "fechaAlta", (cover_image_key IS NOT NULL OR cover_image IS NOT NULL) AS "hasCover", (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile"';
+const PUBLIC_COLUMNS = 'id, nombre, slug, email, telefono, direccion, ciudad, provincia, responsable, estado, opening_hours AS "openingHours", temporarily_closed AS "temporarilyClosed", show_product_prices AS "showProductPrices", show_product_stock AS "showProductStock", google_reviews_url AS "reviewsUrl", google_maps_url AS "mapsUrl", fecha_alta AS "fechaAlta", (cover_image_key IS NOT NULL OR cover_image IS NOT NULL) AS "hasCover", (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile"';
 const PRODUCT_COLUMNS = 'id, nombre, descripcion, precio, stock, barcode, marca, modelo, compatibilidad, costo, porcentaje, image_key IS NOT NULL AS "hasImage"';
 
 async function transaction(work) {
@@ -135,7 +137,11 @@ module.exports = {
     return (await (await database()).query(`SELECT ${PRODUCT_COLUMNS} FROM lubricentro_productos WHERE lubricentro_id=$1 ORDER BY nombre, id`, [id])).rows;
   },
   async publicProducts(slug) {
-    return (await (await database()).query(`SELECT p.id, p.nombre, p.descripcion, p.precio, p.marca, p.modelo, p.compatibilidad, p.image_key IS NOT NULL AS "hasImage" FROM lubricentro_productos p JOIN panel_lubricentros l ON l.id=p.lubricentro_id WHERE l.slug=$1 AND l.estado='Activo' ORDER BY p.nombre, p.id`, [slug])).rows;
+    const rows = (await (await database()).query(`SELECT p.id, p.nombre, p.descripcion, CASE WHEN l.show_product_prices THEN p.precio END AS precio, CASE WHEN l.show_product_stock THEN p.stock END AS stock, p.marca, p.modelo, p.compatibilidad, p.image_key IS NOT NULL AS "hasImage" FROM lubricentro_productos p JOIN panel_lubricentros l ON l.id=p.lubricentro_id WHERE l.slug=$1 AND l.estado='Activo' ORDER BY p.nombre, p.id`, [slug])).rows;
+    return rows.map(({ precio, stock, ...product }) => ({ ...product, ...(precio != null ? { precio } : {}), ...(stock != null ? { stock } : {}) }));
+  },
+  async saveProductVisibility(account, options) {
+    return (await (await database()).query(`UPDATE panel_lubricentros SET show_product_prices=COALESCE($1,show_product_prices), show_product_stock=COALESCE($2,show_product_stock) WHERE id=$3 AND estado='Activo' AND auth_version=$4 RETURNING ${PUBLIC_COLUMNS}`, [options.showProductPrices ?? null, options.showProductStock ?? null, account.id, account.auth_version])).rows[0];
   },
   async createProduct(account, data) {
     const { randomUUID } = require('crypto');
@@ -218,7 +224,7 @@ module.exports = {
     return (await (await database()).query(`SELECT ${PUBLIC_COLUMNS} FROM panel_lubricentros ORDER BY fecha_alta DESC`)).rows;
   },
   async findBySlug(slug) {
-    return (await (await database()).query(`SELECT nombre, slug, telefono, direccion, ciudad, provincia, opening_hours AS "openingHours", temporarily_closed AS "temporarilyClosed", google_reviews_url AS "reviewsUrl", google_maps_url AS "mapsUrl", (cover_image_key IS NOT NULL OR cover_image IS NOT NULL) AS "hasCover", (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile" FROM panel_lubricentros WHERE slug=$1 AND estado='Activo'`, [slug])).rows[0];
+    return (await (await database()).query(`SELECT nombre, slug, telefono, direccion, ciudad, provincia, opening_hours AS "openingHours", temporarily_closed AS "temporarilyClosed", show_product_prices AS "showProductPrices", show_product_stock AS "showProductStock", google_reviews_url AS "reviewsUrl", google_maps_url AS "mapsUrl", (cover_image_key IS NOT NULL OR cover_image IS NOT NULL) AS "hasCover", (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile" FROM panel_lubricentros WHERE slug=$1 AND estado='Activo'`, [slug])).rows[0];
   },
   async findAccountBySlug(slug) {
     return (await (await database()).query(`SELECT ${PUBLIC_COLUMNS}, password_hash, auth_version FROM panel_lubricentros WHERE slug=$1`, [slug])).rows[0];

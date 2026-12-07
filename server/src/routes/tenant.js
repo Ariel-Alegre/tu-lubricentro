@@ -33,6 +33,16 @@ router.use('/:slug/customers', require('./customers'));
 
 router.get('/:slug/session', requireTenant, (req, res) => res.set('Cache-Control', 'no-store').json(publicAccount(req.tenant)));
 router.post('/:slug/socket', requireTenant, (req, res) => res.set('Cache-Control', 'no-store').json({ ticket: signAccount(req.tenant, true) }));
+router.post('/:slug/product-visibility', requireTenant, async (req, res) => {
+  const { showProductPrices, showProductStock } = req.body || {};
+  if ((showProductPrices === undefined && showProductStock === undefined) || (showProductPrices !== undefined && typeof showProductPrices !== 'boolean') || (showProductStock !== undefined && typeof showProductStock !== 'boolean')) return res.status(400).json({ message: 'Elegí si querés mostrar los precios y el stock en el perfil público' });
+  try {
+    const account = await store.saveProductVisibility(req.tenant, { showProductPrices, showProductStock });
+    if (!account) return res.status(403).json({ message: 'Tu acceso cambió. Volvé a iniciar sesión.' });
+    publishProfileChange(req.tenant.id, req.tenant.slug);
+    res.set('Cache-Control', 'no-store').json(account);
+  } catch { res.status(503).json({ message: 'No se pudo guardar la visibilidad de los productos' }); }
+});
 router.post('/:slug/availability', requireTenant, async (req, res) => {
   const closed = req.body?.temporarilyClosed;
   if (typeof closed !== 'boolean') return res.status(400).json({ message: 'Elegí cerrar ahora o volver al horario automático' });

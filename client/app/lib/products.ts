@@ -1,5 +1,6 @@
 export type ProductDetails = { marca?: string; modelo?: string; compatibilidad?: string };
 export type Product = ProductDetails & { id: string; nombre: string; descripcion: string; precio: string; costo?: string | null; porcentaje?: string | null; stock?: number; barcode?: string; hasImage?: boolean };
+export type PublicProduct = Omit<Product, 'precio' | 'stock' | 'costo' | 'porcentaje'> & { precio?: string; stock?: number };
 export function calculateSalePrice(cost?: string | null, percentage?: string | null): string | null {
   if (cost == null || percentage == null || !/^\d{1,10}(\.\d{1,2})?$/.test(cost) || !/^-?\d{1,4}(\.\d{1,2})?$/.test(percentage) || Number(percentage) < -100) return null;
   const scaled = (value: string) => { const [whole, fraction = ''] = value.replace('-', '').split('.'); return (BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, '0'))) * BigInt(value.startsWith('-') ? -1 : 1); };
@@ -22,7 +23,7 @@ export function calculateMarkup(cost?: string | null, price?: string | null): st
 export const productTitle = (product: ProductDetails & { nombre: string }) => [product.nombre, product.marca, product.modelo].filter(Boolean).join(' · ');
 const priceFormatter = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 export const formatPrice = (value: string) => priceFormatter.format(Number(value));
-export function searchProducts(products: Product[], query: string) {
+export function searchProducts<T extends ProductDetails & { nombre: string; descripcion: string; barcode?: string }>(products: T[], query: string) {
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   const text = normalize(query.trim());
   if (!text) return products.slice();

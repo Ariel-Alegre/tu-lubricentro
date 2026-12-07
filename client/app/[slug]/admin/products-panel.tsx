@@ -12,6 +12,7 @@ import { calculateMarkup, calculateSalePrice, formatPrice, searchProducts, type 
 import './products.css';
 import ProductPhoto from '../../components/product-photo';
 import ProductExcel from './product-excel';
+import ProductVisibility from './product-visibility';
 import ProductDetails from '../../components/product-details';
 import ProductLabel from './product-label';
 import { useProductLayout } from '../../lib/use-product-layout';
@@ -153,6 +154,7 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
     <main className="tenant-products-content">
       <div className="tenant-products-title"><div><span>CATÁLOGO DE {nombre.toUpperCase()}</span><h1>Productos</h1><p>Administrá los productos, precios y stock de tu lubricentro.</p></div><Button type="primary" icon={<PlusOutlined />} onClick={() => edit(null)} disabled={loading || Boolean(error)}>Agregar producto</Button></div>
       {error && <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} style={{ marginBottom: 24 }} />}
+      <ProductVisibility />
       <ProductExcel slug={slug} products={products} disabled={loading || Boolean(error)} onImported={() => setReload((value) => value + 1)} />
       <Card className="tenant-products-list" styles={{ body: { padding: 0 } }}>
         <div className="tenant-products-toolbar"><div><h2>Todos los productos</h2><p>{loading ? 'Catálogo de productos' : `${products.length} ${products.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p><Button onClick={() => searchInput.current?.focus({ cursor: 'all' })}>Escanear etiqueta</Button><p>Usá un lector USB o Bluetooth que escriba el código como teclado.</p></div><Input ref={searchInput} allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Nombre, marca, referencia, vehículo o código" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} onPressEnter={() => searchInput.current?.select()} /></div>

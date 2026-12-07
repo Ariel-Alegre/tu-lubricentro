@@ -176,7 +176,7 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
       <TenantPanelContext.Provider value={{ tenant, imageVersion, customersVersion, catalogVersion, activeTab, createProductRequested, onCreateProduct: () => { setCreateProductRequested(true); navigate(`/${slug}/admin/productos`); }, onProductCreationHandled: () => setCreateProductRequested(false), onTabChange: (tab) => {
           if (tab === 'servicios' || tab === 'productos') navigate(`/${slug}/admin/${tab}`);
           else setActiveTab(tab);
-        }, onOpenMenu: () => setMobileMenuOpen(true), onLogout: logout, onImageUpdated: (account) => {
+        }, onOpenMenu: () => setMobileMenuOpen(true), onLogout: logout, onCatalogSettingsUpdated: setTenant, onImageUpdated: (account) => {
           setTenant(account); setImageVersion((current) => current + 1);
         } }}>
         <div className="tenant-main">{children}</div>

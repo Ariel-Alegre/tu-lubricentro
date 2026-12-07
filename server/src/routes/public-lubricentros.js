@@ -34,7 +34,8 @@ router.get('/:slug', async (req, res) => {
     const record = await store.findBySlug(req.params.slug);
     if (!record) return res.status(404).json({ message: 'Lubricentro no encontrado' });
     const [services, products] = await Promise.all([store.publicServices(req.params.slug), store.publicProducts(req.params.slug)]);
-    res.set('Cache-Control', 'no-store').json({ ...record, services, products });
+    const visibleProducts = products.map(({ precio, stock, ...product }) => ({ ...product, ...(record.showProductPrices !== false && precio != null ? { precio } : {}), ...(record.showProductStock === true && stock != null ? { stock } : {}) }));
+    res.set('Cache-Control', 'no-store').json({ ...record, services, products: visibleProducts });
   } catch {
     res.status(503).json({ message: 'No se pudo consultar el lubricentro' });
   }

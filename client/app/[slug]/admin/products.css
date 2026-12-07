@@ -51,3 +51,14 @@
 .product-pricing-box > .ant-alert { margin-top: 12px; }
 @media (max-width: 1100px) { .tenant-products-table { display: none; } .tenant-products-mobile { display: grid; gap: 16px; padding: 20px; } }
 @media (max-width: 760px) { .tenant-products-content { padding: 24px 16px; } .tenant-products-title, .tenant-products-toolbar { align-items: stretch; flex-direction: column; } .tenant-products-toolbar .ant-input-affix-wrapper { width: 100%; } .tenant-products-title h1 { font-size: 30px; } .tenant-products-toolbar { padding: 20px; gap: 16px; } }
+
+.product-visibility { padding: 22px 24px; margin-bottom: 20px; background: #fff; border: 1px solid #e2e8ef; border-radius: 12px; }
+.product-visibility-heading h2 { margin: 0 0 6px; font-size: 17px; color: #243b55; }
+.product-visibility-heading p { margin: 0; color: #718096; font-size: 13px; line-height: 1.6; }
+.product-visibility-switches { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-top: 18px; }
+.product-visibility-switches label { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 16px; border: 1px solid #e2e8ef; border-radius: 10px; cursor: pointer; }
+.product-visibility-switches label > span:first-child { display: grid; gap: 5px; min-width: 0; }
+.product-visibility-switches strong { font-size: 14px; color: #243b55; }
+.product-visibility-switches small { color: #718096; font-size: 12px; }
+.product-visibility > .ant-alert { margin-top: 16px; }
+@media (max-width: 600px) { .product-visibility { padding: 18px; } .product-visibility-switches { grid-template-columns: minmax(0,1fr); } }
