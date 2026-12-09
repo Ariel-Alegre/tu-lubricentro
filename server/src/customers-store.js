@@ -93,7 +93,7 @@ function methods({ database, transaction }) {
     async listCustomers(owner) {
       const client = await database();
       const [vehicles, customers] = await Promise.all([
-        client.query(`SELECT ${vehicleColumns}, COUNT(a.id)::int AS "totalVisitas", to_char(MAX(a.fecha),'YYYY-MM-DD') AS "ultimaVisita", to_char(MAX(a.fecha) FILTER (WHERE a.cambio_aceite),'YYYY-MM-DD') AS "ultimoCambioAceite" FROM lubricentro_vehiculos v JOIN lubricentro_clientes c ON c.id=v.cliente_id AND c.lubricentro_id=v.lubricentro_id LEFT JOIN lubricentro_atenciones a ON a.vehiculo_id=v.id AND a.lubricentro_id=v.lubricentro_id WHERE v.lubricentro_id=$1 GROUP BY v.id,c.id ORDER BY c.nombre,v.patente`, [owner]),
+        client.query(`SELECT ${vehicleColumns}, COUNT(a.id)::int AS "totalVisitas", to_char(MAX(a.fecha),'YYYY-MM-DD') AS "ultimaVisita", to_char(MAX(a.fecha) FILTER (WHERE a.cambio_aceite),'YYYY-MM-DD') AS "ultimoCambioAceite" FROM lubricentro_vehiculos v JOIN lubricentro_clientes c ON c.id=v.cliente_id AND c.lubricentro_id=v.lubricentro_id LEFT JOIN lubricentro_atenciones a ON a.vehiculo_id=v.id AND a.lubricentro_id=v.lubricentro_id WHERE v.lubricentro_id=$1 GROUP BY v.id,c.id ORDER BY MAX(a.fecha) DESC NULLS LAST, (array_agg(a.creada ORDER BY a.fecha DESC NULLS LAST,a.creada DESC,a.id DESC))[1] DESC NULLS LAST, v.patente,v.id`, [owner]),
         client.query(`SELECT id,nombre,telefono FROM lubricentro_clientes WHERE lubricentro_id=$1 ORDER BY nombre,id`, [owner]),
       ]);
       return { vehiculos: vehicles.rows, clientes: customers.rows };
