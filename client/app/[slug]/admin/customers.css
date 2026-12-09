@@ -1,6 +1,9 @@
 .customers-content { max-width: 1500px; }
 .customer-registration-actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; flex-shrink: 0; }
 .customer-registration-actions > .ant-btn { max-width: 100%; }
+.tenant-customers-page .customer-registration-actions .customer-register-only-button { color: #155fa0; background: #fff; border-color: #155fa0; }
+.tenant-customers-page .customer-registration-actions .customer-register-only-button:not(:disabled):hover,
+.tenant-customers-page .customer-registration-actions .customer-register-only-button:not(:disabled):focus-visible { color: #104d82; background: #f0f7ff; border-color: #104d82; }
 .customers-content > .ant-alert { margin-bottom: 20px; }
 .customers-search { margin-bottom: 24px; }
 .customers-search label { display: block; color: #24354d; font-weight: 600; margin-bottom: 12px; }
