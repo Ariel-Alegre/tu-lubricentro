@@ -27,10 +27,11 @@ ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS monto NUMERIC(12,2) 
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS mano_obra NUMERIC(12,2) CHECK (mano_obra IS NULL OR (mano_obra >= 0 AND monto IS NOT NULL AND mano_obra <= monto));
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS metodo_pago VARCHAR(32) CHECK (metodo_pago IS NULL OR (metodo_pago IN ('efectivo','transferencia','debito','credito','mercado_pago','otro') AND monto IS NOT NULL));
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS history_token VARCHAR(64);
+ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS tipo_vehiculo TEXT CHECK (tipo_vehiculo IN ('auto','camioneta'));
 CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_vehiculos_history_token_unique ON lubricentro_vehiculos(history_token) WHERE history_token IS NOT NULL;
 `;
 
-const vehicleColumns = `v.id, v.patente, v.marca, v.modelo, c.id AS "clienteId", c.nombre, c.telefono`;
+const vehicleColumns = `v.id, v.patente, v.marca, v.modelo, v.tipo_vehiculo AS "tipoVehiculo", c.id AS "clienteId", c.nombre, c.telefono`;
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
 function methods({ database, transaction }) {
@@ -112,7 +113,7 @@ function methods({ database, transaction }) {
         const vehicle = (await client.query('SELECT cliente_id FROM lubricentro_vehiculos WHERE lubricentro_id=$1 AND id=$2 FOR UPDATE', [account.id, id])).rows[0];
         if (!vehicle) throw fail(404, 'Vehículo no encontrado');
         await client.query('UPDATE lubricentro_clientes SET nombre=COALESCE($3,nombre), telefono=COALESCE($4,telefono) WHERE lubricentro_id=$1 AND id=$2', [account.id, vehicle.cliente_id, data.nombre ?? null, data.telefono ?? null]);
-        await client.query('UPDATE lubricentro_vehiculos SET patente=COALESCE($3,patente), marca=COALESCE($4,marca), modelo=COALESCE($5,modelo) WHERE lubricentro_id=$1 AND id=$2', [account.id, id, data.patente ?? null, data.marca ?? null, data.modelo ?? null]);
+        await client.query('UPDATE lubricentro_vehiculos SET patente=COALESCE($3,patente), marca=COALESCE($4,marca), modelo=COALESCE($5,modelo), tipo_vehiculo=COALESCE($6,tipo_vehiculo) WHERE lubricentro_id=$1 AND id=$2', [account.id, id, data.patente ?? null, data.marca ?? null, data.modelo ?? null, data.tipoVehiculo ?? null]);
         return detail(client, account.id, id);
       });
     },
@@ -139,7 +140,7 @@ function methods({ database, transaction }) {
           await client.query(`INSERT INTO lubricentro_clientes (id,lubricentro_id,nombre,telefono) VALUES ($1,$2,$3,$4)`, [customerId, account.id, data.nombre, data.telefono]);
         }
         const id = randomUUID();
-        await client.query(`INSERT INTO lubricentro_vehiculos (id,lubricentro_id,cliente_id,patente,marca,modelo) VALUES ($1,$2,$3,$4,$5,$6)`, [id, account.id, customerId, data.patente, data.marca, data.modelo]);
+        await client.query(`INSERT INTO lubricentro_vehiculos (id,lubricentro_id,cliente_id,patente,marca,modelo,tipo_vehiculo) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, account.id, customerId, data.patente, data.marca, data.modelo, data.tipoVehiculo ?? null]);
         await append(client, account, id, data);
         return detail(client, account.id, id);
       });
@@ -158,7 +159,10 @@ function methods({ database, transaction }) {
         if (!(await client.query(`SELECT id FROM lubricentro_vehiculos WHERE lubricentro_id=$1 AND id=$2`, [account.id, id])).rowCount) throw fail(404, 'Vehículo no encontrado');
         const previous = (await client.query(`SELECT vehiculo_id FROM lubricentro_atenciones WHERE lubricentro_id=$1 AND solicitud_id=$2`, [account.id, data.solicitudId])).rows[0];
         if (previous && previous.vehiculo_id !== id) throw fail(409, 'La solicitud ya corresponde a otro vehículo');
-        if (!previous) await append(client, account, id, data);
+        if (!previous) {
+          if (data.tipoVehiculo) await client.query('UPDATE lubricentro_vehiculos SET tipo_vehiculo=$3 WHERE lubricentro_id=$1 AND id=$2', [account.id, id, data.tipoVehiculo]);
+          await append(client, account, id, data);
+        }
         return detail(client, account.id, id);
       });
     },

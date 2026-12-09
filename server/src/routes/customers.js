@@ -16,6 +16,7 @@ function error(res, cause) {
 }
 function text(value, max, required = false) { return typeof value === 'string' && value.length <= max && (!required || Boolean(value.trim())); }
 function visit(body) {
+  if (body.tipoVehiculo !== undefined && !['auto', 'camioneta'].includes(body.tipoVehiculo)) throw Object.assign(new Error('Elegí Auto o Camioneta como tipo de vehículo'), { status: 400 });
   const { fecha, productos = [], kilometraje = null, observaciones = '', solicitudId, garantiaDias = null, cambioAceite = false } = body;
   if (typeof cambioAceite !== 'boolean') throw Object.assign(new Error('Indicá si el servicio incluye cambio de aceite'), { status: 400 });
   if (garantiaDias !== null && (!Number.isInteger(garantiaDias) || garantiaDias < 1 || garantiaDias > 3650)) {
@@ -31,7 +32,7 @@ function visit(body) {
   const charge = payment(body);
   const manoObra = body.manoObra == null ? null : payment({ monto: body.manoObra }).monto;
   if (manoObra !== null && Number(manoObra) > Number(charge.monto)) throw Object.assign(new Error('La mano de obra no puede superar el monto total a cobrar'), { status: 400 });
-  return { fecha, servicio: servicio.trim(), productos: [...new Set(productos.map((item) => item.trim()))], kilometraje, observaciones: observaciones.trim(), solicitudId, garantiaDias, cambioAceite, manoObra, ...charge };
+  return { fecha, servicio: servicio.trim(), productos: [...new Set(productos.map((item) => item.trim()))], kilometraje, observaciones: observaciones.trim(), solicitudId, garantiaDias, cambioAceite, manoObra, tipoVehiculo: body.tipoVehiculo, ...charge };
 }
 router.get('/', async (req, res) => {
   try { res.set('Cache-Control', 'no-store').json(await store.listCustomers(req.tenant.id)); } catch (cause) { error(res, cause); }
@@ -57,9 +58,10 @@ router.patch('/vehicles/:id', async (req, res) => {
   if (!validId(req.params.id)) return res.status(400).json({ message: 'Vehículo inválido' });
   const body = req.body || {};
   const patente = body.patente === undefined ? undefined : plate(body.patente);
-  if (!['nombre', 'telefono', 'patente', 'marca', 'modelo'].some((key) => body[key] !== undefined) || patente === null || (body.nombre !== undefined && !text(body.nombre, 120)) || (body.telefono !== undefined && !text(body.telefono, 40)) || (body.marca !== undefined && !text(body.marca, 80)) || (body.modelo !== undefined && !text(body.modelo, 80))) return res.status(400).json({ message: 'Revisá la patente y los datos del cliente y del vehículo' });
+  if (body.tipoVehiculo !== undefined && !['auto', 'camioneta'].includes(body.tipoVehiculo)) return res.status(400).json({ message: 'Elegí Auto o Camioneta como tipo de vehículo' });
+  if (!['nombre', 'telefono', 'patente', 'marca', 'modelo', 'tipoVehiculo'].some((key) => body[key] !== undefined) || patente === null || (body.nombre !== undefined && !text(body.nombre, 120)) || (body.telefono !== undefined && !text(body.telefono, 40)) || (body.marca !== undefined && !text(body.marca, 80)) || (body.modelo !== undefined && !text(body.modelo, 80))) return res.status(400).json({ message: 'Revisá la patente y los datos del cliente y del vehículo' });
   try {
-    const record = await store.updateCustomerVehicle(req.tenant, req.params.id, { patente, nombre: body.nombre?.trim(), telefono: body.telefono?.trim(), marca: body.marca?.trim(), modelo: body.modelo?.trim() });
+    const record = await store.updateCustomerVehicle(req.tenant, req.params.id, { patente, nombre: body.nombre?.trim(), telefono: body.telefono?.trim(), marca: body.marca?.trim(), modelo: body.modelo?.trim(), tipoVehiculo: body.tipoVehiculo });
     publishCustomersChange(req.tenant.id, record.id);
     res.set('Cache-Control', 'no-store').json(record);
   } catch (cause) {

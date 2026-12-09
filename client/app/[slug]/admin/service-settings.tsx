@@ -8,8 +8,8 @@ import { useRouter } from '../../lib/static-navigation';
 import { serviceEmojis } from '../../lib/service-emojis';
 import { formatPrice } from '../../lib/products';
 
-type Service = { id: string; nombre: string; descripcion: string; emoji?: string; precio?: string | null };
-type Values = Pick<Service, 'nombre' | 'descripcion' | 'emoji' | 'precio'>;
+type Service = { id: string; nombre: string; descripcion: string; emoji?: string; precio?: string | null; precioCamioneta?: string | null };
+type Values = Pick<Service, 'nombre' | 'descripcion' | 'emoji' | 'precio' | 'precioCamioneta'>;
 
 export default function ServiceSettings({ slug, version = 0, onAdd, showActions = true }: { slug: string; version?: number; onAdd?: () => void; showActions?: boolean }) {
   const router = useRouter();
@@ -41,14 +41,14 @@ export default function ServiceSettings({ slug, version = 0, onAdd, showActions 
 
   function edit(service: Service | null) {
     setEditing(service); setFormError(''); form.resetFields();
-    if (service) form.setFieldsValue({ nombre: service.nombre, descripcion: service.descripcion, emoji: service.emoji || '🔧', precio: service.precio ?? null });
+    if (service) form.setFieldsValue({ nombre: service.nombre, descripcion: service.descripcion, emoji: service.emoji || '🔧', precio: service.precio ?? null, precioCamioneta: service.precioCamioneta ?? null });
     setOpen(true);
   }
 
   async function save(values: Values) {
     setSaving(true); setFormError('');
     try {
-      const response = await fetch(editing ? `${base}/${editing.id}` : base, { method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, precio: values.precio ?? null }) });
+      const response = await fetch(editing ? `${base}/${editing.id}` : base, { method: editing ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, precio: values.precio ?? null, precioCamioneta: values.precioCamioneta ?? null }) });
       const data = await response.json();
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); }
       if (!response.ok) throw new Error(data.message || 'No se pudo guardar el servicio');
@@ -74,7 +74,7 @@ export default function ServiceSettings({ slug, version = 0, onAdd, showActions 
     <div className="tenant-service-heading"><p>Agregá los trabajos que ofrece tu lubricentro. Se mostrarán en la sección Servicios de tu página pública.</p><Button type="primary" icon={<PlusOutlined />} onClick={onAdd ?? (() => edit(null))} disabled={!onAdd && (loading || Boolean(error))}>Agregar servicio</Button></div>
     {error && <Alert type="error" title={error} showIcon action={<Button onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} />}
     {loading ? <ContentSkeleton variant="history" /> : !error && (services.length ? <div className="tenant-service-list">{services.map((service) => <article key={service.id}>
-      <div><h3><span aria-hidden="true">{service.emoji || '🔧'}</span> {service.nombre}</h3>{service.descripcion && <p>{service.descripcion}</p>}{showActions && <p><strong>Mano de obra: {service.precio != null ? formatPrice(service.precio) : 'Sin precio definido'}</strong></p>}</div>
+      <div><h3><span aria-hidden="true">{service.emoji || '🔧'}</span> {service.nombre}</h3>{service.descripcion && <p>{service.descripcion}</p>}{showActions && <><p><strong>Auto: {service.precio != null ? formatPrice(service.precio) : 'Sin precio definido'}</strong></p><p><strong>Camioneta: {service.precioCamioneta != null ? formatPrice(service.precioCamioneta) : 'Sin precio definido'}</strong></p></>}</div>
       {showActions && <div className="tenant-service-actions"><Button icon={<EditOutlined />} aria-label={`Editar ${service.nombre}`} onClick={() => edit(service)} disabled={deleting !== null}>Editar</Button><Popconfirm title="¿Eliminar este servicio?" description="Dejará de mostrarse en tu página pública." onConfirm={() => remove(service)} okText="Eliminar" cancelText="Cancelar"><Button danger icon={<DeleteOutlined />} loading={deleting === service.id} disabled={deleting !== null} aria-label={`Eliminar ${service.nombre}`}>Eliminar</Button></Popconfirm></div>}
     </article>)}</div> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Todavía no agregaste servicios." />)}
     <Modal className="tenant-service-modal" title={editing ? 'Editar servicio' : 'Agregar servicio'} open={open} onCancel={() => { if (!saving) setOpen(false); }} onOk={() => form.submit()} confirmLoading={saving} okText={editing ? 'Guardar cambios' : 'Agregar servicio'} cancelText="Cancelar" cancelButtonProps={{ disabled: saving }}>
@@ -84,7 +84,8 @@ export default function ServiceSettings({ slug, version = 0, onAdd, showActions 
           <Radio.Group className="tenant-service-emojis" optionType="button" buttonStyle="solid" options={serviceEmojis.map(({ value, label }) => ({ value, label: <span title={label} aria-label={label}>{value}</span> }))} />
         </Form.Item>
         <Form.Item label="Nombre del servicio" name="nombre" rules={[{ required: true, whitespace: true, message: 'Ingresá el nombre del servicio' }, { max: 120 }]}><Input placeholder="Ej. Cambio de aceite y filtros" maxLength={120} /></Form.Item>
-        <Form.Item label="Precio de mano de obra (ARS, opcional)" name="precio" extra="Se completa al seleccionar este servicio en Clientes. Podés cambiar el importe para cada trabajo."><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} placeholder="Sin precio definido" style={{ width: '100%' }} /></Form.Item>
+        <Form.Item label="Mano de obra para auto (ARS)" name="precio" extra="Precio para vehículos de tipo Auto. Los precios anteriores se conservan en este campo."><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} placeholder="Sin precio definido" style={{ width: '100%' }} /></Form.Item>
+        <Form.Item label="Mano de obra para camioneta (ARS)" name="precioCamioneta" extra="Precio para vehículos de tipo Camioneta. Si lo dejás vacío, el importe se deberá completar manualmente."><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} placeholder="Sin precio definido" style={{ width: '100%' }} /></Form.Item>
         <Form.Item label="Descripción (opcional)" name="descripcion" rules={[{ max: 1000 }]}><Input.TextArea rows={4} placeholder="Contá en qué consiste este servicio" maxLength={1000} showCount /></Form.Item>
       </Form>
     </Modal>

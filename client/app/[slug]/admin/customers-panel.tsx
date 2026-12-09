@@ -16,10 +16,10 @@ import CustomerHistoryQR from './customer-history-qr';
 import { CustomerServiceStatus, CustomerWhatsAppButton } from './customer-contact';
 import { lastOilChangeDate, serviceStatus, type ServiceState } from '../../lib/service-reminders';
 import { argentinaToday } from '../../lib/statistics';
-import { serviceLaborTotal, type PricedService } from '../../lib/service-pricing';
+import { serviceLaborTotal, servicePrice, type VehicleKind, type PricedService } from '../../lib/service-pricing';
 
-type Values = { patente?: string; nombre?: string; telefono?: string; marca?: string; modelo?: string; fecha: string; servicios: string[]; cambioAceite?: boolean; garantiaDias?: number | null; productos?: string[]; kilometraje?: number | null; observaciones?: string; monto: string; manoObra?: string | null; metodoPago: PaymentMethod | 'pendiente' };
-type CustomerEditValues = { nombre: string; telefono: string; patente: string; marca: string; modelo: string };
+type Values = { tipoVehiculo?: VehicleKind; patente?: string; nombre?: string; telefono?: string; marca?: string; modelo?: string; fecha: string; servicios: string[]; cambioAceite?: boolean; garantiaDias?: number | null; productos?: string[]; kilometraje?: number | null; observaciones?: string; monto: string; manoObra?: string | null; metodoPago: PaymentMethod | 'pendiente' };
+type CustomerEditValues = { tipoVehiculo?: VehicleKind; nombre: string; telefono: string; patente: string; marca: string; modelo: string };
 export default function CustomersPanel({ slug, nombre, version, catalogVersion = 0, onOpenMenu, onLogout }: { slug: string; nombre: string; version: number; catalogVersion?: number; onOpenMenu: () => void; onLogout: () => void }) {
   const router = useRouter();
   const [form] = Form.useForm<Values>();
@@ -30,6 +30,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   const [customerError, setCustomerError] = useState('');
   const total = Form.useWatch('monto', form);
   const labor = Form.useWatch('manoObra', form);
+  const vehicleKind = Form.useWatch('tipoVehiculo', form);
   const [paymentVisit, setPaymentVisit] = useState<Visit | null>(null);
   const [paymentSaving, setPaymentSaving] = useState(false);
   const [paymentError, setPaymentError] = useState('');
@@ -106,10 +107,10 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     return () => controller.abort();
   }, [slug, catalogVersion]);
 
-  function open(mode: 'register' | 'visit') {
+  function open(mode: 'register' | 'visit', vehicle: Vehicle | null = history) {
     manualTotal.current = false; manualLabor.current = false;
     form.resetFields(); setEditingVisit(null); setFormError(''); setSuccess(''); requestId.current = crypto.randomUUID();
-    form.setFieldsValue({ fecha: today(), productos: [], cambioAceite: false, metodoPago: 'pendiente', ...(mode === 'register' && /^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? { patente: normalizePlate(search) } : {}) });
+    form.setFieldsValue({ tipoVehiculo: mode === 'visit' ? vehicle?.tipoVehiculo ?? undefined : undefined, fecha: today(), productos: [], cambioAceite: false, metodoPago: 'pendiente', ...(mode === 'register' && /^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? { patente: normalizePlate(search) } : {}) });
     setMode(mode);
   }
   function editVisit(visit: Visit) {
@@ -118,9 +119,9 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     form.setFieldsValue({ fecha: visit.fecha, servicios: visit.servicio.split(' · '), productos: visit.productos, kilometraje: visit.kilometraje, observaciones: visit.observaciones, garantiaDias: visit.garantiaDias ?? null, cambioAceite: visit.cambioAceite === true });
     setEditingVisit(visit); setMode('edit');
   }
-  function changeServices(names: string[]) {
+  function changeServices(names: string[], kind: VehicleKind | null = form.getFieldValue('tipoVehiculo') ?? null) {
     if (mode === 'edit' || manualLabor.current) return;
-    const value = serviceLaborTotal(names, serviceCatalog) ?? undefined;
+    const value = serviceLaborTotal(names, serviceCatalog, kind) ?? undefined;
     form.setFieldValue('manoObra', value);
     if (!manualTotal.current) form.setFieldValue('monto', value);
   }
@@ -133,7 +134,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     searchGeneration.current++;
     setHistory({ ...vehicle, visitas: [] }); setSelectedId(vehicle.id);
     setHistoryOpen(false); setDetailError(''); setDetailLoading(false); setNotice('');
-    open('visit');
+    open('visit', vehicle);
   }
   function closeHistory() {
     searchGeneration.current++; setHistoryOpen(false); setSelectedId('');
@@ -170,7 +171,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   }
   const filtered = list.vehiculos.filter((item) => (normalizePlate(item.patente).includes(normalizePlate(search)) || `${item.nombre} ${item.telefono}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es'))) && (serviceFilter === 'todos' || serviceStatus(lastOilChangeDate(item), serviceDay).state === serviceFilter));
   function editCustomer(vehicle: Vehicle) {
-    customerForm.resetFields(); customerForm.setFieldsValue({ nombre: vehicle.nombre, telefono: vehicle.telefono, patente: vehicle.patente, marca: vehicle.marca, modelo: vehicle.modelo });
+    customerForm.resetFields(); customerForm.setFieldsValue({ tipoVehiculo: vehicle.tipoVehiculo ?? undefined, nombre: vehicle.nombre, telefono: vehicle.telefono, patente: vehicle.patente, marca: vehicle.marca, modelo: vehicle.modelo });
     setCustomerError(''); setEditingCustomer(vehicle);
   }
   async function saveCustomer(values: CustomerEditValues) {
@@ -182,7 +183,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); return; }
       if (!response.ok) throw Error(data.message || 'No se pudo guardar el cliente');
       const updated: VehicleHistory = data;
-      setList((current) => ({ clientes: current.clientes.map((item) => item.id === updated.clienteId ? { ...item, nombre: updated.nombre, telefono: updated.telefono } : item), vehiculos: current.vehiculos.map((item) => item.id === updated.id ? { ...item, nombre: updated.nombre, telefono: updated.telefono, patente: updated.patente, marca: updated.marca, modelo: updated.modelo } : item.clienteId === updated.clienteId ? { ...item, nombre: updated.nombre, telefono: updated.telefono } : item) }));
+      setList((current) => ({ clientes: current.clientes.map((item) => item.id === updated.clienteId ? { ...item, nombre: updated.nombre, telefono: updated.telefono } : item), vehiculos: current.vehiculos.map((item) => item.id === updated.id ? { ...item, nombre: updated.nombre, telefono: updated.telefono, patente: updated.patente, marca: updated.marca, modelo: updated.modelo, tipoVehiculo: updated.tipoVehiculo } : item.clienteId === updated.clienteId ? { ...item, nombre: updated.nombre, telefono: updated.telefono } : item) }));
       setHistory((current) => current?.id === updated.id ? updated : current?.clienteId === updated.clienteId ? { ...current, nombre: updated.nombre, telefono: updated.telefono } : current);
       if (updated.patente !== editingCustomer.patente) { setSearch(''); setPage(1); }
       setEditingCustomer(null); setSuccess('Datos del cliente y vehículo actualizados.'); setReload((value) => value + 1);
@@ -210,7 +211,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   const columns: TableProps<Vehicle>['columns'] = [
     { title: 'Cliente', key: 'cliente', width: 180, render: (_, vehicle) => <div className="customer-table-name"><strong>{vehicle.nombre || 'Sin nombre registrado'}</strong>{vehicle.telefono && <span>{vehicle.telefono}</span>}</div> },
     { title: 'Patente', key: 'patente', width: 104, render: (_, vehicle) => <Tag className="customer-plate">{vehicle.patente}</Tag> },
-    { title: 'Vehículo', key: 'vehiculo', width: 160, responsive: ['xl'], render: (_, vehicle) => [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ') || '—' },
+    { title: 'Vehículo', key: 'vehiculo', width: 160, responsive: ['xl'], render: (_, vehicle) => [vehicle.tipoVehiculo === 'auto' ? 'Auto' : vehicle.tipoVehiculo === 'camioneta' ? 'Camioneta' : 'Tipo sin definir', [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ')].filter(Boolean).join(' · ') },
     { title: 'Servicios', dataIndex: 'totalVisitas', key: 'atenciones', responsive: ['lg'], width: 110, render: (value?: number) => value ?? 0 },
     { title: 'Última visita', dataIndex: 'ultimaVisita', key: 'ultimaVisita', responsive: ['lg'], width: 140, render: (value?: string) => value ? visitDate(value) : '—' },
     { title: 'Estado del cambio de aceite', key: 'estadoServicio', width: 180, render: (_, vehicle) => <CustomerServiceStatus vehicle={vehicle} referenceDay={serviceDay} /> },
@@ -245,8 +246,9 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
           </section>
         </>}
         <section className="customer-form-section"><div className="customer-form-section-heading"><ToolOutlined /><div><h3>Trabajo realizado</h3><p>Indicá el servicio, los productos y los detalles del servicio.</p></div></div>
+        {mode !== 'edit' && <Form.Item name="tipoVehiculo" label="Tipo de vehículo" extra="Se guarda en el vehículo y determina el precio de mano de obra." rules={[{ required: true, message: 'Elegí Auto o Camioneta' }]}><Select placeholder="Elegí Auto o Camioneta" options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} onChange={(kind: VehicleKind) => changeServices(form.getFieldValue('servicios') ?? [], kind)} /></Form.Item>}
         <div className="customer-form-grid"><Form.Item name="fecha" label="Fecha" rules={[{ required: true, message: 'Elegí la fecha' }]}><Input type="date" /></Form.Item><Form.Item name="kilometraje" label="Kilometraje (opcional)"><InputNumber min={0} max={10000000} precision={0} suffix="km" style={{ width: '100%' }} /></Form.Item></div>
-        <Form.Item name="servicios" label="Servicios realizados" extra="Seleccioná varios servicios del catálogo o escribí uno y presioná Enter. Podés combinar ambas opciones." rules={[{ required: true, type: 'array', min: 1, max: 12, message: 'Agregá entre 1 y 12 servicios' }, { validator: (_, values: string[] | undefined) => !values || values.every((value) => value.trim().length > 0 && value.length <= 120) ? Promise.resolve() : Promise.reject(new Error('Cada servicio debe tener entre 1 y 120 caracteres')) }]}><Select mode="tags" options={serviceOptions.map((option) => { const price = serviceCatalog.find((service) => service.nombre === option.value)?.precio; return { ...option, label: price != null ? `${option.value} · ${formatPrice(price)}` : option.value }; })} optionLabelProp="value" onChange={changeServices} maxCount={12} tokenSeparators={[';']} filterOption={(input, option) => String(option?.value).toLocaleLowerCase('es').includes(input.toLocaleLowerCase('es'))} placeholder="Seleccioná o escribí los servicios realizados" /></Form.Item>
+        <Form.Item name="servicios" label="Servicios realizados" extra="Seleccioná varios servicios del catálogo o escribí uno y presioná Enter. Podés combinar ambas opciones." rules={[{ required: true, type: 'array', min: 1, max: 12, message: 'Agregá entre 1 y 12 servicios' }, { validator: (_, values: string[] | undefined) => !values || values.every((value) => value.trim().length > 0 && value.length <= 120) ? Promise.resolve() : Promise.reject(new Error('Cada servicio debe tener entre 1 y 120 caracteres')) }]}><Select mode="tags" options={serviceOptions.map((option) => { const price = servicePrice(serviceCatalog.find((service) => service.nombre === option.value), vehicleKind ?? null); return { ...option, label: price != null ? `${option.value} · ${formatPrice(price)}` : option.value }; })} optionLabelProp="value" onChange={(names) => changeServices(names)} maxCount={12} tokenSeparators={[';']} filterOption={(input, option) => String(option?.value).toLocaleLowerCase('es').includes(input.toLocaleLowerCase('es'))} placeholder="Seleccioná o escribí los servicios realizados" /></Form.Item>
         <Form.Item name="cambioAceite" valuePropName="checked" extra="Marcá esta opción para calcular el próximo cambio de aceite a los seis meses de este servicio."><Checkbox>Incluye cambio de aceite</Checkbox></Form.Item>
         <Form.Item name="garantiaDias" label="Garantía (opcional)" extra="Ingresá los días de garantía desde la fecha del servicio. Dejalo vacío si no ofrecés garantía." rules={[{ type: 'integer', min: 1, max: 3650, message: 'Ingresá entre 1 y 3650 días enteros' }]}><InputNumber min={1} max={3650} precision={0} suffix="días" placeholder="Ej. 30" style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="productos" label="Productos utilizados" extra="Elegí del catálogo o escribí el nombre y presioná Enter. Dejalo vacío si no se utilizaron productos." rules={[{ type: 'array', max: 12, message: 'Podés agregar hasta 12 productos' }]}><Select mode="tags" options={productOptions} tokenSeparators={[';']} placeholder="Ej. Aceite 10W-40, filtro de aceite" /></Form.Item>
@@ -268,6 +270,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
       <Form name="customer-edit" form={customerForm} layout="vertical" requiredMark={false} disabled={customerSaving} onFinish={saveCustomer}>
         <Form.Item name="nombre" label="Nombre y apellido (opcional)" rules={[{ max: 120, message: 'Usá hasta 120 caracteres' }]}><Input maxLength={120} autoComplete="name" placeholder="Ej. Juan Pérez" /></Form.Item>
         <Form.Item name="telefono" label="Teléfono (opcional)" rules={[{ max: 40, message: 'Usá hasta 40 caracteres' }]}><Input maxLength={40} autoComplete="tel" /></Form.Item>
+        <Form.Item name="tipoVehiculo" label="Tipo de vehículo" rules={[{ required: true, message: 'Elegí Auto o Camioneta' }]}><Select placeholder="Elegí Auto o Camioneta" options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} /></Form.Item>
         <Form.Item name="patente" label="Patente" normalize={normalizePlate} rules={[{ required: true, pattern: /^[A-Z0-9]{5,10}$/, message: 'Ingresá una patente válida: ABC123 o AB123CD' }]}><Input maxLength={10} autoCapitalize="characters" /></Form.Item>
         <div className="customer-form-grid"><Form.Item name="marca" label="Marca del vehículo (opcional)" rules={[{ max: 80 }]}><Input maxLength={80} placeholder="Ej. Ford" /></Form.Item><Form.Item name="modelo" label="Modelo del vehículo (opcional)" rules={[{ max: 80 }]}><Input maxLength={80} placeholder="Ej. Fiesta" /></Form.Item></div>
         <p className="customer-form-hint">Si cambiás la patente, volvé a imprimir el QR: el enlace anterior con la patente vieja dejará de funcionar.</p>

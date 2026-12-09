@@ -1,5 +1,5 @@
 export type Customer = { id: string; nombre: string; telefono: string };
-export type Vehicle = { id: string; patente: string; marca: string; modelo: string; clienteId: string; nombre: string; telefono: string; totalVisitas?: number; ultimaVisita?: string | null; ultimoCambioAceite?: string | null };
+export type Vehicle = { id: string; patente: string; marca: string; modelo: string; tipoVehiculo?: 'auto' | 'camioneta' | null; clienteId: string; nombre: string; telefono: string; totalVisitas?: number; ultimaVisita?: string | null; ultimoCambioAceite?: string | null };
 export type PaymentMethod = 'efectivo' | 'transferencia' | 'debito' | 'credito' | 'mercado_pago' | 'otro';
 export const paymentMethods: { value: PaymentMethod; label: string }[] = [{ value: 'efectivo', label: 'Efectivo' }, { value: 'transferencia', label: 'Transferencia' }, { value: 'debito', label: 'Tarjeta de débito' }, { value: 'credito', label: 'Tarjeta de crédito' }, { value: 'mercado_pago', label: 'Mercado Pago' }, { value: 'otro', label: 'Otro' }];
 export const paymentLabel = (method: PaymentMethod) => paymentMethods.find((item) => item.value === method)?.label || method;

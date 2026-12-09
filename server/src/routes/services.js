@@ -12,8 +12,8 @@ router.get('/', async (req, res) => {
 });
 
 async function save(req, res) {
-  const { nombre, descripcion = '', emoji, precio } = req.body || {};
-  if (precio !== undefined && precio !== null && !((typeof precio === 'string' || typeof precio === 'number') && /^\d{1,10}(\.\d{1,2})?$/.test(String(precio)))) return res.status(400).json({ message: 'Ingresá un precio de mano de obra entre 0 y 9999999999.99, con hasta dos decimales, o dejalo vacío' });
+  const { nombre, descripcion = '', emoji, precio, precioCamioneta } = req.body || {};
+  for (const value of [precio, precioCamioneta]) if (value !== undefined && value !== null && !((typeof value === 'string' || typeof value === 'number') && /^\d{1,10}(\.\d{1,2})?$/.test(String(value)))) return res.status(400).json({ message: 'Ingresá precios de mano de obra entre 0 y 9999999999.99, con hasta dos decimales, o dejalos vacíos' });
   if (typeof nombre !== 'string' || !nombre.trim() || nombre.length > 120 || typeof descripcion !== 'string' || descripcion.length > 1000) {
     return res.status(400).json({ message: 'Ingresá un nombre de hasta 120 caracteres y una descripción de hasta 1000' });
   }
@@ -22,6 +22,7 @@ async function save(req, res) {
   try {
     const data = { nombre: nombre.trim(), descripcion: descripcion.trim() };
     if (precio !== undefined) data.precio = precio === null ? null : String(precio);
+    if (precioCamioneta !== undefined) data.precioCamioneta = precioCamioneta === null ? null : String(precioCamioneta);
     if (emoji !== undefined) data.emoji = emoji;
     else if (!req.params.id) data.emoji = '🔧';
     const record = req.params.id ? await store.updateService(req.tenant, req.params.id, data) : await store.createService(req.tenant, data);
