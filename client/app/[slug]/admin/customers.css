@@ -9,6 +9,8 @@
 .customers-list .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; }
 .customers-list .ant-card-extra { margin-inline-start: 0; color: #718096; font-size: 12px; }
 .customers-list .ant-table { font-family: var(--font-geist-sans), Arial, sans-serif; }
+.tenant-customers-page .customers-list .ant-table-thead > tr > th { background: #155fa0; color: #fff; border-bottom-color: #155fa0; }
+.tenant-customers-page .customers-list .ant-table-thead > tr > th::before { background-color: rgb(255 255 255 / 25%); }
 .customers-list .ant-table-tbody > tr { cursor: pointer; }
 .customers-list .ant-table-cell { overflow-wrap: anywhere; }
 .customers-list .ant-table-cell:last-child { padding-inline: 8px; }
@@ -19,7 +21,7 @@
 .customer-table-name span { color: #718096; font-size: 12px; }
 .customer-table-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 8px; white-space: nowrap; }
 .customer-table-actions > * { min-width: 0; width: 100%; }
-.tenant-customers-page .customer-table-actions .ant-btn { max-width: 100%; padding-inline: 8px; font-size: 12px; gap: 6px; }
+.tenant-customers-page .customer-table-actions .ant-btn { height: 32px; min-height: 32px; max-width: 100%; padding: 0 8px; border-width: 1px; border-radius: 6px; font-size: 12px; line-height: 1; gap: 6px; box-shadow: none; }
 .tenant-customers-page .customer-table-actions .customer-add-service-button { min-height: 32px; padding-inline: 8px; gap: 4px; white-space: nowrap; }
 .customer-edit-modal .ant-alert { margin-bottom: 18px; }
 .customer-service-status { display: grid; justify-items: start; gap: 5px; margin-top: 5px; }
