@@ -28,6 +28,8 @@ ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS mano_obra NUMERIC(12
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS metodo_pago VARCHAR(32) CHECK (metodo_pago IS NULL OR (metodo_pago IN ('efectivo','transferencia','debito','credito','mercado_pago','otro') AND monto IS NOT NULL));
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS history_token VARCHAR(64);
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS tipo_vehiculo TEXT CHECK (tipo_vehiculo IN ('auto','camioneta'));
+ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS registro_solicitud_id UUID;
+CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_vehiculos_registro_solicitud_unique ON lubricentro_vehiculos(lubricentro_id,registro_solicitud_id) WHERE registro_solicitud_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_vehiculos_history_token_unique ON lubricentro_vehiculos(history_token) WHERE history_token IS NOT NULL;
 `;
 
@@ -125,6 +127,11 @@ function methods({ database, transaction }) {
     async registerCustomerVehicle(account, data) {
       return transaction(async (client) => {
         await authorized(client, account);
+        const registration = (await client.query('SELECT id,patente FROM lubricentro_vehiculos WHERE lubricentro_id=$1 AND registro_solicitud_id=$2', [account.id, data.solicitudId])).rows[0];
+        if (registration) {
+          if (registration.patente !== data.patente) throw fail(409, 'La solicitud ya corresponde a otro vehículo');
+          return detail(client, account.id, registration.id);
+        }
         const previous = (await client.query(`SELECT vehiculo_id FROM lubricentro_atenciones WHERE lubricentro_id=$1 AND solicitud_id=$2`, [account.id, data.solicitudId])).rows[0];
         if (previous) {
           const vehicle = await detail(client, account.id, previous.vehiculo_id);
@@ -140,8 +147,8 @@ function methods({ database, transaction }) {
           await client.query(`INSERT INTO lubricentro_clientes (id,lubricentro_id,nombre,telefono) VALUES ($1,$2,$3,$4)`, [customerId, account.id, data.nombre, data.telefono]);
         }
         const id = randomUUID();
-        await client.query(`INSERT INTO lubricentro_vehiculos (id,lubricentro_id,cliente_id,patente,marca,modelo,tipo_vehiculo) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [id, account.id, customerId, data.patente, data.marca, data.modelo, data.tipoVehiculo ?? null]);
-        await append(client, account, id, data);
+        await client.query(`INSERT INTO lubricentro_vehiculos (id,lubricentro_id,cliente_id,patente,marca,modelo,tipo_vehiculo,registro_solicitud_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [id, account.id, customerId, data.patente, data.marca, data.modelo, data.tipoVehiculo ?? null, data.solicitudId]);
+        if (data.registrarServicio !== false) await append(client, account, id, data);
         return detail(client, account.id, id);
       });
     },

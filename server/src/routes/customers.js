@@ -71,7 +71,10 @@ router.patch('/vehicles/:id', async (req, res) => {
 });
 router.post('/', async (req, res) => {
   try {
-    const body = req.body || {}; const data = visit(body); const patente = plate(body.patente);
+    const body = req.body || {}; const patente = plate(body.patente);
+    const registrarServicio = body.registrarServicio === undefined ? true : body.registrarServicio;
+    if (typeof registrarServicio !== 'boolean' || !validId(body.solicitudId) || (body.tipoVehiculo !== undefined && !['auto', 'camioneta'].includes(body.tipoVehiculo))) return res.status(400).json({ message: 'Revisá los datos del registro y el tipo de vehículo' });
+    const data = registrarServicio ? visit(body) : { solicitudId: body.solicitudId, tipoVehiculo: body.tipoVehiculo, registrarServicio: false };
     const { clienteId, nombre = '', telefono = '', marca = '', modelo = '' } = body;
     if (!patente || !text(nombre, 120) || (clienteId && !validId(clienteId)) || !text(telefono, 40) || !text(marca, 80) || !text(modelo, 80)) return res.status(400).json({ message: 'Completá la patente y el cliente con datos válidos' });
     const record = await store.registerCustomerVehicle(req.tenant, { ...data, patente, clienteId: clienteId || null, nombre: nombre.trim(), telefono: telefono.trim(), marca: marca.trim(), modelo: modelo.trim() });

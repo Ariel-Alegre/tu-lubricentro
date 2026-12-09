@@ -51,6 +51,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   const [success, setSuccess] = useState('');
   const [reload, setReload] = useState(0);
   const [page, setPage] = useState(1);
+  const [includeService, setIncludeService] = useState(false);
   const [mode, setMode] = useState<'register' | 'visit' | 'edit' | null>(null);
   const [saving, setSaving] = useState(false);
   const [editingVisit, setEditingVisit] = useState<Visit | null>(null);
@@ -108,7 +109,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   }, [slug, catalogVersion]);
 
   function open(mode: 'register' | 'visit', vehicle: Vehicle | null = history) {
-    manualTotal.current = false; manualLabor.current = false;
+    manualTotal.current = false; manualLabor.current = false; setIncludeService(false);
     form.resetFields(); setEditingVisit(null); setFormError(''); setSuccess(''); requestId.current = crypto.randomUUID();
     form.setFieldsValue({ tipoVehiculo: mode === 'visit' ? vehicle?.tipoVehiculo ?? undefined : undefined, fecha: today(), productos: [], cambioAceite: false, metodoPago: 'pendiente', ...(mode === 'register' && /^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? { patente: normalizePlate(search) } : {}) });
     setMode(mode);
@@ -149,7 +150,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
       if (generation !== searchGeneration.current) return;
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
       const data = await response.json();
-      if (response.status === 404) { setNotice('Esta patente todavía no está registrada en tu lubricentro. Registrá el cliente, el vehículo y su primer servicio.'); return; }
+      if (response.status === 404) { setNotice('Esta patente todavía no está registrada en tu lubricentro. Registrá al cliente y su vehículo. Podés agregar el primer servicio ahora o más adelante.'); return; }
       if (!response.ok) throw new Error(data.message);
       setHistory(data); setSelectedId(data.id); setDetailError(''); setHistoryOpen(true);
     } catch (cause) { if (generation === searchGeneration.current) setError(cause instanceof Error ? cause.message : 'No se pudo buscar'); }
@@ -160,12 +161,12 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     setSaving(true); setFormError('');
     try {
       const response = await fetch(mode === 'edit' ? `${base}/vehicles/${selectedId}/visits/${editingVisit!.id}` : mode === 'visit' ? `${base}/vehicles/${selectedId}/visits` : base, {
-        method: mode === 'edit' ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, metodoPago: values.metodoPago === 'pendiente' ? null : values.metodoPago, kilometraje: values.kilometraje ?? null, solicitudId: requestId.current }),
+        method: mode === 'edit' ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...values, ...(mode === 'register' ? { registrarServicio: includeService } : {}), metodoPago: values.metodoPago === 'pendiente' ? null : values.metodoPago, kilometraje: values.kilometraje ?? null, solicitudId: requestId.current }),
       });
       const data = await response.json();
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); }
       if (!response.ok) throw new Error(data.message || 'No se pudo guardar el servicio');
-      setHistory(data); setSelectedId(data.id); setHistoryOpen(true); setDetailError(''); setPage(1); if (mode === 'register') setSearch(''); setNotice(''); setSuccess(mode === 'register' ? 'Cliente, vehículo y primer servicio registrados.' : mode === 'edit' ? 'Servicio actualizado.' : 'Nuevo servicio agregado al historial.'); setMode(null); setReload((value) => value + 1);
+      setHistory(data); setSelectedId(data.id); setHistoryOpen(true); setDetailError(''); setPage(1); if (mode === 'register') setSearch(''); setNotice(''); setSuccess(mode === 'register' ? includeService ? 'Cliente, vehículo y primer servicio registrados.' : 'Cliente y vehículo registrados sin servicios.' : mode === 'edit' ? 'Servicio actualizado.' : 'Nuevo servicio agregado al historial.'); setMode(null); setReload((value) => value + 1);
     } catch (cause) { setFormError(cause instanceof Error ? cause.message : 'No se pudo guardar'); }
     finally { setSaving(false); }
   }
@@ -233,7 +234,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
       {detailError && <Alert type="error" showIcon title={detailError} action={<Button onClick={() => { setDetailLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} />}
       {detailLoading ? <ContentSkeleton variant="history" /> : history ? <CustomerHistory history={history} businessName={nombre} slug={slug} referenceDay={serviceDay} onAdd={() => open('visit')} onCharge={charge} onShare={() => setShareOpen(true)} onEdit={() => editCustomer(history)} onEditVisit={editVisit} /> : !detailError && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Este vehículo todavía no tiene servicios registrados." />}
     </Modal>
-    <Modal className="customer-modal" title={<div className="customer-form-title"><span>{mode === 'register' ? <CarOutlined /> : <ToolOutlined />}</span><div><strong>{mode === 'register' ? 'Registrar vehículo y primer servicio' : `${mode === 'edit' ? 'Editar servicio' : 'Nuevo servicio'} · ${history?.patente ?? ''}`}</strong><small>{mode === 'register' ? 'Cargá los datos una vez y seguí cada visita por patente.' : mode === 'edit' ? 'Corregí los datos del servicio registrado.' : 'Agregá un nuevo trabajo al historial del vehículo.'}</small></div></div>} open={mode !== null} centered width={760} onCancel={() => { if (!saving) setMode(null); }} onOk={() => form.submit()} okText={mode === 'register' ? 'Registrar primer servicio' : mode === 'edit' ? 'Guardar cambios' : 'Guardar servicio'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} footer={(_, { OkBtn, CancelBtn }) => <div className="customer-form-footer"><div><span>{mode === 'edit' ? 'Historial del vehículo' : 'Total del servicio'}</span><strong>{mode === 'edit' ? history?.patente : total != null && total !== '' ? formatPrice(String(total)) : 'Ingresá el monto'}</strong></div><div className="customer-form-footer-actions"><CancelBtn /><OkBtn /></div></div>} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { padding: '20px 24px', maxHeight: 'min(65dvh, calc(100dvh - 280px), 680px)', overflowY: 'auto', background: '#f6f8fb' }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
+    <Modal className="customer-modal" title={<div className="customer-form-title"><span>{mode === 'register' ? <CarOutlined /> : <ToolOutlined />}</span><div><strong>{mode === 'register' ? 'Registrar cliente y vehículo' : `${mode === 'edit' ? 'Editar servicio' : 'Nuevo servicio'} · ${history?.patente ?? ''}`}</strong><small>{mode === 'register' ? 'Cargá los datos una vez y seguí cada visita por patente.' : mode === 'edit' ? 'Corregí los datos del servicio registrado.' : 'Agregá un nuevo trabajo al historial del vehículo.'}</small></div></div>} open={mode !== null} centered width={760} onCancel={() => { if (!saving) setMode(null); }} onOk={() => form.submit()} okText={mode === 'register' ? includeService ? 'Registrar con primer servicio' : 'Registrar cliente' : mode === 'edit' ? 'Guardar cambios' : 'Guardar servicio'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} footer={(_, { OkBtn, CancelBtn }) => <div className="customer-form-footer"><div><span>{mode === 'edit' || (mode === 'register' && !includeService) ? 'Historial del vehículo' : 'Total del servicio'}</span><strong>{mode === 'edit' ? history?.patente : mode === 'register' && !includeService ? 'Sin servicios registrados' : total != null && total !== '' ? formatPrice(String(total)) : 'Ingresá el monto'}</strong></div><div className="customer-form-footer-actions"><CancelBtn /><OkBtn /></div></div>} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { padding: '20px 24px', maxHeight: 'min(65dvh, calc(100dvh - 280px), 680px)', overflowY: 'auto', background: '#f6f8fb' }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
       {formError && <Alert type="error" showIcon title={formError} />}
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} disabled={saving} scrollToFirstError={{ focus: true }}>
         {mode === 'register' && <>
@@ -241,12 +242,15 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
           <div className="customer-form-grid"><Form.Item name="nombre" label="Nombre y apellido (opcional)" rules={[{ max: 120 }]}><Input maxLength={120} autoComplete="name" placeholder="Podés completarlo después" /></Form.Item><Form.Item name="telefono" label="Teléfono (opcional)" rules={[{ max: 40 }]}><Input maxLength={40} /></Form.Item></div>
           </section>
           <section className="customer-form-section"><div className="customer-form-section-heading"><CarOutlined /><div><h3>Datos del vehículo</h3><p>La patente te permitirá encontrar sus próximas visitas.</p></div></div>
+          <Form.Item name="tipoVehiculo" label="Tipo de vehículo" rules={[{ required: true, message: 'Elegí Auto o Camioneta' }]}><Select placeholder="Elegí Auto o Camioneta" options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} onChange={(kind: VehicleKind) => changeServices(form.getFieldValue('servicios') ?? [], kind)} /></Form.Item>
           <Form.Item name="patente" label="Patente" normalize={normalizePlate} rules={[{ required: true, pattern: /^[A-Z0-9]{5,10}$/, message: 'Ingresá una patente válida: ABC123 o AB123CD' }]}><Input maxLength={10} placeholder="AB123CD" autoCapitalize="characters" /></Form.Item>
           <div className="customer-form-grid"><Form.Item name="marca" label="Marca (opcional)"><Input maxLength={80} placeholder="Ej. Ford" /></Form.Item><Form.Item name="modelo" label="Modelo (opcional)"><Input maxLength={80} placeholder="Ej. Fiesta" /></Form.Item></div>
           </section>
         </>}
+        {mode === 'register' && <section className="customer-form-section"><Checkbox checked={includeService} onChange={(event) => setIncludeService(event.target.checked)}>Agregar el primer servicio ahora</Checkbox><p className="customer-form-hint">Si solo querés registrar al cliente y su vehículo, dejá esta opción desmarcada. No se registrará ningún servicio ni cobro.</p></section>}
+        {(mode !== 'register' || includeService) && <>
         <section className="customer-form-section"><div className="customer-form-section-heading"><ToolOutlined /><div><h3>Trabajo realizado</h3><p>Indicá el servicio, los productos y los detalles del servicio.</p></div></div>
-        {mode !== 'edit' && <Form.Item name="tipoVehiculo" label="Tipo de vehículo" extra="Se guarda en el vehículo y determina el precio de mano de obra." rules={[{ required: true, message: 'Elegí Auto o Camioneta' }]}><Select placeholder="Elegí Auto o Camioneta" options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} onChange={(kind: VehicleKind) => changeServices(form.getFieldValue('servicios') ?? [], kind)} /></Form.Item>}
+        {mode === 'visit' && <Form.Item name="tipoVehiculo" label="Tipo de vehículo" extra="Se guarda en el vehículo y determina el precio de mano de obra." rules={[{ required: true, message: 'Elegí Auto o Camioneta' }]}><Select placeholder="Elegí Auto o Camioneta" options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} onChange={(kind: VehicleKind) => changeServices(form.getFieldValue('servicios') ?? [], kind)} /></Form.Item>}
         <div className="customer-form-grid"><Form.Item name="fecha" label="Fecha" rules={[{ required: true, message: 'Elegí la fecha' }]}><Input type="date" /></Form.Item><Form.Item name="kilometraje" label="Kilometraje (opcional)"><InputNumber min={0} max={10000000} precision={0} suffix="km" style={{ width: '100%' }} /></Form.Item></div>
         <Form.Item name="servicios" label="Servicios realizados" extra="Seleccioná varios servicios del catálogo o escribí uno y presioná Enter. Podés combinar ambas opciones." rules={[{ required: true, type: 'array', min: 1, max: 12, message: 'Agregá entre 1 y 12 servicios' }, { validator: (_, values: string[] | undefined) => !values || values.every((value) => value.trim().length > 0 && value.length <= 120) ? Promise.resolve() : Promise.reject(new Error('Cada servicio debe tener entre 1 y 120 caracteres')) }]}><Select mode="tags" options={serviceOptions.map((option) => { const price = servicePrice(serviceCatalog.find((service) => service.nombre === option.value), vehicleKind ?? null); return { ...option, label: price != null ? `${option.value} · ${formatPrice(price)}` : option.value }; })} optionLabelProp="value" onChange={(names) => changeServices(names)} maxCount={12} tokenSeparators={[';']} filterOption={(input, option) => String(option?.value).toLocaleLowerCase('es').includes(input.toLocaleLowerCase('es'))} placeholder="Seleccioná o escribí los servicios realizados" /></Form.Item>
         <Form.Item name="cambioAceite" valuePropName="checked" extra="Marcá esta opción para calcular el próximo cambio de aceite a los seis meses de este servicio."><Checkbox>Incluye cambio de aceite</Checkbox></Form.Item>
@@ -262,6 +266,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
         </div>
         <div className="customer-charge-preview"><small>{total != null && labor != null && Number(total) >= Number(labor) ? `Mano de obra: ${formatPrice(String(labor))} · Productos: ${formatPrice((Number(total) - Number(labor)).toFixed(2))}. ` : ''}Si elegís un método de pago, se registra como pagado.</small></div>
         </section>}
+        </>}
       </Form>
     </Modal>
     <Modal className="customer-edit-modal" title={<span><EditOutlined /> Editar cliente y vehículo</span>} open={Boolean(editingCustomer)} onCancel={() => { if (!customerSaving) setEditingCustomer(null); }} onOk={() => customerForm.submit()} okText="Guardar cambios" cancelText="Cancelar" confirmLoading={customerSaving} cancelButtonProps={{ disabled: customerSaving }} width={560}>
