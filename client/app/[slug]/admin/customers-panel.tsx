@@ -7,7 +7,7 @@ import { CarOutlined, EditOutlined, HistoryOutlined, LogoutOutlined, MenuOutline
 import Image from 'next/image';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { useRouter } from '../../lib/static-navigation';
-import { normalizePlate, today, visitDate, paymentMethods, type PaymentMethod, type Visit, type CustomerList, type Vehicle, type VehicleHistory } from '../../lib/customers';
+import { normalizePlate, today, visitDate, amountInCents, paymentMethods, type PaymentMethod, type Visit, type CustomerList, type Vehicle, type VehicleHistory } from '../../lib/customers';
 import { formatPrice } from '../../lib/products';
 import './products.css';
 import './customers.css';
@@ -58,7 +58,6 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   const [serviceOptions, setServiceOptions] = useState<{ value: string }[]>([]);
   const [serviceCatalog, setServiceCatalog] = useState<PricedService[]>([]);
   const manualTotal = useRef(false);
-  const manualLabor = useRef(false);
   const [productOptions, setProductOptions] = useState<{ value: string }[]>([]);
   const requestId = useRef('');
   const searchGeneration = useRef(0);
@@ -109,22 +108,27 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   }, [slug, catalogVersion]);
 
   function open(mode: 'register' | 'visit', vehicle: Vehicle | null = history, withService = true) {
-    manualTotal.current = false; manualLabor.current = false; setIncludeService(withService);
+    manualTotal.current = false; setIncludeService(withService);
     form.resetFields(); setEditingVisit(null); setFormError(''); setSuccess(''); requestId.current = crypto.randomUUID();
     form.setFieldsValue({ tipoVehiculo: mode === 'visit' ? vehicle?.tipoVehiculo ?? undefined : undefined, fecha: today(), productos: [], cambioAceite: false, metodoPago: 'pendiente', ...(mode === 'register' && /^[A-Z0-9]{5,10}$/.test(normalizePlate(search)) ? { patente: normalizePlate(search) } : {}) });
     setMode(mode);
   }
   function editVisit(visit: Visit) {
-    manualTotal.current = true; manualLabor.current = true;
+    manualTotal.current = false;
     form.resetFields(); setFormError(''); setSuccess('');
     form.setFieldsValue({ monto: visit.monto ?? undefined, manoObra: visit.manoObra ?? null, metodoPago: visit.metodoPago ?? 'pendiente', tipoVehiculo: history?.tipoVehiculo ?? undefined, fecha: visit.fecha, servicios: visit.servicio.split(' · '), productos: visit.productos, kilometraje: visit.kilometraje, observaciones: visit.observaciones, garantiaDias: visit.garantiaDias ?? null, cambioAceite: visit.cambioAceite === true });
     setEditingVisit(visit); setMode('edit');
   }
   function changeServices(names: string[], kind: VehicleKind | null = form.getFieldValue('tipoVehiculo') ?? null) {
-    if (mode === 'edit' || manualLabor.current) return;
+    manualTotal.current = false;
     const value = serviceLaborTotal(names, serviceCatalog, kind) ?? undefined;
+    applyLabor(value);
+  }
+  function applyLabor(value: string | null | undefined, previousLabor = form.getFieldValue('manoObra'), previousTotal = form.getFieldValue('monto')) {
+    const products = previousLabor != null && previousTotal != null
+      ? Math.max(0, amountInCents(String(previousTotal)) - amountInCents(String(previousLabor))) : 0;
     form.setFieldValue('manoObra', value);
-    if (!manualTotal.current) form.setFieldValue('monto', value);
+    if (!manualTotal.current) form.setFieldValue('monto', value == null ? undefined : ((amountInCents(value) + products) / 100).toFixed(2));
   }
   function viewHistory(id: string) {
     searchGeneration.current++; setDetailError(''); setDetailLoading(true);
@@ -249,7 +253,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
         </>}
         {(mode !== 'register' || includeService) && <>
         <section className="customer-form-section"><div className="customer-form-section-heading"><ToolOutlined /><div><h3>Trabajo realizado</h3><p>Indicá el servicio, los productos y los detalles del servicio.</p></div></div>
-        {mode === 'visit' && <Form.Item name="tipoVehiculo" label="Tipo de vehículo" extra="Se guarda en el vehículo y determina el precio de mano de obra." rules={[{ required: true, message: 'Elegí Auto o Camioneta' }]}><Select placeholder="Elegí Auto o Camioneta" options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} onChange={(kind: VehicleKind) => changeServices(form.getFieldValue('servicios') ?? [], kind)} /></Form.Item>}
+        {(mode === 'visit' || mode === 'edit') && <Form.Item name="tipoVehiculo" label="Tipo de vehículo" extra="Se guarda en el vehículo y determina el precio de mano de obra." rules={[{ required: true, message: 'Elegí Auto o Camioneta' }]}><Select placeholder="Elegí Auto o Camioneta" options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} onChange={(kind: VehicleKind) => changeServices(form.getFieldValue('servicios') ?? [], kind)} /></Form.Item>}
         <div className="customer-form-grid"><Form.Item name="fecha" label="Fecha" rules={[{ required: true, message: 'Elegí la fecha' }]}><Input type="date" /></Form.Item><Form.Item name="kilometraje" label="Kilometraje (opcional)"><InputNumber min={0} max={10000000} precision={0} suffix="km" style={{ width: '100%' }} /></Form.Item></div>
         <Form.Item name="servicios" label="Servicios realizados" extra="Seleccioná varios servicios del catálogo o escribí uno y presioná Enter. Podés combinar ambas opciones." rules={[{ required: true, type: 'array', min: 1, max: 12, message: 'Agregá entre 1 y 12 servicios' }, { validator: (_, values: string[] | undefined) => !values || values.every((value) => value.trim().length > 0 && value.length <= 120) ? Promise.resolve() : Promise.reject(new Error('Cada servicio debe tener entre 1 y 120 caracteres')) }]}><Select mode="tags" options={serviceOptions.map((option) => { const price = servicePrice(serviceCatalog.find((service) => service.nombre === option.value), vehicleKind ?? null); return { ...option, label: price != null ? `${option.value} · ${formatPrice(price)}` : option.value }; })} optionLabelProp="value" onChange={(names) => changeServices(names)} maxCount={12} tokenSeparators={[';']} filterOption={(input, option) => String(option?.value).toLocaleLowerCase('es').includes(input.toLocaleLowerCase('es'))} placeholder="Seleccioná o escribí los servicios realizados" /></Form.Item>
         <Form.Item name="cambioAceite" valuePropName="checked" extra="Marcá esta opción para calcular el próximo cambio de aceite a los seis meses de este servicio."><Checkbox>Incluye cambio de aceite</Checkbox></Form.Item>
@@ -259,7 +263,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
         </section>
         <section className="customer-form-section customer-form-billing"><div className="customer-form-section-heading"><WalletOutlined /><div><h3>Cobro del servicio</h3><p>Revisá la mano de obra, el total y el estado de pago. Los cambios se reflejan en las estadísticas.</p></div></div>
         <div className="customer-form-grid">
-          <Form.Item name="manoObra" label="Mano de obra (ARS)" extra={mode === 'edit' ? 'Importe guardado para este trabajo. Si el registro anterior no tiene desglose, podés completarlo o dejarlo vacío.' : 'Suma de los servicios seleccionados. Podés modificarla; si solo cobrás productos, ingresá 0.'} rules={[{ required: mode !== 'edit', message: 'Ingresá la mano de obra o 0 si no corresponde' }]}><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} onChange={(value) => { manualLabor.current = true; if (!manualTotal.current) form.setFieldValue('monto', value); }} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="manoObra" label="Mano de obra (ARS)" extra={mode === 'edit' ? 'Al cambiar los servicios se recalcula la mano de obra y se conserva el importe de productos si ya estaba desglosado. También podés escribir el precio manualmente.' : 'Al agregar o quitar servicios se recalculan la mano de obra y el total. Podés ajustar el precio después; si solo cobrás productos, ingresá 0.'} rules={[{ required: mode !== 'edit', message: 'Ingresá la mano de obra o 0 si no corresponde' }]}><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} onChange={(value) => applyLabor(value, labor, total)} style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="monto" label="Monto total a cobrar (ARS)" extra="Incluí la mano de obra y los productos. La diferencia con la mano de obra se registra como productos." dependencies={['manoObra']} rules={[{ required: mode !== 'edit' || editingVisit?.monto != null || (labor != null && labor !== ''), message: 'Ingresá el total del servicio' }, { validator: (_, value) => value == null || labor == null || Number(value) >= Number(labor) ? Promise.resolve() : Promise.reject(new Error('El total no puede ser menor que la mano de obra')) }]}><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} placeholder="0.00" onChange={() => { manualTotal.current = true; }} style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="metodoPago" label="Estado y método de pago" rules={[{ required: true, message: 'Elegí cómo se paga' }]}><Select disabled={saving || total == null || total === ''} options={[{ value: 'pendiente', label: 'Pendiente de pago' }, ...paymentMethods]} /></Form.Item>
         </div>
