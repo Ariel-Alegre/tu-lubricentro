@@ -1,4 +1,6 @@
 .customers-content { max-width: 1500px; }
+.customer-registration-actions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; flex-shrink: 0; }
+.customer-registration-actions > .ant-btn { max-width: 100%; }
 .customers-content > .ant-alert { margin-bottom: 20px; }
 .customers-search { margin-bottom: 24px; }
 .customers-search label { display: block; color: #24354d; font-weight: 600; margin-bottom: 12px; }

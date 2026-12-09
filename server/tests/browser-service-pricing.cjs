@@ -81,7 +81,6 @@ const path = require('node:path');
     await wait('document.querySelector(".customer-modal #patente")?.getBoundingClientRect().width>0');
     await input('.customer-modal #patente', 'XYZ987');
     await pickType('Auto');
-    await ev('[...document.querySelectorAll(".customer-modal .ant-checkbox-wrapper")].find(el=>el.textContent.includes("Agregar el primer servicio ahora")).click()');
     await service('Aceite');
     await wait('document.querySelector(".customer-modal #monto").value==="16000.10"');
     await service('Filtro');
