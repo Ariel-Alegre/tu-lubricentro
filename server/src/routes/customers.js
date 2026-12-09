@@ -28,7 +28,10 @@ function visit(body) {
   if (!validId(solicitudId) || typeof fecha !== 'string' || fecha.startsWith('0000') || !/^\d{4}-\d{2}-\d{2}$/.test(fecha || '') || !Number.isFinite(Date.parse(fecha)) || new Date(fecha).toISOString().slice(0, 10) !== fecha || !text(servicio, body.servicios !== undefined ? 1500 : 120, true) || !Array.isArray(productos) || productos.length > 12 || productos.some((item) => !text(item, 120, true)) || !text(observaciones, 1000) || (kilometraje !== null && (!Number.isInteger(kilometraje) || kilometraje < 0 || kilometraje > 10000000))) {
     throw Object.assign(new Error('Revisá la fecha, el servicio, los productos y el kilometraje'), { status: 400 });
   }
-  return { fecha, servicio: servicio.trim(), productos: [...new Set(productos.map((item) => item.trim()))], kilometraje, observaciones: observaciones.trim(), solicitudId, garantiaDias, cambioAceite, ...payment(body) };
+  const charge = payment(body);
+  const manoObra = body.manoObra == null ? null : payment({ monto: body.manoObra }).monto;
+  if (manoObra !== null && Number(manoObra) > Number(charge.monto)) throw Object.assign(new Error('La mano de obra no puede superar el monto total a cobrar'), { status: 400 });
+  return { fecha, servicio: servicio.trim(), productos: [...new Set(productos.map((item) => item.trim()))], kilometraje, observaciones: observaciones.trim(), solicitudId, garantiaDias, cambioAceite, manoObra, ...charge };
 }
 router.get('/', async (req, res) => {
   try { res.set('Cache-Control', 'no-store').json(await store.listCustomers(req.tenant.id)); } catch (cause) { error(res, cause); }
@@ -96,7 +99,7 @@ router.patch('/vehicles/:id/visits/:visitId', async (req, res) => {
   if (!validId(req.params.id) || !validId(req.params.visitId)) return res.status(400).json({ message: 'Servicio inválido' });
   try {
     // Editing work details preserves the existing charge and its payment method.
-    const data = visit({ ...(req.body || {}), solicitudId: req.params.visitId, monto: '0', metodoPago: null });
+    const data = visit({ ...(req.body || {}), solicitudId: req.params.visitId, monto: '0', manoObra: null, metodoPago: null });
     if (req.body?.cambioAceite === undefined) delete data.cambioAceite;
     const record = await store.updateCustomerVisit(req.tenant, req.params.id, req.params.visitId, data);
     publishCustomersChange(req.tenant.id, record.id);

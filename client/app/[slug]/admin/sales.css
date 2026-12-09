@@ -83,6 +83,9 @@
 .tenant-products-content > .ant-alert { margin-block: 16px; }
 .sales-cart .ant-card-head-wrapper, .sales-history .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; }
 .sale-ticket-preview { padding: 20px 12px; background: #f2f5f9; border-radius: 10px; }
+.sale-ticket-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.sale-ticket-modal .sale-ticket-actions > .ant-btn { margin-inline-start: 0; }
+.sale-ticket-share-help { color: #718096; font-size: 12px; line-height: 1.5; margin: 12px 0; }
 .sale-ticket-paper { display: grid; gap: 8px; margin-bottom: 16px; }
 .sale-ticket-paper > label { font-weight: 600; }
 .sale-ticket-paper > .ant-select { width: 100%; min-width: 0; }

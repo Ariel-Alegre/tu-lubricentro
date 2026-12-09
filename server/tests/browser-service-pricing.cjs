@@ -1,0 +1,110 @@
+// Runs against an existing dev server, with an isolated API/DB and browser.
+const assert = require('node:assert/strict');
+const { fork, spawn } = require('node:child_process');
+const { once } = require('node:events');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+
+(async () => {
+  const fixture = fork(path.join(__dirname, 'fixtures/sales-server.cjs'), [], { env: { ...process.env, TEST_PORT: '0' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+  let chrome, ws, profile;
+  try {
+    const [{ port }] = await once(fixture, 'message', { signal: AbortSignal.timeout(30000) });
+    const api = `http://127.0.0.1:${port}`;
+    const login = await fetch(`${api}/api/tenant/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'el-cano@example.test', password: '123456' }) });
+    assert.equal(login.status, 200); const { token } = await login.json();
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const past = new Date(`${today}T00:00:00Z`); past.setUTCDate(past.getUTCDate() - 2);
+    const request = (url, body) => fetch(api + url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ solicitudId: require('node:crypto').randomUUID(), monto: '0', ...body }) });
+    const response = await request('/api/tenant/el-cano/customers', { fecha: today, patente: 'ABC123', nombre: 'Cliente de prueba', servicio: 'Garantia vigente', garantiaDias: 30 });
+    assert.equal(response.status, 201); const vehicle = await response.json();
+    assert.equal((await request(`/api/tenant/el-cano/customers/vehicles/${vehicle.id}/visits`, { fecha: past.toISOString().slice(0, 10), servicio: 'Garantia anterior', garantiaDias: 1 })).status, 201);
+    assert.equal((await request(`/api/tenant/el-cano/customers/vehicles/${vehicle.id}/visits`, { fecha: today, servicio: 'Sin garantia' })).status, 201);
+    for (const [nombre, precio] of [['Aceite', '15000.10'], ['Filtro', '5000.20']]) assert.equal((await request('/api/tenant/el-cano/services', { nombre, precio })).status, 201);
+    profile = await fs.mkdtemp(path.join(os.tmpdir(), 'lubri-service-pricing-'));
+    chrome = spawn(process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    const endpoint = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(Error('Chrome did not start')), 15000);
+      chrome.once('error', reject);
+      chrome.stderr.on('data', (data) => { stderr += data; const match = stderr.match(/DevTools listening on (ws:\/\/[^\s]+)/); if (match) { clearTimeout(timeout); resolve(match[1]); } });
+    });
+    const tabs = await (await fetch(endpoint.replace(/^ws:/, 'http:').replace(/\/devtools\/browser\/.*/, '/json'))).json();
+    ws = new WebSocket(tabs.find((tab) => tab.type === 'page').webSocketDebuggerUrl);
+    await once(ws, 'open');
+    let id = 0; const pending = new Map(); const errors = []; const requests = [];
+    ws.onmessage = ({ data }) => { const message = JSON.parse(data); if (message.method === 'Network.requestWillBeSent') requests.push(message.params.request.url); if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text); const callback = pending.get(message.id); if (callback) { pending.delete(message.id); callback(message); } };
+    async function call(method, params = {}) {
+      const result = await new Promise((resolve) => { const key = ++id; pending.set(key, resolve); ws.send(JSON.stringify({ id: key, method, params })); });
+      if (result.error) throw Error(result.error.message); return result.result;
+    }
+    async function ev(expression) {
+      const result = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+      if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+      return result.result.value;
+    }
+    async function wait(expression) {
+      const end = Date.now() + 60000;
+      while (Date.now() < end) { try { if (await ev(expression)) return; } catch {} await new Promise((r) => setTimeout(r, 200)); }
+      throw Error(`Timed out: ${expression}; page: ${await ev("document.body.innerText.slice(-2000)")}; errors: ${JSON.stringify(errors)}`);
+    }
+    await call('Page.enable'); await call('Runtime.enable'); await call('Network.enable');
+    await call('Page.addScriptToEvaluateOnNewDocument', { source: `window.TU_LUBRICENTRO_API_URL=${JSON.stringify(api)};localStorage.setItem('tulubricentro:token:tenant:el-cano',${JSON.stringify(token)});` });
+    const site = process.env.TEST_WEB_URL || 'http://localhost:3000';
+    await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+    const button = (text) => ev(`[...document.querySelectorAll('button')].find(el=>el.textContent===${JSON.stringify(text)}).click()`);
+    async function input(selector, value) { await ev(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));el.blur()})()`); }
+    async function service(name) {
+      await ev('document.querySelector(".customer-modal #servicios").focus()');
+      await call('Input.insertText', { text: name });
+      await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    }
+    await call('Page.navigate', { url: `${site}/el-cano/admin/servicios` });
+    await wait('document.querySelector(".tenant-service-list")?.textContent.includes("15.000,10")');
+    await ev(`document.querySelector('button[aria-label="Editar Aceite"]').click()`);
+    await wait('document.querySelector(".tenant-service-modal #precio")?.getBoundingClientRect().width>0');
+    await input('.tenant-service-modal #precio', '16000.10');
+    await ev('document.querySelector(".tenant-service-modal .ant-modal-footer .ant-btn-primary").click()');
+    await wait('document.querySelector(".tenant-service-list")?.textContent.includes("16.000,10")');
+    await call('Page.navigate', { url: `${site}/el-cano/admin` });
+    await wait('document.querySelectorAll(".customers-list tbody tr[data-row-key]").length===1');
+    await button('Registrar cliente / vehículo');
+    await wait('document.querySelector(".customer-modal #patente")?.getBoundingClientRect().width>0');
+    await input('.customer-modal #patente', 'XYZ987');
+    await service('Aceite');
+    await wait('document.querySelector(".customer-modal #monto").value==="16000.10"');
+    await service('Filtro');
+    await wait('document.querySelector(".customer-modal #monto").value==="21000.30"');
+    await input('.customer-modal #monto', '25000.44');
+    await input('.customer-modal #manoObra', '15000');
+    await service('Trabajo manual');
+    assert.equal(await ev('document.querySelector(".customer-modal #monto").value'), '25000.44', 'manual total is preserved when changing services');
+    await ev('document.querySelector(".customer-modal #metodoPago").focus()');
+    await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
+    await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
+    await wait(`Boolean(document.querySelector('.ant-select-item-option[title="Efectivo"]'))`);
+    await ev(`document.querySelector('.ant-select-item-option[title="Efectivo"]').click()`);
+    await ev('document.querySelector(".customer-modal .ant-modal-footer .ant-btn-primary").click()');
+    await wait('document.querySelector(".customer-history-content")?.textContent.includes("Trabajo manual")');
+    const detail=await (await fetch(`${api}/api/tenant/el-cano/customers/plate/XYZ987`, {headers:{Authorization:`Bearer ${token}`}})).json();
+    assert.equal(detail.visitas[0].monto, '25000.44');
+    assert.equal(detail.visitas[0].manoObra, '15000.00');
+    const catalog=await (await fetch(`${api}/api/tenant/el-cano/services`, {headers:{Authorization:`Bearer ${token}`}})).json();
+    assert.equal(catalog.find(x=>x.nombre==='Aceite').precio, '16000.10');
+    await call('Page.navigate', { url: `${site}/el-cano/admin/estadisticas` });
+    await wait(`document.querySelector('[data-stat="services"]')?.textContent.includes("15.000,00")`);
+    assert.ok(await ev(`document.querySelector('[data-stat="sales"]').textContent.includes("10.000,44")`));
+    assert.ok(await ev('document.querySelector(".stats-chart-legend").textContent.includes("Mano de obra")'));
+    await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth'), true);
+    assert.deepEqual(errors, []);
+    console.log('PASS: service labor editor persists, customer selections sum prices, manual amount preserved and saved, catalog unchanged, mobile and no JS errors.');
+  } finally {
+    ws?.close();
+    if (chrome && chrome.exitCode === null) { chrome.kill(); await once(chrome, 'exit').catch(() => {}); }
+    fixture.kill();
+    if (profile && path.dirname(path.resolve(profile)) === path.resolve(os.tmpdir()) && path.basename(profile).startsWith('lubri-service-pricing-')) await fs.rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

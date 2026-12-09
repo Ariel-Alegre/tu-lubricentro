@@ -27,7 +27,7 @@ function methods({ database }) {
             FROM jsonb_array_elements(s.items) AS entry(item)
           ) detail
         ), visits AS (
-          SELECT fecha, monto, metodo_pago FROM lubricentro_atenciones
+          SELECT fecha, monto, mano_obra, metodo_pago FROM lubricentro_atenciones
           WHERE lubricentro_id=$1 AND fecha >= $2::date AND fecha <= $3::date
         ), sale_summary AS (
           SELECT COUNT(*) FILTER (WHERE product_lines > 0 AND estado='pagado') AS count,
@@ -42,6 +42,11 @@ function methods({ database }) {
           SELECT COUNT(*) AS count,
             COUNT(*) FILTER (WHERE metodo_pago IS NOT NULL) AS paid_count,
             COALESCE(SUM(monto) FILTER (WHERE metodo_pago IS NOT NULL),0) AS paid,
+            COALESCE(SUM(mano_obra) FILTER (WHERE metodo_pago IS NOT NULL),0) AS labor,
+            COALESCE(SUM(monto-mano_obra) FILTER (WHERE metodo_pago IS NOT NULL AND mano_obra IS NOT NULL),0) AS product_amount,
+            COALESCE(SUM(monto) FILTER (WHERE metodo_pago IS NOT NULL AND mano_obra IS NULL),0) AS unallocated,
+            COALESCE(SUM(mano_obra) FILTER (WHERE metodo_pago IS NULL),0) AS pending_labor,
+            COALESCE(SUM(monto-mano_obra) FILTER (WHERE metodo_pago IS NULL AND mano_obra IS NOT NULL),0) AS pending_products,
             COUNT(*) FILTER (WHERE metodo_pago IS NULL) AS pending_count,
             COALESCE(SUM(monto) FILTER (WHERE metodo_pago IS NULL),0) AS pending,
             COUNT(*) FILTER (WHERE metodo_pago IS NULL AND monto IS NULL) AS unpriced_count
@@ -52,6 +57,14 @@ function methods({ database }) {
           SELECT date_trunc($4, fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, service_amount, 'services' FROM sale_breakdown WHERE service_units > 0 AND estado='pagado'
           UNION ALL
           SELECT date_trunc($4, fecha::timestamp)::date, monto, 'services' FROM visits WHERE metodo_pago IS NOT NULL
+        ), breakdown_events AS (
+          SELECT date_trunc($4, fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS period,
+            total-service_amount AS products, service_amount AS labor, 0::numeric AS unallocated FROM sale_breakdown WHERE estado='pagado'
+          UNION ALL
+          SELECT date_trunc($4, fecha::timestamp)::date, CASE WHEN mano_obra IS NOT NULL THEN monto-mano_obra ELSE 0 END,
+            COALESCE(mano_obra,0), CASE WHEN mano_obra IS NULL THEN monto ELSE 0 END FROM visits WHERE metodo_pago IS NOT NULL
+        ), breakdown_grouped AS (
+          SELECT period,SUM(products) AS products,SUM(labor) AS labor,SUM(unallocated) AS unallocated FROM breakdown_events GROUP BY period
         ), grouped AS (
           SELECT period, SUM(CASE WHEN source='sales' THEN amount ELSE 0 END) AS sales,
             SUM(CASE WHEN source='services' THEN amount ELSE 0 END) AS services FROM events GROUP BY period
@@ -75,13 +88,17 @@ function methods({ database }) {
         SELECT jsonb_build_object(
           'summary', (SELECT jsonb_build_object(
             'income',(s.total_amount+v.paid)::text, 'sales',s.amount::text,'salesCount',s.count,
+            'productIncome',(s.amount+v.product_amount)::text,'laborIncome',(s.service_amount+v.labor)::text,'unallocatedIncome',v.unallocated::text,
+            'pendingLabor',(v.pending_labor+COALESCE((SELECT SUM(service_amount) FROM sale_breakdown WHERE estado='pendiente'),0))::text,
+            'pendingProducts',(v.pending_products+COALESCE((SELECT SUM(total-service_amount) FROM sale_breakdown WHERE estado='pendiente'),0))::text,
             'services',(v.paid+s.service_amount)::text,'servicesCount',v.count+s.service_units,'paidServicesCount',v.paid_count+s.paid_service_units,
             'pending',(v.pending+s.pending_amount)::text,'pendingCount',v.pending_count+s.pending_count,'unpricedCount',v.unpriced_count,
             'averageSale',COALESCE(ROUND(s.amount/NULLIF(s.count,0),2),0)::text,
             'units',COALESCE((SELECT SUM(units) FROM products),0)
           ) FROM sale_summary s CROSS JOIN visit_summary v),
           'series', (SELECT COALESCE(jsonb_agg(jsonb_build_object('date',to_char(b.period,'YYYY-MM-DD'),
-            'sales',COALESCE(g.sales,0)::text,'services',COALESCE(g.services,0)::text) ORDER BY b.period),'[]'::jsonb) FROM buckets b LEFT JOIN grouped g USING(period)),
+            'sales',COALESCE(g.sales,0)::text,'services',COALESCE(g.services,0)::text,
+            'products',COALESCE(d.products,0)::text,'labor',COALESCE(d.labor,0)::text,'unallocated',COALESCE(d.unallocated,0)::text) ORDER BY b.period),'[]'::jsonb) FROM buckets b LEFT JOIN grouped g USING(period) LEFT JOIN breakdown_grouped d USING(period)),
           'payments',(SELECT COALESCE(jsonb_agg(jsonb_build_object('method',method,'amount',amount::text,'operations',operations) ORDER BY amount DESC,method),'[]'::jsonb) FROM payments),
           'topProducts',(SELECT COALESCE(jsonb_agg(jsonb_build_object('id',id,'nombre',nombre,'units',units,'amount',amount::text) ORDER BY units DESC,amount DESC,nombre),'[]'::jsonb)
             FROM (SELECT * FROM products ORDER BY units DESC,amount DESC,nombre LIMIT 10) ranked)

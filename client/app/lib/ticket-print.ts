@@ -27,6 +27,18 @@ export function ticketPageRule(paper: TicketPaper, heightPixels: number) {
   return `@page{size:${paper === 'a4' ? 'A4' : `${config.width}mm ${height}mm`};margin:${config.margin}mm}`;
 }
 
+export function salePrinterStyles(paper: TicketPaper) {
+  const config = ticketPapers[paper];
+  // Let the driver choose its actual sheet/roll. A custom short CSS page can
+  // otherwise be centered on a fixed Letter/roll sheet by Chromium.
+  return `${ticketStyles(paper)}
+    @page{size:${paper === 'a4' ? 'A4' : 'auto'};margin:0}
+    html,body{margin:0!important;min-height:0!important;height:auto!important;overflow:hidden;background:#fff;color:#000}
+    body{display:block!important;padding:${config.margin}mm!important;box-sizing:border-box}
+    .sale-ticket{margin:0!important;max-width:100%;box-shadow:none;border-radius:0}
+    @media print{html,body{overflow:visible!important}.sale-ticket{print-color-adjust:exact;-webkit-print-color-adjust:exact}}`;
+}
+
 export function customerQrPrintStyles(paper: TicketPaper) {
   const config = ticketPapers[paper];
   const width = paper === 'a4' ? 100 : config.width - config.margin * 2;
