@@ -83,6 +83,29 @@
 .tenant-products-content > .ant-alert { margin-block: 16px; }
 .sales-cart .ant-card-head-wrapper, .sales-history .ant-card-head-wrapper { flex-wrap: wrap; gap: 8px; }
 .sale-ticket-preview { padding: 20px 12px; background: #f2f5f9; border-radius: 10px; }
+.sale-confirmation-content { text-align: center; padding: 12px 8px 8px; }
+.sale-confirmation-check { width: 100px; height: 100px; margin: 0 auto 18px; border-radius: 50%; background: #ecfdf3; animation: sale-check-pop 450ms cubic-bezier(.2, .8, .2, 1.2) both; }
+.sale-confirmation-check svg { display: block; width: 100%; height: 100%; stroke: #16a34a; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.sale-confirmation-ring { stroke-dasharray: 252; stroke-dashoffset: 252; animation: sale-ring-draw 550ms ease-out 100ms forwards; }
+.sale-confirmation-tick { stroke-dasharray: 64; stroke-dashoffset: 64; animation: sale-tick-draw 350ms ease-out 500ms forwards; }
+.sale-confirmation-content h2 { color: #172b3e; font-size: 25px; line-height: 1.25; margin: 0 0 10px; }
+.sale-confirmation-content > p { color: #718096; font-size: 14px; line-height: 1.6; margin: 0 auto 20px; max-width: 320px; }
+.sale-confirmation-summary { display: grid; justify-items: center; gap: 8px; padding: 18px; background: #f6faf8; border: 1px solid #e0eee5; border-radius: 12px; }
+.sale-confirmation-summary > span:first-child { color: #64748b; font-size: 12px; }
+.sale-confirmation-summary strong { color: #15803d; font-size: 30px; line-height: 1.2; overflow-wrap: anywhere; max-width: 100%; }
+.sale-confirmation-summary .ant-tag { margin: 0; }
+.sale-confirmation-content > small { display: block; margin-top: 14px; color: #94a3b8; font-size: 11px; }
+.sale-confirmation-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding-top: 6px; }
+.sale-confirmation-modal .sale-confirmation-actions .ant-btn { margin-inline-start: 0; min-width: 120px; }
+@keyframes sale-check-pop { from { transform: scale(.65); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes sale-ring-draw { to { stroke-dashoffset: 0; } }
+@keyframes sale-tick-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .sale-confirmation-check, .sale-confirmation-ring, .sale-confirmation-tick { animation: none; } .sale-confirmation-ring, .sale-confirmation-tick { stroke-dashoffset: 0; } }
+.sale-ticket-width-settings { margin: 12px 0 16px; color: #34475e; }
+.sale-ticket-width-settings summary { cursor: pointer; color: #155fa0; font-weight: 600; }
+.sale-ticket-width-settings label { display: block; margin: 12px 0 6px; }
+.sale-ticket-width-settings .ant-input-number { width: 100%; }
+.sale-ticket-width-settings p { color: #718096; font-size: 12px; line-height: 1.5; }
 .sale-ticket-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .sale-ticket-modal .sale-ticket-actions > .ant-btn { margin-inline-start: 0; }
 .sale-ticket-share-help { color: #718096; font-size: 12px; line-height: 1.5; margin: 12px 0; }

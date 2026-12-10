@@ -4,6 +4,8 @@ import { Geist } from 'next/font/google';
 import StructuredData from '../../app/components/structured-data';
 import { organizationData, SITE_URL } from '../../app/lib/seo';
 import '../../app/globals.css';
+import '../../app/components/loading-view.css';
+import { staticBootStyles } from '../../app/lib/static-boot';
 
 const geist = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 export const metadata: Metadata = {
@@ -13,5 +15,5 @@ export const metadata: Metadata = {
   icons: { icon: '/tu-lubricentro-logo.png?v=1', shortcut: '/tu-lubricentro-logo.png?v=1', apple: '/tu-lubricentro-logo.png?v=1' },
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <html lang="es-AR" className={geist.variable}><body><StructuredData data={organizationData} /><AntdRegistry>{children}</AntdRegistry></body></html>;
+  return <html lang="es-AR" className={geist.variable}><head><style dangerouslySetInnerHTML={{ __html: staticBootStyles }} /></head><body><StructuredData data={organizationData} /><AntdRegistry>{children}</AntdRegistry></body></html>;
 }

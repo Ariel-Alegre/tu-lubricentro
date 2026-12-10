@@ -14,6 +14,7 @@ import { amountInCents, paymentLabel, paymentMethods, type PaymentMethod } from 
 import ProductDetails from '../../components/product-details';
 import { saleDate as date, saleItemKey, saleStates, saleStateLabel, type SaleState, type SaleItem as Item, type Sale } from '../../lib/sales';
 import SaleTicket from './sale-ticket';
+import SaleConfirmation from './sale-confirmation';
 import './products.css';
 import './sales.css';
 
@@ -45,6 +46,7 @@ export default function SalesPanel() {
   const [saving, setSaving] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [receipt, setReceipt] = useState<Sale | null>(null);
+  const [completedSale, setCompletedSale] = useState<Sale | null>(null);
   const [serviceOpen, setServiceOpen] = useState(false);
   const [serviceForm] = Form.useForm<{ nombre: string; precio: string }>();
   const requestId = useRef('');
@@ -125,7 +127,7 @@ export default function SalesPanel() {
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
       if (!response.ok) { if (response.status < 500) { setUncertain(false); try { sessionStorage.removeItem(pendingKey); } catch {} } if (response.status === 409) setReload((value) => value + 1); throw Error(data.message || 'No se pudo registrar la venta'); }
       try { sessionStorage.removeItem(pendingKey); } catch {}
-      setUncertain(false); setCart([]); setSaleState('pagado'); requestId.current = ''; setSuccess(`Venta registrada · ${saleStateLabel(data.sale.estado || 'pagado')}. Total: ${formatPrice(data.sale.total)}`); setReceipt(data.sale); setPage(1); setReload((value) => value + 1);
+      setUncertain(false); setCart([]); setSaleState('pagado'); requestId.current = ''; setSuccess(''); setCompletedSale(data.sale); setPage(1); setReload((value) => value + 1);
     } catch (cause) { setError(cause instanceof Error && !['TypeError', 'TimeoutError', 'AbortError'].includes(cause.name) ? cause.message : 'No recibimos la confirmación. Reintentá esta misma venta.'); }
     finally { submitting.current = false; setSaving(false); }
   }
@@ -199,6 +201,7 @@ export default function SalesPanel() {
       </Card>
     </main>
     <SaleTicket sale={receipt} business={tenant} onClose={() => setReceipt(null)} />
+    <SaleConfirmation sale={completedSale} onClose={() => setCompletedSale(null)} onViewTicket={() => { setReceipt(completedSale); setCompletedSale(null); }} />
     <Modal className="sale-status-modal" title="Cambiar estado de la venta" open={Boolean(statusSale)} onCancel={() => { if (!statusSaving) setStatusSale(null); }} onOk={saveStatus} okText={statusTarget === 'cancelado' ? 'Cancelar venta y devolver stock' : 'Guardar estado'} confirmLoading={statusSaving} cancelText="Volver" cancelButtonProps={{ disabled: statusSaving }} okButtonProps={{ danger: statusTarget === 'cancelado' }}>
       {statusSale && <><p className="sales-help">Venta #{statusSale.id.slice(0, 8).toUpperCase()} · {formatPrice(statusSale.total)}</p>{statusError && <Alert showIcon type="error" title={statusError} />}
       <label className="sales-payment-label" htmlFor="history-sale-state">Estado</label><Select<SaleState> id="history-sale-state" value={statusTarget} options={saleStates} disabled={statusSaving} onChange={setStatusTarget} style={{ width: '100%' }} />

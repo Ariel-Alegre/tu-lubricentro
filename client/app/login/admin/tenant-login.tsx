@@ -1,10 +1,11 @@
 'use client';
-import { apiFetch as fetch } from '../../lib/static-api';
+import { apiFetch as fetch, rememberedTenant } from '../../lib/static-api';
+import LoadingView from '../../components/loading-view';
 import { Alert, Button, ConfigProvider, Form, Input } from 'antd';
 import { LockOutlined, MailOutlined, ShopOutlined, SafetyCertificateOutlined, SyncOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from '../../lib/static-navigation';
-import { useState } from 'react';
+import { startTransition, useEffect, useState } from 'react';
 import Link from '../../components/static-link';
 import './tenant-login.css';
 
@@ -13,6 +14,13 @@ export default function TenantLogin() {
   const params = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [restoring, setRestoring] = useState(true);
+  const reason = params.get('reason');
+  useEffect(() => {
+    const slug = reason ? '' : rememberedTenant();
+    if (slug) { router.replace(`/${slug}/admin`); return; }
+    startTransition(() => setRestoring(false));
+  }, [reason, router]);
   async function login(values: { email: string; password: string }) {
     setLoading(true); setError('');
     try {
@@ -23,6 +31,7 @@ export default function TenantLogin() {
     } catch { setError('No se pudo conectar con el servidor'); }
     finally { setLoading(false); }
   }
+  if (restoring) return <LoadingView variant="panel" />;
   return <ConfigProvider theme={{ token: { colorPrimary: '#155fa0', controlHeight: 52, borderRadius: 12, fontSize: 16, fontFamily: 'var(--font-geist-sans), Arial, sans-serif' } }}>
     <main className="tenant-access">
       <aside className="tenant-access-story">

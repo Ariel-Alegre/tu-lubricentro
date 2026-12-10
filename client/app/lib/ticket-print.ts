@@ -6,11 +6,14 @@ export const ticketPapers = {
 export type TicketPaper = keyof typeof ticketPapers;
 export const isTicketPaper = (value: unknown): value is TicketPaper => typeof value === 'string' && value in ticketPapers && Object.hasOwn(ticketPapers, value);
 
-export function ticketStyles(paper: TicketPaper) {
+export function ticketPrintableWidth(paper: TicketPaper, value?: unknown): number {
+  const max = ticketPapers[paper].width;
+  return typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value >= (paper === 'a4' ? 100 : 44) && value <= max ? value : max;
+}
+
+export function ticketStyles(paper: TicketPaper, printableWidth?: number) {
   const config = ticketPapers[paper];
-  // The XP-58 driver exposes 58(48): only 48mm are printable. Leave room
-  // inside that area for the existing 2mm margins on both sides.
-  const contentWidth = paper === '58' ? 44 : config.width - 2 * config.margin;
+  const contentWidth = ticketPrintableWidth(paper, printableWidth) - 2 * config.margin;
   return `.sale-ticket{width:${contentWidth}mm;max-width:100%;margin:0 auto;padding:0;box-sizing:border-box;overflow-wrap:anywhere;color:#000;background:#fff;font:${config.font}px Arial,sans-serif;line-height:1.4}
   .sale-ticket h2{text-align:center;margin:0 0 8px;font-size:${config.heading}px;line-height:1.25}
   .sale-ticket p{margin:5px 0}.sale-ticket-header,.sale-ticket-footer{text-align:center}
@@ -31,11 +34,11 @@ export function ticketPageRule(paper: TicketPaper, heightPixels: number) {
   return `@page{size:${paper === 'a4' ? 'A4' : `${config.width}mm ${height}mm`};margin:${config.margin}mm}`;
 }
 
-export function salePrinterStyles(paper: TicketPaper) {
+export function salePrinterStyles(paper: TicketPaper, printableWidth?: number) {
   const config = ticketPapers[paper];
   // Let the driver choose its actual sheet/roll. A custom short CSS page can
   // otherwise be centered on a fixed Letter/roll sheet by Chromium.
-  return `${ticketStyles(paper)}
+  return `${ticketStyles(paper, printableWidth)}
     @page{size:${paper === 'a4' ? 'A4' : 'auto'};margin:0}
     html,body{margin:0!important;min-height:0!important;height:auto!important;overflow:hidden;background:#fff;color:#000}
     body{display:block!important;padding:${config.margin}mm!important;box-sizing:border-box}

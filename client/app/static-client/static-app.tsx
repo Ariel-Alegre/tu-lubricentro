@@ -1,13 +1,14 @@
 'use client';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Alert, Button } from 'antd';
-import { apiFetch, API_ORIGIN, readToken } from '../lib/static-api';
+import { apiFetch, API_ORIGIN, readToken, rememberTenant } from '../lib/static-api';
 import { installStaticNavigation, usePathname, useRouter } from '../lib/static-navigation';
 import { tenantView } from '../lib/tenant-navigation';
 import type { Tenant } from '../lib/tenant-session';
 import type { Comercio } from '../[slug]/business-profile';
 import type { SharedHistory } from '../lib/shared-history';
 import LoadingView from '../components/loading-view';
+import StaticRouteShell from './static-route-shell';
 import Link from '../components/static-link';
 import './static-app.css';
 import { updateClientSeo } from '../lib/seo';
@@ -38,7 +39,7 @@ function Session({ slug, children }: { slug?: string; children?: ReactNode }) {
       if (response.status === 401 || response.status === 403) { router.replace(slug ? '/login/admin?reason=revoked' : '/'); return; }
       if (!response.ok) throw Error('No se pudo consultar tu acceso.');
       const data = await response.json();
-      if (!controller.signal.aborted) { setAccount(data); setError(''); }
+      if (!controller.signal.aborted) { if (slug) rememberTenant(slug); setAccount(data); setError(''); }
     }).catch(() => { if (!controller.signal.aborted) setError('No hay conexión con el servidor. Reintentá en unos instantes.'); });
     return () => controller.abort();
   }, [slug, retry, router]);
@@ -118,7 +119,7 @@ export default function StaticApp({ initialPath = '' }: { initialPath?: string }
     if (privateTitles[path]) document.title = privateTitles[path];
     if (window.location.hash) requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView()));
   }, [path]);
-  if (!path) return <LoadingView />;
+  if (!path) return <StaticRouteShell initialPath={initialPath} path={path}><LoadingView /></StaticRouteShell>;
   let content: ReactNode;
   let variant: 'site' | 'profile' | 'panel' | 'login' | 'access' | 'history' = 'site';
   if (path === '/') content = <Home />;
@@ -138,5 +139,5 @@ export default function StaticApp({ initialPath = '' }: { initialPath?: string }
     else if (valid && parts.length === 2 && /^[a-z0-9]{5,10}$/i.test(parts[1])) { variant = 'history'; content = <VehicleHistory key={`${slug}:${parts[1]}`} slug={slug} plate={parts[1]} />; }
     else content = <Missing />;
   }
-  return <Suspense fallback={<LoadingView variant={variant} />}>{content}</Suspense>;
+  return <StaticRouteShell initialPath={initialPath} path={path}><Suspense fallback={<LoadingView variant={variant} />}>{content}</Suspense></StaticRouteShell>;
 }
