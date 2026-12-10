@@ -8,7 +8,10 @@ export const isTicketPaper = (value: unknown): value is TicketPaper => typeof va
 
 export function ticketStyles(paper: TicketPaper) {
   const config = ticketPapers[paper];
-  return `.sale-ticket{width:${config.width - 2 * config.margin}mm;max-width:100%;margin:0 auto;padding:0;box-sizing:border-box;overflow-wrap:anywhere;color:#000;background:#fff;font:${config.font}px Arial,sans-serif;line-height:1.4}
+  // The XP-58 driver exposes 58(48): only 48mm are printable. Leave room
+  // inside that area for the existing 2mm margins on both sides.
+  const contentWidth = paper === '58' ? 44 : config.width - 2 * config.margin;
+  return `.sale-ticket{width:${contentWidth}mm;max-width:100%;margin:0 auto;padding:0;box-sizing:border-box;overflow-wrap:anywhere;color:#000;background:#fff;font:${config.font}px Arial,sans-serif;line-height:1.4}
   .sale-ticket h2{text-align:center;margin:0 0 8px;font-size:${config.heading}px;line-height:1.25}
   .sale-ticket p{margin:5px 0}.sale-ticket-header,.sale-ticket-footer{text-align:center}
   .sale-ticket-meta{border-top:1px dashed #777;border-bottom:1px dashed #777;padding:8px 0;margin:10px 0}
@@ -16,6 +19,7 @@ export function ticketStyles(paper: TicketPaper) {
   .sale-ticket-row strong,.sale-ticket-row small{display:block;margin-bottom:5px}
   .sale-ticket-line,.sale-ticket-total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px}
   .sale-ticket-line>*,.sale-ticket-total>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .sale-ticket-line>b,.sale-ticket-total>span:last-child{flex-shrink:0;white-space:nowrap;margin-inline-start:auto;text-align:right}
   .sale-ticket-total{padding:0;margin:14px 0;font-size:${config.total}px;font-weight:bold;break-inside:avoid}
   .sale-ticket-footer{border-top:1px dashed #777;padding-top:10px;font-size:${config.font - 1}px;break-inside:avoid}`;
 }

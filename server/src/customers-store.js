@@ -29,6 +29,9 @@ ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS metodo_pago VARCHAR(
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS history_token VARCHAR(64);
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS tipo_vehiculo TEXT CHECK (tipo_vehiculo IN ('auto','camioneta'));
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS registro_solicitud_id UUID;
+-- Older vehicles retain NULL because their original registration time is unknown.
+ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS registrado_en TIMESTAMPTZ;
+ALTER TABLE lubricentro_vehiculos ALTER COLUMN registrado_en SET DEFAULT NOW();
 CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_vehiculos_registro_solicitud_unique ON lubricentro_vehiculos(lubricentro_id,registro_solicitud_id) WHERE registro_solicitud_id IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS lubricentro_vehiculos_history_token_unique ON lubricentro_vehiculos(history_token) WHERE history_token IS NOT NULL;
 `;
@@ -95,7 +98,7 @@ function methods({ database, transaction }) {
     async listCustomers(owner) {
       const client = await database();
       const [vehicles, customers] = await Promise.all([
-        client.query(`SELECT ${vehicleColumns}, COUNT(a.id)::int AS "totalVisitas", to_char(MAX(a.fecha),'YYYY-MM-DD') AS "ultimaVisita", to_char(MAX(a.fecha) FILTER (WHERE a.cambio_aceite),'YYYY-MM-DD') AS "ultimoCambioAceite" FROM lubricentro_vehiculos v JOIN lubricentro_clientes c ON c.id=v.cliente_id AND c.lubricentro_id=v.lubricentro_id LEFT JOIN lubricentro_atenciones a ON a.vehiculo_id=v.id AND a.lubricentro_id=v.lubricentro_id WHERE v.lubricentro_id=$1 GROUP BY v.id,c.id ORDER BY MAX(a.fecha) DESC NULLS LAST, (array_agg(a.creada ORDER BY a.fecha DESC NULLS LAST,a.creada DESC,a.id DESC))[1] DESC NULLS LAST, v.patente,v.id`, [owner]),
+        client.query(`SELECT ${vehicleColumns}, COUNT(a.id)::int AS "totalVisitas", to_char(MAX(a.fecha),'YYYY-MM-DD') AS "ultimaVisita", to_char(MAX(a.fecha) FILTER (WHERE a.cambio_aceite),'YYYY-MM-DD') AS "ultimoCambioAceite" FROM lubricentro_vehiculos v JOIN lubricentro_clientes c ON c.id=v.cliente_id AND c.lubricentro_id=v.lubricentro_id LEFT JOIN lubricentro_atenciones a ON a.vehiculo_id=v.id AND a.lubricentro_id=v.lubricentro_id WHERE v.lubricentro_id=$1 GROUP BY v.id,c.id ORDER BY GREATEST(v.registrado_en,MAX(a.creada)) DESC NULLS LAST, v.patente,v.id`, [owner]),
         client.query(`SELECT id,nombre,telefono FROM lubricentro_clientes WHERE lubricentro_id=$1 ORDER BY nombre,id`, [owner]),
       ]);
       return { vehiculos: vehicles.rows, clientes: customers.rows };
@@ -155,8 +158,15 @@ function methods({ database, transaction }) {
     async updateCustomerVisit(account, vehicleId, visitId, data) {
       return transaction(async (client) => {
         await authorized(client, account);
-        const updated = await client.query(`UPDATE lubricentro_atenciones SET fecha=$1, servicio=$2, productos=$3::jsonb, kilometraje=$4, observaciones=$5, garantia_dias=$6, cambio_aceite=COALESCE($7,cambio_aceite) WHERE lubricentro_id=$8 AND vehiculo_id=$9 AND id=$10 RETURNING id`, [data.fecha, data.servicio, JSON.stringify(data.productos), data.kilometraje, data.observaciones, data.garantiaDias ?? null, data.cambioAceite ?? null, account.id, vehicleId, visitId]);
+        if (data.importesAnteriores) {
+          const current = (await client.query('SELECT monto,mano_obra AS "manoObra",metodo_pago AS "metodoPago" FROM lubricentro_atenciones WHERE lubricentro_id=$1 AND vehiculo_id=$2 AND id=$3 FOR UPDATE', [account.id, vehicleId, visitId])).rows[0];
+          if (!current) throw fail(404, 'Servicio no encontrado');
+          const keys = ['monto', 'manoObra', 'metodoPago'];
+          if (keys.some((key) => current[key] !== data.importesAnteriores[key]) && keys.some((key) => current[key] !== data[key])) throw fail(409, 'Los importes o el pago cambiaron. Actualizá el historial y volvé a editar el servicio.');
+        }
+        const updated = await client.query(`UPDATE lubricentro_atenciones SET fecha=$1, servicio=$2, productos=$3::jsonb, kilometraje=$4, observaciones=$5, garantia_dias=$6, cambio_aceite=COALESCE($7,cambio_aceite), monto=CASE WHEN $11 THEN $12::numeric ELSE monto END, mano_obra=CASE WHEN $11 THEN $13::numeric ELSE mano_obra END, metodo_pago=CASE WHEN $11 THEN $14::varchar ELSE metodo_pago END WHERE lubricentro_id=$8 AND vehiculo_id=$9 AND id=$10 RETURNING id`, [data.fecha, data.servicio, JSON.stringify(data.productos), data.kilometraje, data.observaciones, data.garantiaDias ?? null, data.cambioAceite ?? null, account.id, vehicleId, visitId, Boolean(data.importesAnteriores), data.monto ?? null, data.manoObra ?? null, data.metodoPago ?? null]);
         if (!updated.rowCount) throw fail(404, 'Servicio no encontrado');
+        if (data.tipoVehiculo) await client.query('UPDATE lubricentro_vehiculos SET tipo_vehiculo=$3 WHERE lubricentro_id=$1 AND id=$2', [account.id, vehicleId, data.tipoVehiculo]);
         return detail(client, account.id, vehicleId);
       });
     },

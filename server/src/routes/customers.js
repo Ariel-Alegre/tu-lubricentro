@@ -103,8 +103,15 @@ router.post('/vehicles/:id/visits', async (req, res) => {
 router.patch('/vehicles/:id/visits/:visitId', async (req, res) => {
   if (!validId(req.params.id) || !validId(req.params.visitId)) return res.status(400).json({ message: 'Servicio inválido' });
   try {
-    // Editing work details preserves the existing charge and its payment method.
-    const data = visit({ ...(req.body || {}), solicitudId: req.params.visitId, monto: '0', manoObra: null, metodoPago: null });
+    const body = req.body || {};
+    if (body.actualizarImportes !== undefined && typeof body.actualizarImportes !== 'boolean') return res.status(400).json({ message: 'Indicá si querés actualizar los importes del servicio' });
+    const financial = body.actualizarImportes === true;
+    const data = visit({ ...body, solicitudId: req.params.visitId, ...(financial ? {} : { monto: '0', manoObra: null, metodoPago: null }) });
+    if (financial) {
+      const previous = body.importesAnteriores;
+      if (!previous || !['monto', 'manoObra', 'metodoPago'].every((key) => previous[key] === null || typeof previous[key] === 'string')) return res.status(400).json({ message: 'Actualizá el historial y volvé a abrir el servicio para editar sus importes' });
+      data.importesAnteriores = previous;
+    }
     if (req.body?.cambioAceite === undefined) delete data.cambioAceite;
     const record = await store.updateCustomerVisit(req.tenant, req.params.id, req.params.visitId, data);
     publishCustomersChange(req.tenant.id, record.id);
