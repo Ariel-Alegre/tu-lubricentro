@@ -16,6 +16,10 @@ export default function configuration(phase: string): NextConfig {
   return {
     ...config,
     output: undefined,
-    async rewrites() { return { fallback: [{ source: '/:path*', destination: '/' }] }; },
+    async rewrites() { return { fallback: [
+      { source: '/historial/:token([a-f0-9]{64})', destination: '/historial' },
+      { source: '/:slug([a-z0-9]+(?:-[a-z0-9]+)*)/:plate((?!admin$|login$)[A-Za-z0-9]{5,10})', destination: '/historial' },
+      { source: '/:path*', destination: '/' },
+    ] }; },
   };
 }

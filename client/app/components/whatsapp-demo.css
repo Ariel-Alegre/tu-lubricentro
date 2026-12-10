@@ -1,0 +1,21 @@
+.whatsapp-demo { background: #f5faf8; border-block: 1px solid #e1eee7; }
+.whatsapp-demo-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 70px; align-items: start; }
+.whatsapp-demo-intro { color: #647d8f; line-height: 1.85; margin-bottom: 24px; }
+.whatsapp-demo .landing-contact-form { padding: 26px; }
+.whatsapp-demo .landing-contact-form > small { color: #647d8f; line-height: 1.6; margin: -10px 0 22px; }
+.whatsapp-demo .whatsapp-demo-note { color: #647d8f; font-size: 13px; line-height: 1.7; margin-top: 14px; }
+.whatsapp-demo-preview { background: #e9f0eb; border: 1px solid #d9e6dd; border-radius: 20px; padding: 24px; min-width: 0; }
+.whatsapp-demo-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; color: #146c49; }
+.whatsapp-demo-heading > .anticon { font-size: 30px; }
+.whatsapp-demo-heading strong, .whatsapp-demo-heading span { display: block; overflow-wrap: anywhere; }
+.whatsapp-demo-heading div > span { font-size: 12px; color: #61766a; margin-top: 4px; }
+.whatsapp-demo-bubble { background: #fff; border-radius: 0 14px 14px; padding: 22px; color: #244338; font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; box-shadow: 0 3px 12px #183e2410; }
+.whatsapp-demo-history { padding: 22px; margin-top: 22px; background: #fff; border: 1px solid #dbe7df; border-radius: 14px; scroll-margin-top: 180px; }
+.whatsapp-demo-history:target { outline: 3px solid #155fa0; outline-offset: 4px; }
+.whatsapp-demo-history h3 { font-size: 20px; margin: 12px 0 18px; }
+.whatsapp-demo-history p, .whatsapp-demo-history small { color: #647d8f; line-height: 1.8; }
+.whatsapp-demo-history p { margin: 12px 0; }
+.whatsapp-demo-bubble a, .whatsapp-demo-history-link { color: #155fa0; text-decoration: underline; text-underline-offset: 3px; }
+.whatsapp-demo-history-link { display: inline-block; margin-top: 16px; font-weight: 600; }
+@media (max-width: 800px) { .whatsapp-demo-grid { grid-template-columns: minmax(0, 1fr); gap: 30px; } }
+@media (max-width: 480px) { .whatsapp-demo-preview, .whatsapp-demo .landing-contact-form { padding: 20px; }.whatsapp-demo-history, .whatsapp-demo-bubble { padding: 18px; }.whatsapp-demo-history { scroll-margin-top: 285px; } }

@@ -5,6 +5,13 @@ import StructuredData from '../../app/components/structured-data';
 import { organizationData, SITE_URL } from '../../app/lib/seo';
 import '../../app/globals.css';
 import '../../app/components/loading-view.css';
+// Public pages are server-rendered. Their styles must be in the initial head,
+// rather than arriving with a lazy client route after its HTML is visible.
+import '../../app/landing.css';
+import '../../app/components/landing-contact.css';
+import '../../app/components/whatsapp-demo.css';
+import '../../app/components/business-directory.css';
+import '../../app/prueba-gratis/trial.css';
 import { staticBootStyles } from '../../app/lib/static-boot';
 
 const geist = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });

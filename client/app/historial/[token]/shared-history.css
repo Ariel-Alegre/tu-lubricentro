@@ -37,3 +37,7 @@
 .shared-history-error { padding: 14px; background: #fff8eb; border: 1px solid #f3dfb4; border-radius: 8px; margin-bottom: 20px; font-size: 13px; }
 .shared-history-error button { margin-left: 12px; color: #155fa0; text-decoration: underline; cursor: pointer; }
 @media (max-width: 600px) { .shared-history-topbar { padding: 14px 16px; } .shared-history-topbar > span { display: none; } .shared-history-main { padding: 20px 16px 36px; } .shared-history-hero { align-items: stretch; flex-direction: column; gap: 20px; padding: 20px; } .shared-history-business { text-align: left; border-top: 1px solid #edf1f6; padding-top: 16px; } .shared-history-visits > li { padding: 20px; } .shared-history-brand h1 { font-size: 25px; } }
+.shared-history-demo { margin-bottom: 24px; padding: 22px; border: 1px solid #bfd9ee; border-radius: 14px; background: #edf6ff; color: #234866; }
+.shared-history-demo > strong { font-size: 18px; }
+.shared-history-demo p { margin: 10px 0 16px; line-height: 1.7; }
+.shared-history-demo a { display: inline-block; margin: 0 20px 8px 0; color: #155fa0; text-decoration: underline; text-underline-offset: 3px; }

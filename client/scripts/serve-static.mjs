@@ -14,7 +14,8 @@ http.createServer(async (req, res) => {
     if (info?.isDirectory()) target = path.join(target, 'index.html');
     else if (!info) {
       if (pathname.startsWith('/_next/') || pathname.startsWith('/api/') || path.extname(pathname)) { res.writeHead(404).end(); return; }
-      target = path.join(root, 'index.html');
+      const history = /^\/historial\/[a-f0-9]{64}\/?$/.test(pathname) || /^\/(?!root\/|login\/|api\/|admin\/|historial\/|lubricentros\/|prueba-gratis\/)[a-z0-9]+(?:-[a-z0-9]+)*\/(?!admin\/?$|login\/?$)[A-Za-z0-9]{5,10}\/?$/.test(pathname);
+      target = path.join(root, history ? 'historial/index.html' : 'index.html');
     }
     const body = await readFile(target);
     res.writeHead(200, { 'Content-Type': mime[path.extname(target)] || 'application/octet-stream', 'Cache-Control': target.endsWith('.html') ? 'no-cache' : 'public, max-age=3600' }); res.end(body);

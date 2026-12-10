@@ -24,6 +24,7 @@ const TenantContent = lazy(() => import('../[slug]/admin/tenant-content'));
 const PublicProfile = lazy(() => import('../[slug]/public-profile'));
 const CustomerAccess = lazy(() => import('../[slug]/login/customer-access'));
 const History = lazy(() => import('../historial/[token]/shared-history'));
+const DemoHistory = lazy(() => import('../historial/demo/page'));
 const WhatsApp = lazy(() => import('../components/landing-whatsapp'));
 
 function Session({ slug, children }: { slug?: string; children?: ReactNode }) {
@@ -117,6 +118,7 @@ export default function StaticApp({ initialPath = '' }: { initialPath?: string }
     updateClientSeo(path);
     const privateTitles: Record<string, string> = { '/login/admin': 'Acceso de lubricentros | Tu Lubricentro', '/root/login': 'Acceso de administrador raíz | Tu Lubricentro', '/admin': 'Panel raíz | Tu Lubricentro' };
     if (privateTitles[path]) document.title = privateTitles[path];
+    if (path === '/historial/demo') document.title = 'Historial de demostración | Tu Lubricentro';
     if (window.location.hash) requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView()));
   }, [path]);
   if (!path) return <StaticRouteShell initialPath={initialPath} path={path}><LoadingView /></StaticRouteShell>;
@@ -125,6 +127,7 @@ export default function StaticApp({ initialPath = '' }: { initialPath?: string }
   if (path === '/') content = <Home />;
   else if (path === '/lubricentros') content = <Directory />;
   else if (path === '/prueba-gratis') content = <Trial />;
+  else if (path === '/historial/demo') { variant = 'history'; content = <DemoHistory />; }
   else if (path === '/login/admin') { variant = 'login'; content = <><TenantLogin /><WhatsApp /></>; }
   else if (path === '/root/login') { variant = 'access'; content = <RootAccess />; }
   else if (path === '/admin') { variant = 'panel'; content = <Session key="root"><RootPanel /></Session>; }

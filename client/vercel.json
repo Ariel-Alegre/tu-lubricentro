@@ -5,6 +5,18 @@
   "outputDirectory": "out",
   "rewrites": [
     {
+      "source": "/historial/demo/:rest*",
+      "destination": "/historial/demo/index.html"
+    },
+    {
+      "source": "/historial/:token([a-f0-9]{64})",
+      "destination": "/historial/index.html"
+    },
+    {
+      "source": "/:slug((?!root$|login$|api$|admin$|historial$|lubricentros$|prueba-gratis$)[a-z0-9]+(?:-[a-z0-9]+)*)/:plate((?!admin$|login$)[A-Za-z0-9]{5,10})",
+      "destination": "/historial/index.html"
+    },
+    {
       "source": "/((?!api(?:/|$)|_next(?:/|$)|.*\\.).*)",
       "destination": "/index.html"
     }

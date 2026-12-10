@@ -2,6 +2,16 @@ import type { Metadata } from 'next';
 
 export const SITE_URL = 'https://tulubricentro.com';
 export const SITE_NAME = 'Tu Lubricentro';
+export const historySeo = {
+  title: 'Historial de servicios | Tu Lubricentro',
+  description: 'Consultá los servicios realizados en tu vehículo, las fechas, los kilómetros y los productos utilizados, todo en un mismo lugar.',
+};
+export const historyMetadata: Metadata = {
+  ...historySeo,
+  robots: { index: false, follow: false }, referrer: 'no-referrer',
+  openGraph: { ...historySeo, type: 'website', locale: 'es_AR', siteName: SITE_NAME },
+  twitter: { ...historySeo, card: 'summary' },
+};
 export const publicSeo: Record<string, { title: string; description: string }> = {
   '/': { title: 'Software para lubricentros | Tu Lubricentro', description: 'Gestioná clientes, vehículos, servicios, stock y ventas de tu lubricentro. Compartí historiales por QR y probá Tu Lubricentro gratis por 7 días.' },
   '/lubricentros': { title: 'Encontrá lubricentros y sus servicios | Tu Lubricentro', description: 'Buscá lubricentros por nombre, ciudad o provincia. Consultá sus servicios, productos, horarios y ubicación, y contactalos por WhatsApp.' },
@@ -45,7 +55,8 @@ function meta(attribute: 'name' | 'property', key: string, value: string) {
 export function updateClientSeo(path: string, business?: { nombre: string; slug: string; ciudad?: string; hasProfile?: boolean }) {
   const known = publicSeo[path];
   const possibleBusiness = /^\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) && !['/login', '/admin', '/root', '/historial', '/api'].includes(path);
-  const page = business ? { title: `${business.nombre}${business.ciudad ? ` en ${business.ciudad}` : ''} | Tu Lubricentro`, description: `${business.nombre}: conocé sus servicios, productos y horarios de atención. Encontrá su ubicación y contactalo por WhatsApp.` } : known;
+  const history = /^\/historial(?:\/|$)/.test(path) || /^\/[a-z0-9]+(?:-[a-z0-9]+)*\/(?!admin$|login$)[a-z0-9]{5,10}$/i.test(path);
+  const page = business ? { title: `${business.nombre}${business.ciudad ? ` en ${business.ciudad}` : ''} | Tu Lubricentro`, description: `${business.nombre}: conocé sus servicios, productos y horarios de atención. Encontrá su ubicación y contactalo por WhatsApp.` } : history ? historySeo : known;
   document.title = page?.title || 'Tu Lubricentro';
   meta('name', 'description', page?.description || 'Tu Lubricentro: gestión de clientes, servicios, productos y ventas.');
   meta('name', 'robots', known || business || possibleBusiness ? 'index, follow' : 'noindex, nofollow, nosnippet');
