@@ -16,8 +16,11 @@ test('visibilidad: preferencias por comercio, API pública sin datos ocultos y n
     const endpoint = '/api/tenant/el-cano/product-visibility';
     assert.equal(own.showProductPrices, undefined); // Login only exposes token + slug.
     await req('/api/tenant/el-cano/products', { nombre: 'Aceite', precio: '1234.50', costo: '1000', pricingMode: 'sale', stock: 7 });
+    const empty = await (await req('/api/tenant/el-cano/products', { nombre: 'Sin unidades', precio: '1500', stock: 0 })).json();
     let profile = await (await fetch(base + '/api/lubricentros/el-cano')).json();
     assert.equal(profile.showProductPrices, true); assert.equal(profile.showProductStock, false);
+    assert.equal(profile.products.length, 1, 'zero stock is hidden even when stock quantities are private');
+    assert.equal(profile.products.some((product) => product.id === empty.id), false);
     assert.equal(profile.products[0].precio, '1234.50'); assert.equal('stock' in profile.products[0], false);
     for (const bad of [{}, { showProductPrices: 'false' }, { showProductStock: null }, { showProductPrices: false, showProductStock: 1 }]) assert.equal((await req(endpoint, bad)).status, 400);
     assert.equal((await req(endpoint, { showProductPrices: false }, '')).status, 401);
@@ -34,11 +37,20 @@ test('visibilidad: preferencias por comercio, API pública sin datos ocultos y n
     const stockOnly = await response.json(); assert.equal(stockOnly.showProductPrices, false); assert.equal(stockOnly.showProductStock, true);
     profile = await (await fetch(base + '/api/lubricentros/el-cano')).json();
     assert.equal('precio' in profile.products[0], false); assert.equal(profile.products[0].stock, 7);
+    assert.equal(profile.products.length, 1, 'enabling visible quantities never publishes zero-stock products');
     response = await req(endpoint, { showProductPrices: true }); assert.equal(response.status, 200);
     profile = await (await fetch(base + '/api/lubricentros/el-cano')).json();
     assert.equal(profile.products[0].precio, '1234.50'); assert.equal(profile.products[0].stock, 7);
     const privateProducts = await (await req('/api/tenant/el-cano/products')).json();
     assert.equal(privateProducts[0].precio, '1234.50'); assert.equal(privateProducts[0].stock, 7); assert.equal(privateProducts[0].costo, '1000.00');
+    assert.equal(privateProducts.some((product) => product.id === empty.id), true, 'out-of-stock products remain in the admin catalog');
+    const updateStock = async (stock) => fetch(base + `/api/tenant/el-cano/products/${empty.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${own.token}` }, body: JSON.stringify({ nombre: 'Sin unidades', precio: '1500', stock }) });
+    assert.equal((await updateStock(2)).status, 200);
+    profile = await (await fetch(base + '/api/lubricentros/el-cano')).json();
+    assert.equal(profile.products.some((product) => product.id === empty.id), true, 'restocking republishes the product');
+    assert.equal((await updateStock(0)).status, 200);
+    profile = await (await fetch(base + '/api/lubricentros/el-cano')).json();
+    assert.equal(profile.products.some((product) => product.id === empty.id), false, 'depleting stock hides it again');
     const session = await (await req('/api/tenant/el-cano/session')).json(); assert.equal(session.showProductStock, true);
     const another = await (await req('/api/tenant/lorenzo/session', undefined, other.token)).json(); assert.equal(another.showProductPrices, true); assert.equal(another.showProductStock, false);
   } finally { socket?.disconnect(); child.kill(); }

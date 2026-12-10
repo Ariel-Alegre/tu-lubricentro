@@ -17,7 +17,7 @@ export default function ProductVisibility({ products, imageVersion }: { products
   const saving = pending?.setting ?? null;
   const showPrices = pending?.setting === 'showProductPrices' ? pending.checked : tenant.showProductPrices !== false;
   const showStock = pending?.setting === 'showProductStock' ? pending.checked : tenant.showProductStock === true;
-  const previewProducts: Product[] = products.length ? products.slice(0, 2) : [{ id: 'example', nombre: 'Producto de ejemplo', descripcion: 'Así se verá un producto de tu catálogo.', precio: '15000', stock: 10 }];
+  const previewProducts: Product[] = products.length ? products.filter((product) => (product.stock ?? 0) > 0).slice(0, 2) : [{ id: 'example', nombre: 'Producto de ejemplo', descripcion: 'Así se verá un producto de tu catálogo.', precio: '15000', stock: 10 }];
   const [error, setError] = useState('');
   async function change(setting: Setting, checked: boolean) {
     setPending({ setting, checked }); setError('');
@@ -38,6 +38,7 @@ export default function ProductVisibility({ products, imageVersion }: { products
     </div>
     <div className="product-visibility-preview" aria-label="Vista previa del catálogo público">
       <div className="product-visibility-preview-heading"><h3>Vista previa</h3><span>{products.length ? 'Así lo ven tus clientes' : 'Ejemplo ilustrativo'}</span></div>
+      {products.length > 0 && previewProducts.length === 0 && <p>Los productos sin stock no aparecen en el perfil público.</p>}
       <div className="product-visibility-preview-grid">{previewProducts.map((product) => <PublicProductCard key={product.id} product={product} slug={tenant.slug} nombre={tenant.nombre} imageVersion={imageVersion} showPrices={showPrices} showStock={showStock} preview />)}</div>
     </div>
     {error && <Alert type="error" showIcon title={error} />}

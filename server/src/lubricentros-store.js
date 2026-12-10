@@ -139,7 +139,7 @@ module.exports = {
     return (await (await database()).query(`SELECT ${PRODUCT_COLUMNS} FROM lubricentro_productos WHERE lubricentro_id=$1 ORDER BY nombre, id`, [id])).rows;
   },
   async publicProducts(slug) {
-    const rows = (await (await database()).query(`SELECT p.id, p.nombre, p.descripcion, CASE WHEN l.show_product_prices THEN p.precio END AS precio, CASE WHEN l.show_product_stock THEN p.stock END AS stock, p.marca, p.modelo, p.compatibilidad, p.image_key IS NOT NULL AS "hasImage" FROM lubricentro_productos p JOIN panel_lubricentros l ON l.id=p.lubricentro_id WHERE l.slug=$1 AND l.estado='Activo' ORDER BY p.nombre, p.id`, [slug])).rows;
+    const rows = (await (await database()).query(`SELECT p.id, p.nombre, p.descripcion, CASE WHEN l.show_product_prices THEN p.precio END AS precio, CASE WHEN l.show_product_stock THEN p.stock END AS stock, p.marca, p.modelo, p.compatibilidad, p.image_key IS NOT NULL AS "hasImage" FROM lubricentro_productos p JOIN panel_lubricentros l ON l.id=p.lubricentro_id WHERE l.slug=$1 AND l.estado='Activo' AND p.stock > 0 ORDER BY p.nombre, p.id`, [slug])).rows;
     return rows.map(({ precio, stock, ...product }) => ({ ...product, ...(precio != null ? { precio } : {}), ...(stock != null ? { stock } : {}) }));
   },
   async saveProductVisibility(account, options) {
