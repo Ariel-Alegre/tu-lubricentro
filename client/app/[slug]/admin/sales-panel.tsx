@@ -3,7 +3,7 @@ import { apiFetch as fetch } from '../../lib/static-api';
 import { ContentSkeleton } from '../../components/loading-view';
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Table, Tag } from 'antd';
 import type { InputRef } from 'antd';
-import { BarcodeOutlined, CheckOutlined, DeleteOutlined, EditOutlined, EyeOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, PrinterOutlined, ShoppingCartOutlined, ToolOutlined, UndoOutlined, WalletOutlined } from '@ant-design/icons';
+import { BarcodeOutlined, CheckOutlined, DeleteOutlined, EditOutlined, EyeOutlined, HistoryOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, PrinterOutlined, ShoppingCartOutlined, ThunderboltOutlined, ToolOutlined, UndoOutlined, WalletOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import Link from '../../components/static-link';
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -47,6 +47,11 @@ export default function SalesPanel() {
   const [uncertain, setUncertain] = useState(false);
   const [receipt, setReceipt] = useState<Sale | null>(null);
   const [completedSale, setCompletedSale] = useState<Sale | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickForm] = Form.useForm<{ nombre: string; precio: string; cantidad: number }>();
+  const quickPrice = Form.useWatch('precio', quickForm) as string | undefined;
+  const quickQuantity = Form.useWatch('cantidad', quickForm) as number | undefined;
+  const quickTotal = quickPrice != null && /^\d{1,10}(\.\d{1,2})?$/.test(quickPrice) && Number.isInteger(quickQuantity) && quickQuantity! > 0 ? amountInCents(quickPrice) * quickQuantity! : null;
   const [serviceOpen, setServiceOpen] = useState(false);
   const [serviceForm] = Form.useForm<{ nombre: string; precio: string }>();
   const requestId = useRef('');
@@ -58,7 +63,7 @@ export default function SalesPanel() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(pendingKey) || 'null');
       if (!saved) return;
-      const valid = /^[0-9a-f-]{36}$/i.test(saved.solicitudId) && paymentMethods.some((m) => m.value === saved.metodoPago) && Array.isArray(saved.items) && saved.items.length > 0 && saved.items.length <= 100 && saved.items.every((item: Item) => item && (item.type === 'service' ? typeof item.serviceId === 'string' : typeof item.productId === 'string') && typeof item.nombre === 'string' && typeof item.precio === 'string' && /^\d{1,10}(\.\d{1,2})?$/.test(item.precio) && Number.isInteger(item.cantidad) && item.cantidad > 0 && item.cantidad <= 1000000);
+      const valid = /^[0-9a-f-]{36}$/i.test(saved.solicitudId) && paymentMethods.some((m) => m.value === saved.metodoPago) && Array.isArray(saved.items) && saved.items.length > 0 && saved.items.length <= 100 && saved.items.every((item: Item) => item && (item.type === 'service' ? typeof item.serviceId === 'string' : item.type === 'manual_product' ? typeof item.manualId === 'string' : typeof item.productId === 'string') && typeof item.nombre === 'string' && typeof item.precio === 'string' && /^\d{1,10}(\.\d{1,2})?$/.test(item.precio) && Number.isInteger(item.cantidad) && item.cantidad > 0 && item.cantidad <= 1000000);
       if (!valid || !['pagado', 'pendiente'].includes(saved.estado ?? 'pagado')) { sessionStorage.removeItem(pendingKey); return; }
       requestId.current = saved.solicitudId;
       startTransition(() => { setCart(saved.items); setMethod(saved.metodoPago); setSaleState(saved.estado ?? 'pagado'); setUncertain(true); });
@@ -107,11 +112,17 @@ export default function SalesPanel() {
     editCart([...cart, { type: 'service', serviceId: crypto.randomUUID(), nombre: values.nombre.trim(), precio: values.precio, cantidad: 1 }]);
     setServiceOpen(false); serviceForm.resetFields();
   }
+  function addQuickProduct(values: { nombre: string; precio: string; cantidad: number }) {
+    if (saving || uncertain) return;
+    if (cart.length >= 100) { setError('Podés incluir hasta 100 productos o servicios por venta'); return; }
+    editCart([...cart, { type: 'manual_product', manualId: crypto.randomUUID(), nombre: values.nombre.trim(), precio: values.precio, cantidad: values.cantidad }]);
+    setQuickOpen(false); quickForm.resetFields();
+  }
   const total = cart.reduce((sum, item) => sum + amountInCents(item.precio) * item.cantidad, 0);
   const invalidPrice = cart.some((item) => !/^\d{1,10}(\.\d{1,2})?$/.test(item.precio));
   const conflict = cart.some((item) => {
     if (!Number.isInteger(item.cantidad) || item.cantidad < 1 || item.cantidad > 1000000) return true;
-    if (item.type === 'service') return false;
+    if (item.type === 'service' || item.type === 'manual_product') return false;
     const product = products.find((p) => p.id === item.productId);
     return !product || (product.stock || 0) < item.cantidad || (!item.precioManual && amountInCents(product.precio) !== amountInCents(item.precio));
   });
@@ -122,7 +133,7 @@ export default function SalesPanel() {
     try { sessionStorage.setItem(pendingKey, JSON.stringify({ solicitudId: requestId.current, metodoPago: method, estado: saleState, items: cart })); } catch { /* Reintentar conserva la clave mientras la página siga abierta. */ }
     setUncertain(true);
     try {
-      const response = await fetch(`${base}/sales`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ solicitudId: requestId.current, metodoPago: method, estado: saleState, items: cart.map((item) => item.type === 'service' ? { type: 'service', serviceId: item.serviceId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : { productId: item.productId, cantidad: item.cantidad, precio: item.precio, ...(item.precioManual ? { precioManual: true } : {}) }) }), signal: AbortSignal.timeout(25000) });
+      const response = await fetch(`${base}/sales`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ solicitudId: requestId.current, metodoPago: method, estado: saleState, items: cart.map((item) => item.type === 'manual_product' ? { type: 'manual_product', manualId: item.manualId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : item.type === 'service' ? { type: 'service', serviceId: item.serviceId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : { productId: item.productId, cantidad: item.cantidad, precio: item.precio, ...(item.precioManual ? { precioManual: true } : {}) }) }), signal: AbortSignal.timeout(25000) });
       const data = await response.json();
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
       if (!response.ok) { if (response.status < 500) { setUncertain(false); try { sessionStorage.removeItem(pendingKey); } catch {} } if (response.status === 409) setReload((value) => value + 1); throw Error(data.message || 'No se pudo registrar la venta'); }
@@ -172,11 +183,12 @@ export default function SalesPanel() {
           ]} />}
         </Card>
         <Card title={<div className="sales-section-title"><span className="sales-section-icon"><ShoppingCartOutlined /></span><div><h2>Resumen de venta</h2><p>Revisá los ítems antes de cobrar.</p></div></div>} className="sales-cart" extra={<Tag>{cart.length} ítems</Tag>}>
-          <div className="sales-cart-items">{!cart.length ? <div className="sales-empty"><span><ShoppingCartOutlined /></span><h3>Tu venta comienza acá</h3><p>Elegí productos del catálogo o agregá un servicio manual.</p></div> : cart.map((item) => <div className="sales-item" key={saleItemKey(item)}>
-            <div className="sales-item-heading"><div><strong>{item.nombre}</strong>{item.type === 'service' ? <span className="sales-item-type"><ToolOutlined /> Servicio manual</span> : <ProductDetails product={item} showCompatibility={false} />}<small>{formatPrice(item.precio)} por unidad</small></div><Button type="text" icon={<DeleteOutlined />} aria-label={`Quitar ${item.nombre}`} disabled={disabled} onClick={() => editCart(cart.filter((row) => saleItemKey(row) !== saleItemKey(item)))} /></div>
-            <div className="sales-item-bottom"><div className="sales-item-unit-price"><label htmlFor={`sale-price-${saleItemKey(item)}`}>Precio unitario (ARS)</label><InputNumber<string> id={`sale-price-${saleItemKey(item)}`} aria-label={`Precio de venta de ${item.nombre}`} stringMode min="0" max="9999999999.99" precision={2} prefix="$" value={item.precio} status={item.precio === '' ? 'error' : undefined} disabled={disabled} onChange={(value) => editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, precio: value ?? '', ...(row.type !== 'service' ? { precioManual: true } : {}) } : row))} /></div><div className="sales-item-controls"><label htmlFor={`sale-quantity-${saleItemKey(item)}`}>Cantidad</label><InputNumber id={`sale-quantity-${saleItemKey(item)}`} aria-label={`Cantidad de ${item.nombre}`} min={1} max={1000000} precision={0} value={item.cantidad} disabled={disabled} onChange={(value) => editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, cantidad: typeof value === 'number' ? value : 0 } : row))} /></div><div className="sales-item-subtotal"><span>Subtotal</span><strong>{formatPrice((amountInCents(item.precio) * item.cantidad / 100).toFixed(2))}</strong></div></div>
-            {item.precioManual && item.type !== 'service' && <div className="sales-custom-price"><span>Precio personalizado</span><Button className="sales-reset-price" type="default" size="small" icon={<UndoOutlined />} disabled={disabled || !products.some((p) => p.id === item.productId)} onClick={() => { const original = products.find((p) => p.id === item.productId); if (original) editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, precio: original.precio, precioManual: false } : row)); }}>Restablecer precio</Button></div>}
+          <div className="sales-cart-items">{!cart.length ? <div className="sales-empty"><span><ShoppingCartOutlined /></span><h3>Tu venta comienza acá</h3><p>Elegí productos del catálogo, usá Venta rápida o agregá un servicio manual.</p></div> : cart.map((item) => <div className="sales-item" key={saleItemKey(item)}>
+            <div className="sales-item-heading"><div><strong>{item.nombre}</strong>{item.type === 'service' ? <span className="sales-item-type"><ToolOutlined /> Servicio manual</span> : item.type === 'manual_product' ? <span className="sales-item-type"><ThunderboltOutlined /> Venta rápida · sin catálogo</span> : <ProductDetails product={item} showCompatibility={false} />}<small>{formatPrice(item.precio)} por unidad</small></div><Button type="text" icon={<DeleteOutlined />} aria-label={`Quitar ${item.nombre}`} disabled={disabled} onClick={() => editCart(cart.filter((row) => saleItemKey(row) !== saleItemKey(item)))} /></div>
+            <div className="sales-item-bottom"><div className="sales-item-unit-price"><label htmlFor={`sale-price-${saleItemKey(item)}`}>Precio unitario (ARS)</label><InputNumber<string> id={`sale-price-${saleItemKey(item)}`} aria-label={`Precio de venta de ${item.nombre}`} stringMode min="0" max="9999999999.99" precision={2} prefix="$" value={item.precio} status={item.precio === '' ? 'error' : undefined} disabled={disabled} onChange={(value) => editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, precio: value ?? '', ...(row.type !== 'service' && row.type !== 'manual_product' ? { precioManual: true } : {}) } : row))} /></div><div className="sales-item-controls"><label htmlFor={`sale-quantity-${saleItemKey(item)}`}>Cantidad</label><InputNumber id={`sale-quantity-${saleItemKey(item)}`} aria-label={`Cantidad de ${item.nombre}`} min={1} max={1000000} precision={0} value={item.cantidad} disabled={disabled} onChange={(value) => editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, cantidad: typeof value === 'number' ? value : 0 } : row))} /></div><div className="sales-item-subtotal"><span>Subtotal</span><strong>{formatPrice((amountInCents(item.precio) * item.cantidad / 100).toFixed(2))}</strong></div></div>
+            {item.precioManual && item.type !== 'service' && item.type !== 'manual_product' && <div className="sales-custom-price"><span>Precio personalizado</span><Button className="sales-reset-price" type="default" size="small" icon={<UndoOutlined />} disabled={disabled || !products.some((p) => p.id === item.productId)} onClick={() => { const original = products.find((p) => p.id === item.productId); if (original) editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, precio: original.precio, precioManual: false } : row)); }}>Restablecer precio</Button></div>}
           </div>)}</div>
+          <Button className="sales-service-button sales-quick-button" type="primary" block icon={<ThunderboltOutlined />} disabled={disabled || cart.length >= 100} onClick={() => { quickForm.resetFields(); setQuickOpen(true); }}>Venta rápida</Button>
           <Button className="sales-service-button" type="dashed" block icon={<PlusOutlined />} disabled={disabled || cart.length >= 100} onClick={() => { serviceForm.resetFields(); setServiceOpen(true); }}>Agregar otro servicio</Button>
           {productUnits > 0 && <p className="sales-price-hint">Los precios que modifiques acá se aplican solo a esta venta. El catálogo conserva sus precios.</p>}
           {invalidPrice && <Alert type="warning" showIcon title="Completá un precio válido para cada ítem antes de cobrar." />}
@@ -207,6 +219,15 @@ export default function SalesPanel() {
       <label className="sales-payment-label" htmlFor="history-sale-state">Estado</label><Select<SaleState> id="history-sale-state" value={statusTarget} options={saleStates} disabled={statusSaving} onChange={setStatusTarget} style={{ width: '100%' }} />
       {statusTarget === 'pagado' && <><label className="sales-payment-label" htmlFor="history-sale-payment">Método de pago</label><Select id="history-sale-payment" value={statusMethod} options={paymentMethods} disabled={statusSaving} onChange={setStatusMethod} style={{ width: '100%' }} /></>}
       <Alert className="sales-state-info" showIcon type={statusTarget === 'cancelado' ? 'warning' : 'info'} title={statusTarget === 'cancelado' ? 'Se devolverá el stock de los productos que sigan en el catálogo. Esta venta dejará de contar en estadísticas y no podrá reactivarse.' : statusTarget === 'pendiente' ? 'El importe quedará pendiente de cobro y no sumará ingresos. El stock se mantiene descontado.' : 'El importe sumará a los ingresos y dejará de figurar como pendiente. El stock no se vuelve a descontar.'} /></>}
+    </Modal>
+    <Modal className="sale-quick-modal" title={<span><ThunderboltOutlined /> Venta rápida</span>} open={quickOpen} onCancel={() => setQuickOpen(false)} onOk={() => quickForm.submit()} okText="Agregar a la venta" cancelText="Cancelar" okButtonProps={{ disabled }}>
+      <p className="sales-help">Cargá el producto y cobralo en esta venta. No se agrega al catálogo ni modifica el stock registrado.</p>
+      <Form form={quickForm} layout="vertical" requiredMark={false} onFinish={addQuickProduct} disabled={disabled} initialValues={{ cantidad: 1 }}>
+        <Form.Item name="nombre" label="Nombre del producto" rules={[{ required: true, whitespace: true, message: 'Ingresá el nombre del producto' }, { max: 120 }]}><Input maxLength={120} placeholder="Ej. Filtro de aceite" /></Form.Item>
+        <Form.Item name="cantidad" label="Cantidad" rules={[{ required: true, type: 'number', min: 1, max: 1000000, message: 'Ingresá una cantidad válida' }]}><InputNumber min={1} max={1000000} precision={0} style={{ width: '100%' }} /></Form.Item>
+        <Form.Item name="precio" label="Precio unitario (ARS)" rules={[{ required: true, message: 'Ingresá el precio unitario' }]}><InputNumber<string> stringMode min="0" max="9999999999.99" precision={2} prefix="$" style={{ width: '100%' }} placeholder="0.00" /></Form.Item>
+        <div className="sales-quick-total" aria-live="polite"><span>Total del producto</span><strong>{quickTotal != null ? formatPrice((quickTotal / 100).toFixed(2)) : 'Ingresá el precio unitario'}</strong>{quickTotal != null && <small>{quickQuantity} × {formatPrice(quickPrice!)}</small>}</div>
+      </Form>
     </Modal>
     <Modal title="Agregar otro servicio" open={serviceOpen} onCancel={() => setServiceOpen(false)} onOk={() => serviceForm.submit()} okText="Agregar a la venta" cancelText="Cancelar">
       <p className="sales-help">Cargá el trabajo realizado y su importe. Se agrega únicamente a esta venta.</p>

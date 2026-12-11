@@ -144,3 +144,10 @@
   .sales-total > strong { font-size: 26px; }
   .sales-history .ant-card-body { padding-inline: 12px; }
 }
+
+.sales-cart .sales-quick-button { background: #155fa0; border-color: #155fa0; color: #fff; margin-bottom: 8px; }
+.sales-cart .sales-quick-button:hover { background: #104d83; color: #fff; }
+.sales-cart .sales-quick-button + .sales-service-button { margin-top: 0; }
+.sales-quick-total { display: grid; gap: 6px; padding: 18px 20px; background: #f0f6fc; border: 1px solid #dce8f4; border-radius: 12px; }
+.sales-quick-total > span, .sales-quick-total small { color: #65778c; font-size: 13px; }
+.sales-quick-total strong { color: #155fa0; font-size: 24px; overflow-wrap: anywhere; }
