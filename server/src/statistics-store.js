@@ -78,12 +78,12 @@ function methods({ database }) {
         ), payments AS (
           SELECT method, SUM(amount) AS amount, COUNT(*) AS operations FROM payment_events GROUP BY method
         ), products AS (
-          SELECT item->>'productId' AS id, COALESCE(MAX(p.nombre),MAX(item->>'nombre')) AS nombre,
+          SELECT COALESCE(item->>'productId','manual:' || lower(btrim(item->>'nombre'))) AS id, COALESCE(MAX(p.nombre),MAX(item->>'nombre')) AS nombre,
             SUM((item->>'cantidad')::bigint) AS units, SUM((item->>'subtotal')::numeric) AS amount
           FROM sales s CROSS JOIN LATERAL jsonb_array_elements(s.items) AS entry(item)
           LEFT JOIN lubricentro_productos p ON p.id::text=item->>'productId' AND p.lubricentro_id=$1
           WHERE COALESCE(item->>'type','product') <> 'service' AND s.estado='pagado'
-          GROUP BY item->>'productId'
+          GROUP BY COALESCE(item->>'productId','manual:' || lower(btrim(item->>'nombre')))
         )
         SELECT jsonb_build_object(
           'summary', (SELECT jsonb_build_object(
