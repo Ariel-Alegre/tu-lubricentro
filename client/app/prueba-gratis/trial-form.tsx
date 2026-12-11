@@ -13,7 +13,7 @@ export default function TrialForm() {
     setError('');
     window.location.assign(trialRequestUrl(details));
   }
-  return <section className="trial-request-card" aria-labelledby="trial-form-title"><span className="trial-request-badge">PRUEBA GRATIS · 7 DÍAS</span><h2 id="trial-form-title">Contanos de tu lubricentro</h2><p>Completá tus datos y coordinamos tu acceso por WhatsApp.</p>
+  return <section className="trial-request-card" aria-labelledby="trial-form-title"><span className="trial-request-badge">PROBALO GRATIS</span><h2 id="trial-form-title">Contanos de tu lubricentro</h2><p>Completá tus datos y coordinamos tu acceso por WhatsApp.</p>
     <form className="trial-request-form" onSubmit={submit}>
       <label htmlFor="trial-name">Tu nombre <span>Obligatorio</span></label><input id="trial-name" name="nombre" required maxLength={100} autoComplete="name" placeholder="Nombre y apellido" onChange={() => setError('')} />
       <label htmlFor="trial-business">Nombre del lubricentro <span>Obligatorio</span></label><input id="trial-business" name="comercio" required maxLength={120} autoComplete="organization" placeholder="El nombre de tu comercio" onChange={() => setError('')} />

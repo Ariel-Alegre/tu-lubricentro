@@ -13,9 +13,9 @@ export const historyMetadata: Metadata = {
   twitter: { ...historySeo, card: 'summary' },
 };
 export const publicSeo: Record<string, { title: string; description: string }> = {
-  '/': { title: 'Software para lubricentros | Tu Lubricentro', description: 'Gestioná clientes, vehículos, servicios, stock y ventas de tu lubricentro. Compartí historiales por QR y probá Tu Lubricentro gratis por 7 días.' },
+  '/': { title: 'Software para lubricentros | Tu Lubricentro', description: 'Gestioná clientes, vehículos, servicios, stock y ventas de tu lubricentro. Compartí historiales por QR y probá Tu Lubricentro gratis.' },
   '/lubricentros': { title: 'Encontrá lubricentros y sus servicios | Tu Lubricentro', description: 'Buscá lubricentros por nombre, ciudad o provincia. Consultá sus servicios, productos, horarios y ubicación, y contactalos por WhatsApp.' },
-  '/prueba-gratis': { title: 'Sistema para lubricentros: prueba gratis de 7 días', description: 'Conocé el sistema de gestión Tu Lubricentro: clientes, historial por patente, stock, ventas y estadísticas. Solicitá tu prueba gratis por 7 días.' },
+  '/prueba-gratis': { title: 'Sistema para lubricentros: prueba gratis', description: 'Conocé el sistema de gestión Tu Lubricentro: clientes, historial por patente, stock, ventas y estadísticas. Solicitá tu prueba gratis.' },
 };
 export function canonicalUrl(path: string) {
   const normalized = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
