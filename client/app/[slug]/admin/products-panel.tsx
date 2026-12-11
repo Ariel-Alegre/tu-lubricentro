@@ -3,7 +3,7 @@ import { apiFetch as fetch } from '../../lib/static-api';
 import { ContentSkeleton } from '../../components/loading-view';
 import { Alert, Button, Card, Empty, Form, Input, InputNumber, Modal, Pagination, Popconfirm, Table, Tag, Upload } from 'antd';
 import type { InputRef, TableProps } from 'antd';
-import { CameraOutlined, DeleteOutlined, EditOutlined, EyeOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { CameraOutlined, DeleteOutlined, EditOutlined, EyeOutlined, InboxOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import Link from '../../components/static-link';
 import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
@@ -18,7 +18,7 @@ import { useProductLayout } from '../../lib/use-product-layout';
 
 type Values = { nombre: string; descripcion: string; precio: string; costo?: string | null; porcentaje?: string | null; stock: number; barcode?: string; marca?: string; modelo?: string; compatibilidad?: string };
 
-export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, onLogout, createRequested = false, onCreationHandled }: { slug: string; nombre: string; version?: number; onOpenMenu: () => void; onLogout: () => void; createRequested?: boolean; onCreationHandled?: () => void }) {
+export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, onLogout, createRequested = false, onCreationHandled, stockOnly = false }: { slug: string; nombre: string; version?: number; onOpenMenu: () => void; onLogout: () => void; createRequested?: boolean; onCreationHandled?: () => void; stockOnly?: boolean }) {
   const router = useRouter();
   const [form] = Form.useForm<Values>();
   const cost = Form.useWatch('costo', form);
@@ -132,7 +132,9 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
   function actions(product: Product) {
     return <div className="tenant-product-actions"><Button onClick={() => setLabelProduct(product)} disabled={!product.barcode} aria-label={`Etiqueta de ${product.nombre}`}>Etiqueta</Button><Button icon={<EditOutlined />} onClick={() => edit(product)} disabled={deleting !== null} aria-label={`Editar ${product.nombre}`}>Editar</Button><Popconfirm title="¿Eliminar este producto?" description="Dejará de mostrarse en el catálogo público." onConfirm={() => remove(product)} okText="Eliminar" cancelText="Cancelar"><Button danger icon={<DeleteOutlined />} loading={deleting === product.id} disabled={deleting !== null} aria-label={`Eliminar ${product.nombre}`}>Eliminar</Button></Popconfirm></div>;
   }
-  const filtered = useMemo(() => searchProducts(products, deferredSearch), [products, deferredSearch]);
+  useEffect(() => { startTransition(() => { setSearch(''); setPage(1); }); }, [stockOnly]);
+  const stockProducts = useMemo(() => stockOnly ? products.filter((product) => (product.stock ?? 0) === 0) : products, [products, stockOnly]);
+  const filtered = useMemo(() => searchProducts(stockProducts, deferredSearch), [stockProducts, deferredSearch]);
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / 10)));
   const visibleProducts = filtered.slice((currentPage - 1) * 10, currentPage * 10);
   function stockLabel(product: Product) {
@@ -146,16 +148,16 @@ export default function ProductsPanel({ slug, nombre, version = 0, onOpenMenu, o
     { title: 'Código', dataIndex: 'barcode', render: (value: string) => value || 'Sin etiqueta' },
     { title: 'Acciones', key: 'acciones', render: (_, product) => actions(product), width: 340 },
   ];
-  const empty = <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search ? 'No encontramos productos con esa búsqueda.' : 'Todavía no agregaste productos.'} />;
+  const empty = <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={search ? 'No encontramos productos con esa búsqueda.' : stockOnly ? 'No hay productos sin stock. Todos tienen unidades disponibles.' : 'Todavía no agregaste productos.'} />;
 
   return <div className="tenant-products-page business-page business-page-editor">
     <header className="business-topbar"><div className="business-topbar-inner"><div className="business-platform-brand"><Button className="business-mobile-menu-button" type="text" icon={<MenuOutlined />} aria-label="Abrir menú administrativo" onClick={onOpenMenu} /><Image src="/tu-lubricentro-logo.png" alt="" width={36} height={36} /><strong>Tu Lubricentro</strong></div><div className="business-editor-top-actions"><Link href={`/${slug}`} target="_blank" className="business-admin-link"><EyeOutlined /><span>Ver perfil público</span></Link><Button icon={<LogoutOutlined />} onClick={onLogout}>Salir</Button></div></div></header>
     <main className="tenant-products-content">
-      <div className="tenant-products-title"><div><span>CATÁLOGO DE {nombre.toUpperCase()}</span><h1>Productos</h1><p>Administrá los productos, precios y stock de tu lubricentro.</p></div><Button type="primary" icon={<PlusOutlined />} onClick={() => edit(null)} disabled={loading || Boolean(error)}>Agregar producto</Button></div>
+      <div className="tenant-products-title"><div><span>CATÁLOGO DE {nombre.toUpperCase()}</span><h1>{stockOnly ? 'Productos sin stock' : 'Productos'}</h1><p>{stockOnly ? 'Revisá los productos agotados y actualizá sus unidades al reponerlos.' : 'Administrá los productos, precios y stock de tu lubricentro.'}</p></div><div className="tenant-products-title-actions"><Button icon={<InboxOutlined />} href={`/${slug}/admin/productos${stockOnly ? '' : '/sin-stock'}`}>{stockOnly ? 'Ver todos los productos' : 'Ver productos sin stock'}</Button><Button type="primary" icon={<PlusOutlined />} onClick={() => edit(null)} disabled={loading || Boolean(error)}>Agregar producto</Button></div></div>
       {error && <Alert type="error" showIcon title={error} action={<Button onClick={() => { setLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} style={{ marginBottom: 24 }} />}
       <ProductExcel slug={slug} products={products} disabled={loading || Boolean(error)} onImported={() => setReload((value) => value + 1)} />
       <Card className="tenant-products-list" styles={{ body: { padding: 0 } }}>
-        <div className="tenant-products-toolbar"><div><h2>Todos los productos</h2><p>{loading ? 'Catálogo de productos' : `${products.length} ${products.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p><Button onClick={() => searchInput.current?.focus({ cursor: 'all' })}>Escanear etiqueta</Button><p>Usá un lector USB o Bluetooth que escriba el código como teclado.</p></div><Input ref={searchInput} allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Nombre, marca, referencia, vehículo o código" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} onPressEnter={() => searchInput.current?.select()} /></div>
+        <div className="tenant-products-toolbar"><div><h2>{stockOnly ? 'Productos agotados' : 'Todos los productos'}</h2><p>{loading ? 'Catálogo de productos' : `${stockProducts.length} ${stockProducts.length === 1 ? 'producto registrado' : 'productos registrados'}`}</p><Button onClick={() => searchInput.current?.focus({ cursor: 'all' })}>Escanear etiqueta</Button><p>Usá un lector USB o Bluetooth que escriba el código como teclado.</p></div><Input ref={searchInput} allowClear prefix={<SearchOutlined />} aria-label="Buscar productos" placeholder="Nombre, marca, referencia, vehículo o código" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} onPressEnter={() => searchInput.current?.select()} /></div>
         {!error && <>{!compact ? <div className="tenant-products-table">{loading && products.length === 0 ? <ContentSkeleton /> : <Table<Product> rowKey="id" columns={columns} dataSource={filtered} loading={loading} pagination={{ current: currentPage, onChange: setPage, pageSize: 10, showSizeChanger: false, hideOnSinglePage: true }} locale={{ emptyText: empty }} />}</div> : <div className="tenant-products-mobile">{loading ? <ContentSkeleton variant="cards" /> : filtered.length ? visibleProducts.map((product) => <article className="tenant-product-card" key={product.id}><ProductPhoto slug={slug} product={product} version={imageVersion + version} className="product-photo-large" /><div className="tenant-product-name"><strong>{product.nombre}</strong><ProductDetails product={product} /><p>{product.descripcion}</p></div><span className="tenant-product-price">{formatPrice(product.precio)} <small>ARS</small></span><div className="tenant-product-stock">Stock: {stockLabel(product)}</div>{actions(product)}</article>) : empty}{filtered.length > 10 && <Pagination current={currentPage} pageSize={10} total={filtered.length} onChange={setPage} showSizeChanger={false} simple />}</div>}</>}
       </Card>
     </main>

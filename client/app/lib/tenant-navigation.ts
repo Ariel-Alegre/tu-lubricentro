@@ -6,6 +6,7 @@ export function tenantView(pathname: string, slug: string): TenantView | undefin
     [base]: 'customers',
     [`${base}/clientes`]: 'customers',
     [`${base}/productos`]: 'products',
+    [`${base}/productos/sin-stock`]: 'products',
     [`${base}/ventas`]: 'sales',
     [`${base}/estadisticas`]: 'statistics',
     [`${base}/servicios`]: 'services',

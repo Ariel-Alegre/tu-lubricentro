@@ -19,13 +19,14 @@ export default function TenantContent({ view: initialView }: { view: TenantView 
   const { tenant, onOpenMenu, onLogout } = panel;
   const pathname = usePathname();
   const view = tenantView(pathname, tenant.slug) ?? initialView;
-  useEffect(() => { document.title = `${titles[view]} | Tu Lubricentro`; }, [view]);
+  const stockOnly = pathname.replace(/\/$/, '').endsWith('/productos/sin-stock');
+  useEffect(() => { document.title = `${stockOnly ? 'Productos sin stock' : titles[view]} | Tu Lubricentro`; }, [view, stockOnly]);
   if (view === 'contact') return <ContactPanel />;
   if (view === 'hours') return <HoursPanel />;
   if (view === 'sales') return <SalesPanel />;
   if (view === 'statistics') return <StatisticsPanel />;
   if (view === 'services') return <ServicesPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} />;
-  if (view === 'products') return <ProductsPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} createRequested={panel.createProductRequested} onCreationHandled={panel.onProductCreationHandled} />;
+  if (view === 'products') return <ProductsPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} stockOnly={stockOnly} createRequested={panel.createProductRequested} onCreationHandled={panel.onProductCreationHandled} />;
   if (view === 'customers') return <CustomersPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.customersVersion} catalogVersion={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} />;
   return <BusinessProfile comercio={tenant} editor={panel} />;
 }
