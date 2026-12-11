@@ -1,5 +1,8 @@
 .tenant-products-content { max-width: 1300px; margin: 0 auto; padding: 36px; }
 .tenant-products-title-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.business-page .products-stock-filter-button.ant-btn { background: #fff; border-color: #155fa0; color: #155fa0; }
+.business-page .products-stock-filter-button.ant-btn:hover { background: #eef5fc; border-color: #104d83; color: #104d83; }
+.business-page .products-stock-filter-button.ant-btn:focus-visible { outline: 3px solid #a7cee9; outline-offset: 3px; }
 .product-details-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 600px) { .product-details-fields { grid-template-columns: minmax(0,1fr); gap: 0; } }
 .product-label-scroll { overflow-x: auto; margin-top: 20px; }
