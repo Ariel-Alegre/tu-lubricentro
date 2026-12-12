@@ -26,6 +26,11 @@ test('estadísticas: productos y mano de obra separados, pendientes y registros 
     assert.equal(response.status, 201); const mixed = (await response.json()).sale;
     const stats = async () => (await (await request(`/statistics?from=${fecha}&to=${fecha}`, undefined, 'GET')).json());
     let result = await stats();
+    assert.equal(Number(result.summary.sales), 200, 'mostrador excludes manual labor and products used in customer services');
+    assert.equal(Number(result.summary.services), 600, 'services include customer totals, legacy visits and manual labor sold at the counter');
+    assert.equal(Number(result.summary.sales) + Number(result.summary.services), Number(result.summary.income), 'the two sources account for all income without double counting');
+    assert.equal(Number(result.series[0].sales), 200);
+    assert.equal(Number(result.series[0].services), 600);
     for (const [key, value] of Object.entries({ income: 800, productIncome: 500, laborIncome: 250, unallocatedIncome: 50, pending: 900, pendingLabor: 400, pendingProducts: 500 })) assert.equal(Number(result.summary[key]), value, key);
     assert.equal(Number(result.series[0].products), 500); assert.equal(Number(result.series[0].labor), 250); assert.equal(Number(result.series[0].unallocated), 50);
     assert.equal(Number(result.payments[0].amount), 800); assert.equal(result.summary.units, 2);
