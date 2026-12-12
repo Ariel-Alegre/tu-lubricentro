@@ -19,11 +19,13 @@ function methods({ database }) {
             AND fecha < (($3::date + INTERVAL '1 day') AT TIME ZONE 'America/Argentina/Buenos_Aires')
         ), sale_breakdown AS (
           SELECT s.*, COALESCE(detail.service_amount,0) AS service_amount,
-            COALESCE(detail.service_units,0) AS service_units, detail.product_lines
+            COALESCE(detail.service_units,0) AS service_units, detail.product_lines,
+            COALESCE(detail.product_units,0) AS product_units
           FROM sales s CROSS JOIN LATERAL (
             SELECT SUM((item->>'subtotal')::numeric) FILTER (WHERE item->>'type'='service') AS service_amount,
               SUM((item->>'cantidad')::bigint) FILTER (WHERE item->>'type'='service') AS service_units,
-              COUNT(*) FILTER (WHERE COALESCE(item->>'type','product') <> 'service') AS product_lines
+              COUNT(*) FILTER (WHERE COALESCE(item->>'type','product') IN ('product','manual_product')) AS product_lines,
+              SUM((item->>'cantidad')::bigint) FILTER (WHERE COALESCE(item->>'type','product') IN ('product','manual_product')) AS product_units
             FROM jsonb_array_elements(s.items) AS entry(item)
           ) detail
         ), visits AS (
@@ -31,6 +33,7 @@ function methods({ database }) {
           WHERE lubricentro_id=$1 AND fecha >= $2::date AND fecha <= $3::date
         ), sale_summary AS (
           SELECT COUNT(*) FILTER (WHERE product_lines > 0 AND estado='pagado') AS count,
+            COALESCE(SUM(product_units) FILTER (WHERE estado='pagado'),0) AS units,
             COALESCE(SUM(total-service_amount) FILTER (WHERE estado='pagado'),0) AS amount,
             COALESCE(SUM(total) FILTER (WHERE estado='pagado'),0) AS total_amount,
             COALESCE(SUM(service_amount) FILTER (WHERE estado='pagado'),0) AS service_amount,
@@ -40,29 +43,28 @@ function methods({ database }) {
             COUNT(*) FILTER (WHERE estado='pendiente') AS pending_count FROM sale_breakdown
         ), visit_summary AS (
           SELECT COUNT(*) AS count,
-            COUNT(*) FILTER (WHERE metodo_pago IS NOT NULL) AS paid_count,
-            COALESCE(SUM(monto) FILTER (WHERE metodo_pago IS NOT NULL),0) AS paid,
+            COUNT(*) FILTER (WHERE metodo_pago IS NOT NULL AND mano_obra IS NOT NULL) AS paid_count,
+            COALESCE(SUM(mano_obra) FILTER (WHERE metodo_pago IS NOT NULL),0) AS paid,
             COALESCE(SUM(mano_obra) FILTER (WHERE metodo_pago IS NOT NULL),0) AS labor,
-            COALESCE(SUM(monto-mano_obra) FILTER (WHERE metodo_pago IS NOT NULL AND mano_obra IS NOT NULL),0) AS product_amount,
-            COALESCE(SUM(monto) FILTER (WHERE metodo_pago IS NOT NULL AND mano_obra IS NULL),0) AS unallocated,
+            0::numeric AS product_amount,
+            0::numeric AS unallocated,
             COALESCE(SUM(mano_obra) FILTER (WHERE metodo_pago IS NULL),0) AS pending_labor,
-            COALESCE(SUM(monto-mano_obra) FILTER (WHERE metodo_pago IS NULL AND mano_obra IS NOT NULL),0) AS pending_products,
-            COUNT(*) FILTER (WHERE metodo_pago IS NULL) AS pending_count,
-            COALESCE(SUM(monto) FILTER (WHERE metodo_pago IS NULL),0) AS pending,
-            COUNT(*) FILTER (WHERE metodo_pago IS NULL AND monto IS NULL) AS unpriced_count
+            0::numeric AS pending_products,
+            COUNT(*) FILTER (WHERE metodo_pago IS NULL AND mano_obra IS NOT NULL) AS pending_count,
+            COALESCE(SUM(mano_obra) FILTER (WHERE metodo_pago IS NULL),0) AS pending,
+            COUNT(*) FILTER (WHERE mano_obra IS NULL) AS unpriced_count
           FROM visits
         ), events AS (
           SELECT date_trunc($4, fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS period, total-service_amount AS amount, 'sales' AS source FROM sale_breakdown WHERE product_lines > 0 AND estado='pagado'
           UNION ALL
           SELECT date_trunc($4, fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, service_amount, 'services' FROM sale_breakdown WHERE service_units > 0 AND estado='pagado'
           UNION ALL
-          SELECT date_trunc($4, fecha::timestamp)::date, monto, 'services' FROM visits WHERE metodo_pago IS NOT NULL
+          SELECT date_trunc($4, fecha::timestamp)::date, mano_obra, 'services' FROM visits WHERE metodo_pago IS NOT NULL AND mano_obra IS NOT NULL
         ), breakdown_events AS (
           SELECT date_trunc($4, fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS period,
             total-service_amount AS products, service_amount AS labor, 0::numeric AS unallocated FROM sale_breakdown WHERE estado='pagado'
           UNION ALL
-          SELECT date_trunc($4, fecha::timestamp)::date, CASE WHEN mano_obra IS NOT NULL THEN monto-mano_obra ELSE 0 END,
-            COALESCE(mano_obra,0), CASE WHEN mano_obra IS NULL THEN monto ELSE 0 END FROM visits WHERE metodo_pago IS NOT NULL
+          SELECT date_trunc($4, fecha::timestamp)::date, 0::numeric, mano_obra, 0::numeric FROM visits WHERE metodo_pago IS NOT NULL AND mano_obra IS NOT NULL
         ), breakdown_grouped AS (
           SELECT period,SUM(products) AS products,SUM(labor) AS labor,SUM(unallocated) AS unallocated FROM breakdown_events GROUP BY period
         ), grouped AS (
@@ -74,7 +76,7 @@ function methods({ database }) {
         ), payment_events AS (
           SELECT total AS amount, metodo_pago AS method FROM sales WHERE estado='pagado'
           UNION ALL
-          SELECT monto, metodo_pago FROM visits WHERE metodo_pago IS NOT NULL
+          SELECT mano_obra, metodo_pago FROM visits WHERE metodo_pago IS NOT NULL AND mano_obra IS NOT NULL
         ), payments AS (
           SELECT method, SUM(amount) AS amount, COUNT(*) AS operations FROM payment_events GROUP BY method
         ), products AS (
@@ -82,7 +84,7 @@ function methods({ database }) {
             SUM((item->>'cantidad')::bigint) AS units, SUM((item->>'subtotal')::numeric) AS amount
           FROM sales s CROSS JOIN LATERAL jsonb_array_elements(s.items) AS entry(item)
           LEFT JOIN lubricentro_productos p ON p.id::text=item->>'productId' AND p.lubricentro_id=$1
-          WHERE COALESCE(item->>'type','product') <> 'service' AND s.estado='pagado'
+          WHERE COALESCE(item->>'type','product') IN ('product','manual_product') AND s.estado='pagado'
           GROUP BY COALESCE(item->>'productId','manual:' || lower(btrim(item->>'nombre')))
         )
         SELECT jsonb_build_object(
@@ -94,7 +96,7 @@ function methods({ database }) {
             'services',(v.paid+s.service_amount)::text,'servicesCount',v.count+s.service_units,'paidServicesCount',v.paid_count+s.paid_service_units,
             'pending',(v.pending+s.pending_amount)::text,'pendingCount',v.pending_count+s.pending_count,'unpricedCount',v.unpriced_count,
             'averageSale',COALESCE(ROUND(s.amount/NULLIF(s.count,0),2),0)::text,
-            'units',COALESCE((SELECT SUM(units) FROM products),0)
+            'units',s.units
           ) FROM sale_summary s CROSS JOIN visit_summary v),
           'series', (SELECT COALESCE(jsonb_agg(jsonb_build_object('date',to_char(b.period,'YYYY-MM-DD'),
             'sales',COALESCE(g.sales,0)::text,'services',COALESCE(g.services,0)::text,

@@ -29,12 +29,12 @@ test('estadísticas: fechas inclusivas en Argentina, importes exactos, pendiente
     const customer = randomUUID(); const vehicle = randomUUID();
     await db.query('INSERT INTO lubricentro_clientes (id,lubricentro_id,nombre) VALUES ($1,$2,$3)', [customer, own.id, 'Cliente']);
     await db.query('INSERT INTO lubricentro_vehiculos (id,lubricentro_id,cliente_id,patente) VALUES ($1,$2,$3,$4)', [vehicle, own.id, customer, 'ABC123']);
-    for (const [fecha, monto, method] of [['2026-11-20', '100.10', 'efectivo'], ['2026-11-22', '50', 'transferencia'], ['2026-11-21', '40.20', null], ['2026-11-22', null, null], ['2026-11-23', '1000', 'efectivo']]) await db.query('INSERT INTO lubricentro_atenciones (id,lubricentro_id,vehiculo_id,solicitud_id,fecha,servicio,monto,metodo_pago) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [randomUUID(), own.id, vehicle, randomUUID(), fecha, 'Servicio', monto, method]);
+    for (const [fecha, monto, method] of [['2026-11-20', '100.10', 'efectivo'], ['2026-11-22', '50', 'transferencia'], ['2026-11-21', '40.20', null], ['2026-11-22', null, null], ['2026-11-23', '1000', 'efectivo']]) await db.query('INSERT INTO lubricentro_atenciones (id,lubricentro_id,vehiculo_id,solicitud_id,fecha,servicio,monto,mano_obra,metodo_pago) VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8)', [randomUUID(), own.id, vehicle, randomUUID(), fecha, 'Servicio', monto, method]);
     const period = normalizePeriod('2026-11-20', '2026-11-22');
     const result = await store.statistics(own.id, period);
     assert.equal(result.summary.income, '162.60'); assert.equal(result.summary.sales, '12.50'); assert.equal(result.summary.services, '150.10');
     assert.equal(result.summary.salesCount, 3); assert.equal(result.summary.units, 6); assert.equal(result.summary.averageSale, '4.17');
-    assert.equal(result.summary.servicesCount, 4); assert.equal(result.summary.paidServicesCount, 2); assert.equal(result.summary.pendingCount, 2); assert.equal(result.summary.unpricedCount, 1); assert.equal(result.summary.pending, '40.20');
+    assert.equal(result.summary.servicesCount, 4); assert.equal(result.summary.paidServicesCount, 2); assert.equal(result.summary.pendingCount, 1); assert.equal(result.summary.unpricedCount, 1); assert.equal(result.summary.pending, '40.20');
     assert.equal(result.series.length, 3); assert.deepEqual(result.series.map((point) => point.date), ['2026-11-20','2026-11-21','2026-11-22']);
     assert.equal(result.series[0].sales, '2.50'); assert.equal(result.series[0].services, '100.10'); assert.equal(Number(result.series[1].sales), 0); assert.equal(result.series[2].sales, '10.00');
     assert.equal(result.payments.find((m) => m.method === 'efectivo').amount, '100.40');
@@ -52,7 +52,7 @@ test('estadísticas: fechas inclusivas en Argentina, importes exactos, pendiente
     assert.equal(manualStats.summary.units, 0); assert.deepEqual(manualStats.topProducts, [], 'los servicios manuales no cuentan como unidades de productos');
     const mixedItems = [{ productId: p.id, nombre: 'Producto', precio: '19.99', precioManual: true, cantidad: 1, subtotal: '19.99' }, { type: 'service', serviceId: randomUUID(), nombre: 'Mano de obra', precio: '300.25', cantidad: 2, subtotal: '600.50' }];
     await db.query('INSERT INTO lubricentro_ventas (id,lubricentro_id,solicitud_id,request_hash,fecha,total,metodo_pago,items) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)', [randomUUID(), own.id, randomUUID(), 'mixed', '2028-03-02T02:59:59Z', '620.49', 'efectivo', JSON.stringify(mixedItems)]);
-    for (const [monto, method] of [['100.10', 'efectivo'], ['50', null]]) await db.query('INSERT INTO lubricentro_atenciones (id,lubricentro_id,vehiculo_id,solicitud_id,fecha,servicio,monto,metodo_pago) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)', [randomUUID(), own.id, vehicle, randomUUID(), '2028-03-01', 'Cambio de aceite', monto, method]);
+    for (const [monto, method] of [['100.10', 'efectivo'], ['50', null]]) await db.query('INSERT INTO lubricentro_atenciones (id,lubricentro_id,vehiculo_id,solicitud_id,fecha,servicio,monto,mano_obra,metodo_pago) VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8)', [randomUUID(), own.id, vehicle, randomUUID(), '2028-03-01', 'Cambio de aceite', monto, method]);
     await sale(other.id, '2028-03-01T12:00:00Z', '9999', 999);
     const combined = await store.statistics(own.id, normalizePeriod('2028-03-01', '2028-03-01'));
     assert.equal(combined.summary.income, '2221.09'); assert.equal(combined.summary.sales, '19.99'); assert.equal(combined.summary.services, '2201.10');

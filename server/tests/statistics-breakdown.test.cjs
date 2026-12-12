@@ -4,7 +4,7 @@ const { fork } = require('node:child_process');
 const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
 
-test('estadísticas: productos y mano de obra separados, pendientes y registros sin desglose', async () => {
+test('estadísticas: solo Ventas y mano de obra; productos de Clientes informativos, pendientes y registros antiguos', async () => {
   const child = fork(require('node:path').join(__dirname, 'fixtures/sales-server.cjs'), [], { env: { ...process.env, TEST_PORT: '0' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
   try {
     const [{ port }] = await once(child, 'message', { signal: AbortSignal.timeout(30000) });
@@ -21,26 +21,29 @@ test('estadísticas: productos y mano de obra separados, pendientes y registros 
     assert.equal(response.status, 201); const pending = (await response.json()).visitas.find((v) => v.metodoPago === null);
     response = await request(visitPath, { ...body, solicitudId: randomUUID(), monto: '50', manoObra: null }); assert.equal(response.status, 201);
     for (const manoObra of ['501', '-1', '1.234', 'NaN', true]) assert.equal((await request(visitPath, { ...body, solicitudId: randomUUID(), manoObra })).status, 400);
+    response = await request(`${visitPath}/${vehicle.visitas[0].id}`, { fecha, servicio: 'Aceite', productos: ['Aceite', 'Filtro usado', 'Otro producto informativo'] }, 'PATCH');
+    assert.equal(response.status, 200);
+    assert.deepEqual((await response.json()).visitas.find((visit) => visit.id === vehicle.visitas[0].id).productos, ['Aceite', 'Filtro usado', 'Otro producto informativo']);
     const product = await (await request('/products', { nombre: 'Filtro', precio: '100', stock: 3 })).json();
     response = await request('/sales', { solicitudId: randomUUID(), estado: 'pagado', metodoPago: 'efectivo', items: [{ productId: product.id, precio: '100', cantidad: 2 }, { type: 'service', serviceId: randomUUID(), nombre: 'Trabajo manual', precio: '50', cantidad: 1 }] });
     assert.equal(response.status, 201); const mixed = (await response.json()).sale;
     const stats = async () => (await (await request(`/statistics?from=${fecha}&to=${fecha}`, undefined, 'GET')).json());
     let result = await stats();
     assert.equal(Number(result.summary.sales), 200, 'mostrador excludes manual labor and products used in customer services');
-    assert.equal(Number(result.summary.services), 600, 'services include customer totals, legacy visits and manual labor sold at the counter');
+    assert.equal(Number(result.summary.services), 250, 'services count only explicit labor, including manual services from Sales');
     assert.equal(Number(result.summary.sales) + Number(result.summary.services), Number(result.summary.income), 'the two sources account for all income without double counting');
     assert.equal(Number(result.series[0].sales), 200);
-    assert.equal(Number(result.series[0].services), 600);
-    for (const [key, value] of Object.entries({ income: 800, productIncome: 500, laborIncome: 250, unallocatedIncome: 50, pending: 900, pendingLabor: 400, pendingProducts: 500 })) assert.equal(Number(result.summary[key]), value, key);
-    assert.equal(Number(result.series[0].products), 500); assert.equal(Number(result.series[0].labor), 250); assert.equal(Number(result.series[0].unallocated), 50);
-    assert.equal(Number(result.payments[0].amount), 800); assert.equal(result.summary.units, 2);
+    assert.equal(Number(result.series[0].services), 250);
+    for (const [key, value] of Object.entries({ income: 450, productIncome: 200, laborIncome: 250, unallocatedIncome: 0, pending: 400, pendingLabor: 400, pendingProducts: 0 })) assert.equal(Number(result.summary[key]), value, key);
+    assert.equal(Number(result.series[0].products), 200); assert.equal(Number(result.series[0].labor), 250); assert.equal(Number(result.series[0].unallocated), 0);
+    assert.equal(Number(result.payments[0].amount), 450); assert.equal(result.summary.units, 2);
     response = await request(`${visitPath}/${pending.id}/payment`, { monto: '900', metodoPago: 'transferencia' }); assert.equal(response.status, 200);
     result = await stats();
-    for (const [key, value] of Object.entries({ income: 1700, productIncome: 1000, laborIncome: 650, unallocatedIncome: 50, pending: 0, pendingLabor: 0, pendingProducts: 0 })) assert.equal(Number(result.summary[key]), value, key);
+    for (const [key, value] of Object.entries({ income: 850, productIncome: 200, laborIncome: 650, unallocatedIncome: 0, pending: 0, pendingLabor: 0, pendingProducts: 0 })) assert.equal(Number(result.summary[key]), value, key);
     assert.equal(Number(result.summary.productIncome) + Number(result.summary.laborIncome) + Number(result.summary.unallocatedIncome), Number(result.summary.income));
     response = await request(`/sales/${mixed.id}/estado`, { estado: 'cancelado', estadoAnterior: 'pagado' }, 'PATCH'); assert.equal(response.status, 200);
     result = await stats();
-    assert.equal(Number(result.summary.income), 1450); assert.equal(Number(result.summary.productIncome), 800); assert.equal(Number(result.summary.laborIncome), 600);
+    assert.equal(Number(result.summary.income), 600); assert.equal(Number(result.summary.productIncome), 0); assert.equal(Number(result.summary.laborIncome), 600);
     // Financial snapshots remain unchanged when editing the work description.
     response = await request(`${visitPath}/${pending.id}`, { fecha, servicio: 'Trabajo corregido', manoObra: '1', monto: '1' }, 'PATCH'); assert.equal(response.status, 200);
     assert.equal((await response.json()).visitas.find((v) => v.id === pending.id).manoObra, '400.00');
