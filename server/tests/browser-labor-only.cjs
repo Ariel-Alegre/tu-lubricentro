@@ -76,17 +76,37 @@ const path = require('node:path');
     await service('Aceite');await wait('document.querySelector(".customer-modal #manoObra").value==="15000.10"');
     await ev('document.querySelector(".customer-modal #productos").focus()');await call('Input.insertText',{text:'Aceite utilizado'});await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
     assert.equal(await ev('document.querySelector(".customer-modal #manoObra").value'),'15000.10');
-    assert.equal(await ev('getComputedStyle(document.querySelector(".customer-modal #monto").closest(".ant-form-item")).display'),'none');
+    assert.notEqual(await ev('getComputedStyle(document.querySelector(".customer-modal #monto").closest(".ant-form-item")).display'),'none');
     await service('Filtro');await wait('document.querySelector(".customer-modal #manoObra").value==="20000.30"');
-    await input('.customer-modal #manoObra','2500');await wait('document.querySelector(".customer-modal #monto").value==="2500"');
+    await input('.customer-modal #manoObra','2500');await wait('Number(document.querySelector(".customer-modal #monto").value)===2500');await input('.customer-modal #monto','12000');
     await ev('document.querySelector(".customer-modal #metodoPago").focus()');await call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});await call('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});await wait('Boolean(document.querySelector(".ant-select-item-option[title=Efectivo]"))');await ev('document.querySelector(".ant-select-item-option[title=Efectivo]").click()');
     await ev('document.querySelector(".customer-modal .ant-modal-footer .ant-btn-primary").click()');await wait('!document.querySelector(".customer-modal")?.getBoundingClientRect().width');
-    const headers={Authorization:'Bearer '+token};const saved=await(await fetch(api+'/api/tenant/el-cano/customers/plate/XYZ987',{headers})).json();assert.equal(saved.visitas[0].manoObra,'2500.00');assert.equal(saved.visitas[0].monto,'2500.00');assert.deepEqual(saved.visitas[0].productos,['Aceite utilizado']);
+    const headers={Authorization:'Bearer '+token};const saved=await(await fetch(api+'/api/tenant/el-cano/customers/plate/XYZ987',{headers})).json();assert.equal(saved.visitas[0].manoObra,'2500.00');assert.equal(saved.visitas[0].monto,'12000.00');assert.deepEqual(saved.visitas[0].productos,['Aceite utilizado']);
     const catalog=await(await fetch(api+'/api/tenant/el-cano/products',{headers})).json();assert.equal(catalog.find(p=>p.id===product.id).stock,3);
     const shared=await(await fetch(api+'/api/history/vehicle/el-cano/XYZ987')).json();assert.deepEqual(shared.visitas[0].productos,['Aceite utilizado']);
+    const beforeStats=await(await fetch(api+'/api/tenant/el-cano/statistics?from='+today+'&to='+today,{headers})).json();
+    assert.equal(Number(beforeStats.summary.income),2001);assert.equal(Number(beforeStats.summary.laborIncome),0,'client total and labor do not count');
+    await call('Page.navigate',{url:site+'/el-cano/admin/ventas'});await wait('Boolean(document.querySelector(".sales-catalog-service-button"))');
+    await ev('document.querySelector(".sales-catalog-service-button").click()');
+    await wait('Boolean(document.querySelector(".sale-service-modal #catalogId")) && !document.querySelector(".sale-service-modal .ant-btn-primary").disabled');
+    async function pickSale(selector,label){
+      await ev('document.querySelector('+JSON.stringify(selector)+').focus()');
+      await call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
+      await call('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowDown',code:'ArrowDown',windowsVirtualKeyCode:40});
+      await wait('Boolean([...document.querySelectorAll(".ant-select-item-option")].find(el=>el.getAttribute("title")==='+JSON.stringify(label)+'))');
+      await ev('[...document.querySelectorAll(".ant-select-item-option")].find(el=>el.getAttribute("title")==='+JSON.stringify(label)+').click()');
+    }
+    await pickSale('.sale-service-modal #catalogId','Aceite');await wait('document.querySelector(".sale-service-modal #precio").value==="15000.10"');
+    await pickSale('.sale-service-modal #tipoVehiculo','Camioneta');await wait('document.querySelector(".sale-service-modal #precio").value==="25000.20"');
+    await input('.sale-service-modal #precio','3333.33');await ev('document.querySelector(".sale-service-modal .ant-btn-primary").click()');
+    await wait('document.querySelector(".sales-item")?.textContent.includes("Aceite")');
+    await wait('!document.querySelector(".sales-confirm-button").disabled');await ev('document.querySelector(".sales-confirm-button").click()');
+    await wait('Boolean(document.querySelector(".sale-confirmation-modal"))');
+    const unchangedServices=await(await fetch(api+'/api/tenant/el-cano/services',{headers})).json();
+    assert.equal(unchangedServices.find(service=>service.nombre==='Aceite').precioCamioneta,'25000.20');
     await call('Page.navigate',{url:site+'/el-cano/admin/estadisticas'});await wait('Boolean(document.querySelector("[data-stat=labor]"))');
     assert.equal(await ev('document.querySelectorAll(".stats-kpi").length'),6);
-    for(const [key,amount] of Object.entries({income:'4.501,00',sales:'2.001,00',labor:'2.500,00',units:'2'}))assert.ok(await ev('document.querySelector('+JSON.stringify('[data-stat='+key+']')+').textContent.includes('+JSON.stringify(amount)+')'),key);
+    for(const [key,amount] of Object.entries({income:'5.334,33',sales:'2.001,00',labor:'3.333,33',units:'2'}))assert.ok(await ev('document.querySelector('+JSON.stringify('[data-stat='+key+']')+').textContent.includes('+JSON.stringify(amount)+')'),key);
     assert.ok(await ev('document.querySelector(".stats-chart-legend").textContent.includes("Mano de obra")'));
     await button('Hoy');
     await wait(''+JSON.stringify(today)+'===new URL([...performance.getEntriesByType("resource")].filter(entry=>entry.name.includes("/statistics?")).at(-1).name).searchParams.get("from")');
@@ -99,7 +119,7 @@ const path = require('node:path');
     await wait(''+JSON.stringify(weekStart.toISOString().slice(0,10))+'===new URL([...performance.getEntriesByType("resource")].filter(entry=>entry.name.includes("/statistics?")).at(-1).name).searchParams.get("from")');
     await wait('document.querySelector("[data-stat=units]")?.textContent==="2"');
 
-    await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth'),true);assert.deepEqual(errors,[]);console.log('PASS: products sold once in Sales; customer products informational/public, no duplicate stock or income, labor-only form/manual/catalog prices, exactly six statistics cards and correct chart, mobile.');
+    await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});assert.equal(await ev('document.documentElement.scrollWidth<=innerWidth'),true);assert.deepEqual(errors,[]);console.log('PASS: products sold once in Sales; customer products informational/public, no duplicate stock or income, independent client total, Sales catalog Auto/Camioneta and custom labor prices, exactly six statistics cards and correct chart, mobile.');
   } finally {
     ws?.close();
     if (chrome && chrome.exitCode === null) { chrome.kill(); await once(chrome, 'exit').catch(() => {}); }

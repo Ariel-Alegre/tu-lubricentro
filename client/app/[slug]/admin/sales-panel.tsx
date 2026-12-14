@@ -15,6 +15,7 @@ import ProductDetails from '../../components/product-details';
 import { saleDate as date, saleItemKey, saleStates, saleStateLabel, type SaleState, type SaleItem as Item, type Sale } from '../../lib/sales';
 import SaleTicket from './sale-ticket';
 import SaleConfirmation from './sale-confirmation';
+import { servicePrice, type PricedService, type VehicleKind } from '../../lib/service-pricing';
 import './products.css';
 import './sales.css';
 
@@ -53,12 +54,29 @@ export default function SalesPanel() {
   const quickQuantity = Form.useWatch('cantidad', quickForm) as number | undefined;
   const quickTotal = quickPrice != null && /^\d{1,10}(\.\d{1,2})?$/.test(quickPrice) && Number.isInteger(quickQuantity) && quickQuantity! > 0 ? amountInCents(quickPrice) * quickQuantity! : null;
   const [serviceOpen, setServiceOpen] = useState(false);
-  const [serviceForm] = Form.useForm<{ nombre: string; precio: string }>();
+  const [serviceSource, setServiceSource] = useState<'catalog' | 'manual'>('manual');
+  const [services, setServices] = useState<(PricedService & { id: string })[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(false);
+  const [servicesError, setServicesError] = useState('');
+  const [servicesReload, setServicesReload] = useState(0);
+  const [serviceForm] = Form.useForm<{ nombre: string; precio: string; tipoVehiculo: VehicleKind; catalogId?: string }>();
   const requestId = useRef('');
   const submitting = useRef(false);
   const scan = useRef<InputRef>(null);
   const base = `/api/tenant/${tenant.slug}`;
   const pendingKey = `pending-sale:${tenant.id}`;
+  useEffect(() => {
+    if (!serviceOpen || serviceSource !== 'catalog') return;
+    const controller = new AbortController();
+    fetch(`${base}/services`, { cache: 'no-store', signal: controller.signal }).then(async (response) => {
+      if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); return; }
+      const data = await response.json();
+      if (!response.ok) throw Error(data.message || 'No se pudieron cargar los servicios');
+      if (!controller.signal.aborted) { setServices(data); setServicesError(''); }
+    }).catch((cause) => { if (!controller.signal.aborted) setServicesError(cause instanceof Error ? cause.message : 'No se pudieron cargar los servicios'); })
+      .finally(() => { if (!controller.signal.aborted) setServicesLoading(false); });
+    return () => controller.abort();
+  }, [base, catalogVersion, router, serviceOpen, serviceSource, servicesReload]);
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(pendingKey) || 'null');
@@ -111,6 +129,14 @@ export default function SalesPanel() {
     if (cart.length >= 100) { setError('Podés incluir hasta 100 productos o servicios por venta'); return; }
     editCart([...cart, { type: 'service', serviceId: crypto.randomUUID(), nombre: values.nombre.trim(), precio: values.precio, cantidad: 1 }]);
     setServiceOpen(false); serviceForm.resetFields();
+  }
+  function openService(source: 'catalog' | 'manual') {
+    serviceForm.resetFields(); serviceForm.setFieldsValue({ tipoVehiculo: 'auto' });
+    setServiceSource(source); setServicesError(''); setServicesLoading(source === 'catalog'); setServiceOpen(true);
+  }
+  function selectService(id: string | undefined, kind: VehicleKind = serviceForm.getFieldValue('tipoVehiculo')) {
+    const service = services.find((item) => item.id === id);
+    serviceForm.setFieldsValue({ nombre: service?.nombre ?? '', precio: servicePrice(service, kind) ?? undefined });
   }
   function addQuickProduct(values: { nombre: string; precio: string; cantidad: number }) {
     if (saving || uncertain) return;
@@ -183,13 +209,14 @@ export default function SalesPanel() {
           ]} />}
         </Card>
         <Card title={<div className="sales-section-title"><span className="sales-section-icon"><ShoppingCartOutlined /></span><div><h2>Resumen de venta</h2><p>Revisá los ítems antes de cobrar.</p></div></div>} className="sales-cart" extra={<Tag>{cart.length} ítems</Tag>}>
-          <div className="sales-cart-items">{!cart.length ? <div className="sales-empty"><span><ShoppingCartOutlined /></span><h3>Tu venta comienza acá</h3><p>Elegí productos del catálogo, usá Venta rápida o agregá un servicio manual.</p></div> : cart.map((item) => <div className="sales-item" key={saleItemKey(item)}>
-            <div className="sales-item-heading"><div><strong>{item.nombre}</strong>{item.type === 'service' ? <span className="sales-item-type"><ToolOutlined /> Servicio manual</span> : item.type === 'manual_product' ? <span className="sales-item-type"><ThunderboltOutlined /> Venta rápida · sin catálogo</span> : <ProductDetails product={item} showCompatibility={false} />}<small>{formatPrice(item.precio)} por unidad</small></div><Button type="text" icon={<DeleteOutlined />} aria-label={`Quitar ${item.nombre}`} disabled={disabled} onClick={() => editCart(cart.filter((row) => saleItemKey(row) !== saleItemKey(item)))} /></div>
+          <div className="sales-cart-items">{!cart.length ? <div className="sales-empty"><span><ShoppingCartOutlined /></span><h3>Tu venta comienza acá</h3><p>Elegí productos del catálogo, usá Venta rápida o agregá servicios de mano de obra.</p></div> : cart.map((item) => <div className="sales-item" key={saleItemKey(item)}>
+            <div className="sales-item-heading"><div><strong>{item.nombre}</strong>{item.type === 'service' ? <span className="sales-item-type"><ToolOutlined /> Mano de obra</span> : item.type === 'manual_product' ? <span className="sales-item-type"><ThunderboltOutlined /> Venta rápida · sin catálogo</span> : <ProductDetails product={item} showCompatibility={false} />}<small>{formatPrice(item.precio)} por unidad</small></div><Button type="text" icon={<DeleteOutlined />} aria-label={`Quitar ${item.nombre}`} disabled={disabled} onClick={() => editCart(cart.filter((row) => saleItemKey(row) !== saleItemKey(item)))} /></div>
             <div className="sales-item-bottom"><div className="sales-item-unit-price"><label htmlFor={`sale-price-${saleItemKey(item)}`}>Precio unitario (ARS)</label><InputNumber<string> id={`sale-price-${saleItemKey(item)}`} aria-label={`Precio de venta de ${item.nombre}`} stringMode min="0" max="9999999999.99" precision={2} prefix="$" value={item.precio} status={item.precio === '' ? 'error' : undefined} disabled={disabled} onChange={(value) => editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, precio: value ?? '', ...(row.type !== 'service' && row.type !== 'manual_product' ? { precioManual: true } : {}) } : row))} /></div><div className="sales-item-controls"><label htmlFor={`sale-quantity-${saleItemKey(item)}`}>Cantidad</label><InputNumber id={`sale-quantity-${saleItemKey(item)}`} aria-label={`Cantidad de ${item.nombre}`} min={1} max={1000000} precision={0} value={item.cantidad} disabled={disabled} onChange={(value) => editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, cantidad: typeof value === 'number' ? value : 0 } : row))} /></div><div className="sales-item-subtotal"><span>Subtotal</span><strong>{formatPrice((amountInCents(item.precio) * item.cantidad / 100).toFixed(2))}</strong></div></div>
             {item.precioManual && item.type !== 'service' && item.type !== 'manual_product' && <div className="sales-custom-price"><span>Precio personalizado</span><Button className="sales-reset-price" type="default" size="small" icon={<UndoOutlined />} disabled={disabled || !products.some((p) => p.id === item.productId)} onClick={() => { const original = products.find((p) => p.id === item.productId); if (original) editCart(cart.map((row) => saleItemKey(row) === saleItemKey(item) ? { ...row, precio: original.precio, precioManual: false } : row)); }}>Restablecer precio</Button></div>}
           </div>)}</div>
           <Button className="sales-service-button sales-quick-button" type="primary" block icon={<ThunderboltOutlined />} disabled={disabled || cart.length >= 100} onClick={() => { quickForm.resetFields(); setQuickOpen(true); }}>Venta rápida</Button>
-          <Button className="sales-service-button" type="dashed" block icon={<PlusOutlined />} disabled={disabled || cart.length >= 100} onClick={() => { serviceForm.resetFields(); setServiceOpen(true); }}>Agregar otro servicio</Button>
+          <Button className="sales-service-button sales-catalog-service-button" block icon={<ToolOutlined />} disabled={disabled || cart.length >= 100} onClick={() => openService('catalog')}>Servicios</Button>
+          <Button className="sales-service-button" type="dashed" block icon={<PlusOutlined />} disabled={disabled || cart.length >= 100} onClick={() => openService('manual')}>Agregar otro servicio</Button>
           {productUnits > 0 && <details className="sales-price-info"><summary>Precios de esta venta</summary><p>Los precios que modifiques acá se aplican solo a esta venta. El catálogo conserva sus precios.</p></details>}
           {invalidPrice && <Alert type="warning" showIcon title="Completá un precio válido para cada ítem antes de cobrar." />}
           {conflict && !uncertain && <Alert type="warning" showIcon title="Revisá el precio o stock de los productos." description="Corregí las cantidades o actualizá los precios para continuar." action={<Button onClick={() => editCart(cart.map((item) => { const p = products.find((product) => product.id === item.productId); return p && !item.precioManual ? { ...item, precio: p.precio } : item; }))}>Actualizar precios</Button>} />}
@@ -229,11 +256,16 @@ export default function SalesPanel() {
         <div className="sales-quick-total" aria-live="polite"><span>Total del producto</span><strong>{quickTotal != null ? formatPrice((quickTotal / 100).toFixed(2)) : 'Ingresá el precio unitario'}</strong>{quickTotal != null && <small>{quickQuantity} × {formatPrice(quickPrice!)}</small>}</div>
       </Form>
     </Modal>
-    <Modal title="Agregar otro servicio" open={serviceOpen} onCancel={() => setServiceOpen(false)} onOk={() => serviceForm.submit()} okText="Agregar a la venta" cancelText="Cancelar">
-      <p className="sales-help">Cargá el trabajo realizado y su importe. Se agrega únicamente a esta venta.</p>
+    <Modal className="sale-service-modal" title={serviceSource === 'catalog' ? 'Servicios · Mano de obra' : 'Agregar otro servicio'} open={serviceOpen} onCancel={() => setServiceOpen(false)} onOk={() => serviceForm.submit()} okText="Agregar a la venta" cancelText="Cancelar" okButtonProps={{ disabled: disabled || (serviceSource === 'catalog' && (servicesLoading || Boolean(servicesError))) }}>
+      <p className="sales-help">Elegí la mano de obra y revisá el importe. Al confirmar la venta, se registra en estadísticas sin descontar stock de productos.</p>
+      {serviceSource === 'catalog' && servicesError && <Alert type="error" showIcon title={servicesError} action={<Button onClick={() => { setServicesLoading(true); setServicesReload((value) => value + 1); }}>Reintentar</Button>} />}
       <Form form={serviceForm} layout="vertical" requiredMark={false} onFinish={addService} disabled={disabled}>
+        {serviceSource === 'catalog' && <>
+          <Form.Item name="tipoVehiculo" label="Tipo de vehículo" rules={[{ required: true }]}><Select options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} onChange={(kind: VehicleKind) => selectService(serviceForm.getFieldValue('catalogId'), kind)} /></Form.Item>
+          <Form.Item name="catalogId" label="Servicio del catálogo" rules={[{ required: true, message: 'Seleccioná el servicio' }]}><Select showSearch optionFilterProp="label" loading={servicesLoading} disabled={disabled || servicesLoading || Boolean(servicesError)} placeholder="Buscá un servicio" options={services.map((service) => ({ value: service.id, label: service.nombre }))} onChange={(id: string) => selectService(id)} notFoundContent={servicesLoading ? 'Cargando servicios…' : 'No hay servicios. Podés cargarlos en Servicios o usar Agregar otro servicio.'} /></Form.Item>
+        </>}
         <Form.Item name="nombre" label="Descripción del servicio" rules={[{ required: true, whitespace: true, message: 'Ingresá el servicio realizado' }, { max: 120 }]}><Input maxLength={120} placeholder="Ej. Mano de obra · cambio de filtro" /></Form.Item>
-        <Form.Item name="precio" label="Importe (ARS)" rules={[{ required: true, message: 'Ingresá el importe del servicio' }]}><InputNumber<string> stringMode min="0" max="9999999999.99" precision={2} prefix="$" style={{ width: '100%' }} placeholder="0.00" /></Form.Item>
+        <Form.Item name="precio" label="Mano de obra (ARS)" extra="Podés cambiar el precio para esta venta sin modificar el servicio guardado." rules={[{ required: true, message: 'Ingresá el importe del servicio' }]}><InputNumber<string> stringMode min="0" max="9999999999.99" precision={2} prefix="$" style={{ width: '100%' }} placeholder="0.00" /></Form.Item>
       </Form>
     </Modal>
   </div>;

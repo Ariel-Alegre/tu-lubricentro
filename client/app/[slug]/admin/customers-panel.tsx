@@ -7,7 +7,7 @@ import { CarOutlined, EditOutlined, HistoryOutlined, LogoutOutlined, MenuOutline
 import Image from 'next/image';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { useRouter } from '../../lib/static-navigation';
-import { normalizePlate, today, visitDate, paymentMethods, type PaymentMethod, type Visit, type CustomerList, type Vehicle, type VehicleHistory } from '../../lib/customers';
+import { amountInCents, normalizePlate, today, visitDate, paymentMethods, type PaymentMethod, type Visit, type CustomerList, type Vehicle, type VehicleHistory } from '../../lib/customers';
 import { formatPrice } from '../../lib/products';
 import './products.css';
 import './customers.css';
@@ -28,7 +28,8 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   const [editingCustomer, setEditingCustomer] = useState<Vehicle | null>(null);
   const [customerSaving, setCustomerSaving] = useState(false);
   const [customerError, setCustomerError] = useState('');
-  const total = Form.useWatch('manoObra', form);
+  const total = Form.useWatch('monto', form);
+  const labor = Form.useWatch('manoObra', form);
   const vehicleKind = Form.useWatch('tipoVehiculo', form);
   const [paymentVisit, setPaymentVisit] = useState<Visit | null>(null);
   const [paymentSaving, setPaymentSaving] = useState(false);
@@ -113,7 +114,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
   }
   function editVisit(visit: Visit) {
     form.resetFields(); setFormError(''); setSuccess('');
-    form.setFieldsValue({ monto: visit.manoObra ?? visit.monto ?? undefined, manoObra: visit.manoObra ?? null, metodoPago: visit.metodoPago ?? 'pendiente', tipoVehiculo: history?.tipoVehiculo ?? undefined, fecha: visit.fecha, servicios: visit.servicio.split(' · '), productos: visit.productos, kilometraje: visit.kilometraje, observaciones: visit.observaciones, garantiaDias: visit.garantiaDias ?? null, cambioAceite: visit.cambioAceite === true });
+    form.setFieldsValue({ monto: visit.monto ?? undefined, manoObra: visit.manoObra ?? null, metodoPago: visit.metodoPago ?? 'pendiente', tipoVehiculo: history?.tipoVehiculo ?? undefined, fecha: visit.fecha, servicios: visit.servicio.split(' · '), productos: visit.productos, kilometraje: visit.kilometraje, observaciones: visit.observaciones, garantiaDias: visit.garantiaDias ?? null, cambioAceite: visit.cambioAceite === true });
     setEditingVisit(visit); setMode('edit');
   }
   function changeServices(names: string[], kind: VehicleKind | null = form.getFieldValue('tipoVehiculo') ?? null) {
@@ -121,7 +122,11 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
     applyLabor(value);
   }
   function applyLabor(value: string | null | undefined) {
-    form.setFieldsValue({ manoObra: value, monto: value ?? undefined });
+    const previous = labor;
+    const currentTotal = form.getFieldValue('monto');
+    // Preserve the product portion of the informational total when labor changes.
+    const remainder = currentTotal == null || currentTotal === '' ? 0 : Math.max(0, amountInCents(currentTotal) - amountInCents(previous ?? '0'));
+    form.setFieldsValue({ manoObra: value, monto: value == null ? currentTotal : ((remainder + amountInCents(value)) / 100).toFixed(2) });
   }
 
   function viewHistory(id: string) {
@@ -232,7 +237,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
       {detailError && <Alert type="error" showIcon title={detailError} action={<Button onClick={() => { setDetailLoading(true); setReload((value) => value + 1); }}>Reintentar</Button>} />}
       {detailLoading ? <ContentSkeleton variant="history" /> : history ? <CustomerHistory history={history} businessName={nombre} slug={slug} referenceDay={serviceDay} onAdd={() => open('visit')} onCharge={charge} onShare={() => setShareOpen(true)} onEdit={() => editCustomer(history)} onEditVisit={editVisit} /> : !detailError && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Este vehículo todavía no tiene servicios registrados." />}
     </Modal>
-    <Modal className="customer-modal" title={<div className="customer-form-title"><span>{mode === 'register' ? <CarOutlined /> : <ToolOutlined />}</span><div><strong>{mode === 'register' ? includeService ? 'Registrar vehículo y primer servicio' : 'Registrar cliente y vehículo' : `${mode === 'edit' ? 'Editar servicio' : 'Nuevo servicio'} · ${history?.patente ?? ''}`}</strong><small>{mode === 'register' ? includeService ? 'Cargá los datos una vez y seguí cada visita por patente.' : 'Guardá al cliente y su vehículo sin registrar servicios ni cobros.' : mode === 'edit' ? 'Corregí los datos del servicio registrado.' : 'Agregá un nuevo trabajo al historial del vehículo.'}</small></div></div>} open={mode !== null} centered width={760} onCancel={() => { if (!saving) setMode(null); }} onOk={() => form.submit()} okText={mode === 'register' ? includeService ? 'Registrar primer servicio' : 'Registrar cliente' : mode === 'edit' ? 'Guardar cambios' : 'Guardar servicio'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} footer={(_, { OkBtn, CancelBtn }) => <div className="customer-form-footer"><div><span>{mode === 'register' && !includeService ? 'Historial del vehículo' : 'Mano de obra del servicio'}</span><strong>{mode === 'register' && !includeService ? 'Sin servicios registrados' : total != null && total !== '' ? formatPrice(String(total)) : 'Ingresá el monto'}</strong></div><div className="customer-form-footer-actions"><CancelBtn /><OkBtn /></div></div>} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { padding: '20px 24px', maxHeight: 'min(65dvh, calc(100dvh - 280px), 680px)', overflowY: 'auto', background: '#f6f8fb' }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
+    <Modal className="customer-modal" title={<div className="customer-form-title"><span>{mode === 'register' ? <CarOutlined /> : <ToolOutlined />}</span><div><strong>{mode === 'register' ? includeService ? 'Registrar vehículo y primer servicio' : 'Registrar cliente y vehículo' : `${mode === 'edit' ? 'Editar servicio' : 'Nuevo servicio'} · ${history?.patente ?? ''}`}</strong><small>{mode === 'register' ? includeService ? 'Cargá los datos una vez y seguí cada visita por patente.' : 'Guardá al cliente y su vehículo sin registrar servicios ni cobros.' : mode === 'edit' ? 'Corregí los datos del servicio registrado.' : 'Agregá un nuevo trabajo al historial del vehículo.'}</small></div></div>} open={mode !== null} centered width={760} onCancel={() => { if (!saving) setMode(null); }} onOk={() => form.submit()} okText={mode === 'register' ? includeService ? 'Registrar primer servicio' : 'Registrar cliente' : mode === 'edit' ? 'Guardar cambios' : 'Guardar servicio'} cancelText="Cancelar" confirmLoading={saving} cancelButtonProps={{ disabled: saving }} footer={(_, { OkBtn, CancelBtn }) => <div className="customer-form-footer"><div><span>{mode === 'register' && !includeService ? 'Historial del vehículo' : 'Monto total del servicio'}</span><strong>{mode === 'register' && !includeService ? 'Sin servicios registrados' : total != null && total !== '' ? formatPrice(String(total)) : 'Ingresá el monto'}</strong></div><div className="customer-form-footer-actions"><CancelBtn /><OkBtn /></div></div>} styles={{ container: { padding: 0, borderRadius: 16, overflow: 'hidden' }, header: { padding: '20px 24px', marginBottom: 0 }, body: { padding: '20px 24px', maxHeight: 'min(65dvh, calc(100dvh - 280px), 680px)', overflowY: 'auto', background: '#f6f8fb' }, footer: { marginTop: 0, padding: '16px 24px', borderTop: '1px solid #e9eef5' } }}>
       {formError && <Alert type="error" showIcon title={formError} />}
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} disabled={saving} scrollToFirstError={{ focus: true }}>
         {mode === 'register' && <>
@@ -255,13 +260,13 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
         <Form.Item name="productos" label="Productos utilizados" extra="Solo para el historial del cliente: no suma importes ni descuenta stock. Registrá la venta de estos productos en Ventas." rules={[{ type: 'array', max: 12, message: 'Podés agregar hasta 12 productos' }]}><Select mode="tags" options={productOptions} tokenSeparators={[';']} placeholder="Ej. Aceite 10W-40, filtro de aceite" /></Form.Item>
         <Form.Item name="observaciones" label="Observaciones (opcional)"><Input.TextArea rows={3} maxLength={1000} showCount /></Form.Item>
         </section>
-        <section className="customer-form-section customer-form-billing"><div className="customer-form-section-heading"><WalletOutlined /><div><h3>Cobro del servicio</h3><p>Acá se cobra únicamente la mano de obra. Los productos se cobran en Ventas.</p></div></div>
+        <section className="customer-form-section customer-form-billing"><div className="customer-form-section-heading"><WalletOutlined /><div><h3>Importes del historial</h3><p>Anotá el total del trabajo y la mano de obra como referencia. Registrá el cobro de productos y servicios en Ventas.</p></div></div>
         <div className="customer-form-grid">
-          <Form.Item name="manoObra" label="Mano de obra a cobrar (ARS)" extra="Se calcula al seleccionar servicios. Podés modificarlo manualmente; ingresá 0 si no corresponde cobrar mano de obra." rules={[{ required: mode !== 'edit', message: 'Ingresá la mano de obra o 0 si no corresponde' }]}><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} onChange={applyLabor} style={{ width: '100%' }} /></Form.Item>
-          <Form.Item name="monto" hidden><Input /></Form.Item>
+          <Form.Item name="manoObra" label="Mano de obra (ARS)" extra="Se calcula al seleccionar servicios y podés modificarla. Este importe es informativo." rules={[{ required: mode !== 'edit', message: 'Ingresá la mano de obra o 0 si no corresponde' }]}><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} onChange={applyLabor} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="monto" label="Monto total (ARS)" extra="Total de productos y mano de obra que cobraste al cliente. No se suma a las estadísticas." rules={[{ required: true, message: 'Ingresá el monto total' }, { validator: (_, value) => value == null || amountInCents(value) >= amountInCents(form.getFieldValue('manoObra') ?? '0') ? Promise.resolve() : Promise.reject(new Error('El total no puede ser menor que la mano de obra')) }]} dependencies={['manoObra']}><InputNumber<string> stringMode prefix="$" min="0" max="9999999999.99" precision={2} style={{ width: '100%' }} /></Form.Item>
           <Form.Item name="metodoPago" label="Estado y método de pago" rules={[{ required: true, message: 'Elegí cómo se paga' }]}><Select disabled={saving || total == null || total === ''} options={[{ value: 'pendiente', label: 'Pendiente de pago' }, ...paymentMethods]} /></Form.Item>
         </div>
-        <div className="customer-charge-preview"><small>Solo la mano de obra se suma a las estadísticas. Los productos utilizados quedan como información del historial. Si elegís un método de pago, la mano de obra se registra como pagada.</small></div>
+        <div className="customer-charge-preview"><small>Este registro es solo para el historial: no genera una venta ni descuenta stock. Las estadísticas y los pendientes de cobro se calculan únicamente con lo que registres en Ventas.</small></div>
         </section>
         </>}
       </Form>

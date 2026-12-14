@@ -54,7 +54,7 @@ function PaymentChart({ data }: { data: Statistics }) {
 }
 
 export default function StatisticsPanel() {
-  const { tenant, catalogVersion, customersVersion, onOpenMenu, onLogout } = useTenantPanel();
+  const { tenant, catalogVersion, onOpenMenu, onLogout } = useTenantPanel();
   const router = useRouter();
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null);
   const [period, setPeriod] = useState<Period | null>(null);
@@ -78,7 +78,7 @@ export default function StatisticsPanel() {
         if (!controller.signal.aborted) { setResult({ key, data }); setFailure(null); }
       }).catch((error) => { if (!controller.signal.aborted) setFailure({ key, message: error.message || 'No se pudieron consultar las estadísticas' }); });
     return () => controller.abort();
-  }, [period, key, tenant.slug, catalogVersion, customersVersion, reload, router]);
+  }, [period, key, tenant.slug, catalogVersion, reload, router]);
   const data = result?.key === key ? result.data : null;
   const error = failure?.key === key ? failure.message : '';
   const loading = !data && !error;
@@ -90,7 +90,7 @@ export default function StatisticsPanel() {
   const cards = summary ? [
     { key: 'income', label: 'Ingresos registrados', value: formatPrice(summary.income), note: 'Ventas de productos + mano de obra cobrada', icon: <DollarOutlined />, featured: true },
     { key: 'sales', label: 'Ventas', value: formatPrice(summary.sales), note: `${summary.salesCount} ventas pagadas · Productos de catálogo y venta rápida`, icon: <ShoppingCartOutlined /> },
-    { key: 'labor', label: 'Mano de obra', value: formatPrice(summary.laborIncome), note: 'Mano de obra de Clientes + Otro servicio de Ventas', icon: <ToolOutlined /> },
+    { key: 'labor', label: 'Mano de obra', value: formatPrice(summary.laborIncome), note: 'Servicios y mano de obra cobrados en Ventas', icon: <ToolOutlined /> },
     { key: 'units', label: 'Productos vendidos', value: summary.units.toLocaleString('es-AR'), note: 'Unidades de ventas pagadas dentro del período elegido', icon: <ShoppingOutlined /> },
     { key: 'average', label: 'Promedio por venta', value: formatPrice(summary.averageSale), note: 'Solo ventas de productos en mostrador', icon: <BarChartOutlined /> },
     { key: 'pending', label: 'Pendiente de cobro', value: formatPrice(summary.pending), note: `${summary.pendingCount} operaciones pendientes${summary.unpricedCount ? ` · ${summary.unpricedCount} sin mano de obra definida` : ''} · Mano de obra: ${formatPrice(summary.pendingLabor)} · Productos: ${formatPrice(summary.pendingProducts)}`, icon: <CalendarOutlined /> },
@@ -108,7 +108,7 @@ export default function StatisticsPanel() {
         <Card className="stats-products" title="Productos más vendidos" extra={<Tag>Top 10</Tag>}><Table rowKey="id" size="small" dataSource={data.topProducts} pagination={false} scroll={{ x: 500 }} locale={{ emptyText: 'No hay ventas de productos en este período' }} columns={[
           { title: 'Producto', dataIndex: 'nombre' }, { title: 'Unidades', dataIndex: 'units', render: (value: number) => value.toLocaleString('es-AR') }, { title: 'Importe vendido', dataIndex: 'amount', render: (value: string) => formatPrice(value) },
         ]} /></Card>
-        <p className="stats-note">Ingresos registrados suma las ventas de productos y la mano de obra pagada, sin descontar costos. Los productos anotados en Clientes son informativos: no generan ventas, ingresos ni unidades vendidas. Registrá su cobro en Ventas. En Clientes se suma únicamente el importe de mano de obra; “Otro servicio” de Ventas también cuenta como mano de obra. Los pendientes se muestran aparte y las ventas canceladas no se suman. Los registros antiguos sin mano de obra definida no se agregan a ingresos ni pendientes hasta completar ese importe.</p>
+        <p className="stats-note">Todos los importes se calculan únicamente desde Ventas: productos por un lado y servicios o mano de obra por otro. Clientes conserva el total, los trabajos y los productos como historial informativo, sin sumar ingresos ni pendientes ni descontar stock. Los ingresos incluyen solo ventas pagadas, sin descontar costos. Las ventas pendientes se muestran aparte y las canceladas no se suman.</p>
       </>}
     </main>
   </div>;

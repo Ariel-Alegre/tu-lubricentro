@@ -4,7 +4,7 @@ const { fork } = require('node:child_process');
 const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
 
-test('estadísticas: solo Ventas y mano de obra; productos de Clientes informativos, pendientes y registros antiguos', async () => {
+test('estadísticas: solo Ventas; total, mano de obra y productos de Clientes informativos, pendientes y registros antiguos', async () => {
   const child = fork(require('node:path').join(__dirname, 'fixtures/sales-server.cjs'), [], { env: { ...process.env, TEST_PORT: '0' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
   try {
     const [{ port }] = await once(child, 'message', { signal: AbortSignal.timeout(30000) });
@@ -30,20 +30,27 @@ test('estadísticas: solo Ventas y mano de obra; productos de Clientes informati
     const stats = async () => (await (await request(`/statistics?from=${fecha}&to=${fecha}`, undefined, 'GET')).json());
     let result = await stats();
     assert.equal(Number(result.summary.sales), 200, 'mostrador excludes manual labor and products used in customer services');
-    assert.equal(Number(result.summary.services), 250, 'services count only explicit labor, including manual services from Sales');
+    assert.equal(Number(result.summary.services), 50, 'services count only explicit labor, including manual services from Sales');
     assert.equal(Number(result.summary.sales) + Number(result.summary.services), Number(result.summary.income), 'the two sources account for all income without double counting');
     assert.equal(Number(result.series[0].sales), 200);
-    assert.equal(Number(result.series[0].services), 250);
-    for (const [key, value] of Object.entries({ income: 450, productIncome: 200, laborIncome: 250, unallocatedIncome: 0, pending: 400, pendingLabor: 400, pendingProducts: 0 })) assert.equal(Number(result.summary[key]), value, key);
-    assert.equal(Number(result.series[0].products), 200); assert.equal(Number(result.series[0].labor), 250); assert.equal(Number(result.series[0].unallocated), 0);
-    assert.equal(Number(result.payments[0].amount), 450); assert.equal(result.summary.units, 2);
+    assert.equal(Number(result.series[0].services), 50);
+    for (const [key, value] of Object.entries({ income: 250, productIncome: 200, laborIncome: 50, unallocatedIncome: 0, pending: 0, pendingLabor: 0, pendingProducts: 0 })) assert.equal(Number(result.summary[key]), value, key);
+    assert.equal(Number(result.series[0].products), 200); assert.equal(Number(result.series[0].labor), 50); assert.equal(Number(result.series[0].unallocated), 0);
+    assert.equal(Number(result.payments[0].amount), 250); assert.equal(result.summary.units, 2);
     response = await request(`${visitPath}/${pending.id}/payment`, { monto: '900', metodoPago: 'transferencia' }); assert.equal(response.status, 200);
     result = await stats();
-    for (const [key, value] of Object.entries({ income: 850, productIncome: 200, laborIncome: 650, unallocatedIncome: 0, pending: 0, pendingLabor: 0, pendingProducts: 0 })) assert.equal(Number(result.summary[key]), value, key);
+    for (const [key, value] of Object.entries({ income: 250, productIncome: 200, laborIncome: 50, unallocatedIncome: 0, pending: 0, pendingLabor: 0, pendingProducts: 0 })) assert.equal(Number(result.summary[key]), value, key);
     assert.equal(Number(result.summary.productIncome) + Number(result.summary.laborIncome) + Number(result.summary.unallocatedIncome), Number(result.summary.income));
     response = await request(`/sales/${mixed.id}/estado`, { estado: 'cancelado', estadoAnterior: 'pagado' }, 'PATCH'); assert.equal(response.status, 200);
     result = await stats();
-    assert.equal(Number(result.summary.income), 600); assert.equal(Number(result.summary.productIncome), 0); assert.equal(Number(result.summary.laborIncome), 600);
+    assert.equal(Number(result.summary.income), 0); assert.equal(Number(result.summary.productIncome), 0); assert.equal(Number(result.summary.laborIncome), 0);
+    response = await request('/sales', { solicitudId: randomUUID(), estado: 'pendiente', metodoPago: 'efectivo', items: [{ type: 'service', serviceId: randomUUID(), nombre: 'Mano de obra pendiente', precio: '75.50', cantidad: 2 }] });
+    assert.equal(response.status, 201); const laborSale = (await response.json()).sale;
+    result = await stats();
+    assert.equal(Number(result.summary.pending), 151); assert.equal(Number(result.summary.pendingLabor), 151);
+    assert.equal(Number(result.summary.income), 0); assert.equal(result.summary.pendingCount, 1);
+    response = await request(`/sales/${laborSale.id}/estado`, { estado: 'pagado', estadoAnterior: 'pendiente', metodoPago: 'transferencia' }, 'PATCH'); assert.equal(response.status, 200);
+    result = await stats(); assert.equal(Number(result.summary.income), 151); assert.equal(Number(result.summary.laborIncome), 151); assert.equal(Number(result.summary.pending), 0);
     // Financial snapshots remain unchanged when editing the work description.
     response = await request(`${visitPath}/${pending.id}`, { fecha, servicio: 'Trabajo corregido', manoObra: '1', monto: '1' }, 'PATCH'); assert.equal(response.status, 200);
     assert.equal((await response.json()).visitas.find((v) => v.id === pending.id).manoObra, '400.00');

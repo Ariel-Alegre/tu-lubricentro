@@ -1,0 +1,13 @@
+Tool: built-in image_gen
+Reference: 02-historial-qr-actualizado.png
+
+Create a new polished Facebook promotional flyer in Spanish for Tu Lubricentro, vertical 4:5 format. Input image 1 is the brand and visual style reference: preserve its authentic TL blue oil-drop hexagonal logo and Tu Lubricentro wordmark, premium deep navy and electric cyan palette, luminous swooshes, realistic modern automotive workshop background. Create a DIFFERENT composition focused on professional customer care via WhatsApp, not QR lookup. Crisp beautiful large perfectly spelled typography, strong mobile readability, sophisticated advertising art direction, realistic high-end smartphone mockup.
+Top: authentic logo and "Tu Lubricentro".
+Main headline exact: "ATENCIÓN PREMIUM."
+Second headline exact: "Un mensaje listo en un clic."
+Supporting line exact: "Agradecé por WhatsApp y compartí el historial de su vehículo."
+Center hero: large smartphone showing a tasteful WhatsApp conversation, green chat bubble with this short readable message: "Hola, Juan 👋" then "¡Gracias por elegirnos para cuidar tu vehículo! 🚗🔧" then "Consultá tu historial de servicios:" then "tulubricentro.com/historial/demo/". Adjacent smaller elegant floating history card titled "Historial de servicios", vehicle "AB 123 CD", entries "Cambio de aceite" and "Cambio de filtros". A subtle hand cursor on a floating WhatsApp button suggests clicking to prepare a message. Do not imply automatic sending or autonomous reminders.
+Under hero, three concise benefits with tasteful white/cyan line icons: "Agradecé la visita" / "Compartí su historial" / "Recordá su próximo servicio".
+Large cyan rounded CTA near bottom, exact "PROBALO GRATIS".
+Footer website exact "www.tulubricentro.com" and WhatsApp phone exact "11 6136-1408".
+Keep everything within safe margins with generous spacing. No price. No mention of seven days or any time limit. No QR code. No extra brand, no watermark. Professional premium service experience, clear persuasive composition with restrained text.

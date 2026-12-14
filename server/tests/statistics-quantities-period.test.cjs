@@ -46,8 +46,8 @@ test('unidades vendidas: suma cantidades de Ventas por fecha argentina; excluye 
     today = await query('2026-12-12');
     assert.equal(Number(today.summary.units), 10, 'customer-history products never add sold units');
     assert.equal(Number(today.summary.sales), 78.20, 'customer-history products never add product revenue');
-    assert.equal(Number(today.summary.laborIncome), 299);
-    assert.equal(Number(today.summary.income), 377.20, 'only Sales and explicit labor count');
+    assert.equal(Number(today.summary.laborIncome), 99);
+    assert.equal(Number(today.summary.income), 177.20, 'only Sales count; client labor is informational');
     for (let i = 0; i < 13; i++) await sale('2026-12-12T15:00:00Z', [product(1, randomUUID(), '1')]);
     today = await query('2026-12-12');
     assert.equal(today.topProducts.length, 10);
