@@ -79,6 +79,8 @@ test('migration preserves existing labor once and excludes new/backdated client 
     assert.equal(Number(result.summary.laborIncome), 100.10);
     assert.equal(Number(result.summary.pendingLabor), 50.20);
     // New data cannot opt itself into historical income through an API payload.
+    // Explicit FALSE also protects new records if a database has an old default.
+    await db.exec('ALTER TABLE lubricentro_atenciones ALTER COLUMN ingreso_historico SET DEFAULT TRUE');
     const visit = { solicitudId: randomUUID(), fecha: '2026-12-12', servicio: 'Nuevo con fecha anterior', productos: [], kilometraje: null, observaciones: '', monto: '900', manoObra: '700', metodoPago: 'efectivo', ingreso_historico: true };
     await customerMethods.addCustomerVisit(owner, vehicleId, visit);
     await db.exec(customers.schema);
@@ -87,6 +89,8 @@ test('migration preserves existing labor once and excludes new/backdated client 
     assert.equal(Number(result.summary.pending), 50.20);
     const saved = (await db.query('SELECT ingreso_historico FROM lubricentro_atenciones WHERE solicitud_id=$1', [visit.solicitudId])).rows[0];
     assert.equal(saved.ingreso_historico, false);
+    await customerMethods.payCustomerVisit(owner, vehicleId, (await db.query('SELECT id FROM lubricentro_atenciones WHERE solicitud_id=$1', [visit.solicitudId])).rows[0].id, { monto: '900.00', metodoPago: 'efectivo' });
+    assert.equal(Number((await query()).summary.income), 100.10, 'paying a new client record never generates statistical income');
     assert.equal(result.summary.units, 0);
     const snapshots = (await db.query('SELECT monto::text,mano_obra::text FROM lubricentro_atenciones WHERE servicio=$1 ORDER BY mano_obra', ['Anterior'])).rows;
     assert.equal(Number(snapshots[0].monto), 99999);

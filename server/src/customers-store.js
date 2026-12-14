@@ -55,7 +55,7 @@ function methods({ database, transaction }) {
     return vehicle;
   }
   async function append(client, account, vehicleId, data) {
-    await client.query(`INSERT INTO lubricentro_atenciones (id,lubricentro_id,vehiculo_id,solicitud_id,fecha,servicio,productos,kilometraje,observaciones,monto,metodo_pago,garantia_dias,cambio_aceite,mano_obra) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14)`, [randomUUID(), account.id, vehicleId, data.solicitudId, data.fecha, data.servicio, JSON.stringify(data.productos), data.kilometraje, data.observaciones, data.monto ?? null, data.metodoPago ?? null, data.garantiaDias ?? null, data.cambioAceite ?? false, data.manoObra ?? null]);
+    await client.query(`INSERT INTO lubricentro_atenciones (id,lubricentro_id,vehiculo_id,solicitud_id,fecha,servicio,productos,kilometraje,observaciones,monto,metodo_pago,garantia_dias,cambio_aceite,mano_obra,ingreso_historico) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,FALSE)`, [randomUUID(), account.id, vehicleId, data.solicitudId, data.fecha, data.servicio, JSON.stringify(data.productos), data.kilometraje, data.observaciones, data.monto ?? null, data.metodoPago ?? null, data.garantiaDias ?? null, data.cambioAceite ?? false, data.manoObra ?? null]);
   }
   async function publicDetail(record) {
     if (!record) return null;

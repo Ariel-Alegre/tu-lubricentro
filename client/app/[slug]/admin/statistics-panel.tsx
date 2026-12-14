@@ -89,8 +89,8 @@ export default function StatisticsPanel() {
   const summary = data?.summary;
   const cards = summary ? [
     { key: 'income', label: 'Ingresos registrados', value: formatPrice(summary.income), note: 'Ventas de productos + mano de obra cobrada', icon: <DollarOutlined />, featured: true },
-    { key: 'sales', label: 'Ventas', value: formatPrice(summary.sales), note: `${summary.salesCount} ventas pagadas · Productos de catálogo y venta rápida`, icon: <ShoppingCartOutlined /> },
-    { key: 'labor', label: 'Mano de obra', value: formatPrice(summary.laborIncome), note: 'Servicios y mano de obra cobrados en Ventas', icon: <ToolOutlined /> },
+    { key: 'sales', label: 'Ventas', value: formatPrice(summary.sales), note: `${summary.salesCount} ventas pagadas`, icon: <ShoppingCartOutlined /> },
+    { key: 'labor', label: 'Mano de obra', value: formatPrice(summary.laborIncome), note: 'Mano de obra', icon: <ToolOutlined /> },
     { key: 'units', label: 'Productos vendidos', value: summary.units.toLocaleString('es-AR'), note: 'Unidades de ventas pagadas dentro del período elegido', icon: <ShoppingOutlined /> },
     { key: 'average', label: 'Promedio por venta', value: formatPrice(summary.averageSale), note: 'Solo ventas de productos en mostrador', icon: <BarChartOutlined /> },
     { key: 'pending', label: 'Pendiente de cobro', value: formatPrice(summary.pending), note: `${summary.pendingCount} operaciones pendientes${summary.unpricedCount ? ` · ${summary.unpricedCount} sin mano de obra definida` : ''} · Mano de obra: ${formatPrice(summary.pendingLabor)} · Productos: ${formatPrice(summary.pendingProducts)}`, icon: <CalendarOutlined /> },
@@ -108,7 +108,7 @@ export default function StatisticsPanel() {
         <Card className="stats-products" title="Productos más vendidos" extra={<Tag>Top 10</Tag>}><Table rowKey="id" size="small" dataSource={data.topProducts} pagination={false} scroll={{ x: 500 }} locale={{ emptyText: 'No hay ventas de productos en este período' }} columns={[
           { title: 'Producto', dataIndex: 'nombre' }, { title: 'Unidades', dataIndex: 'units', render: (value: number) => value.toLocaleString('es-AR') }, { title: 'Importe vendido', dataIndex: 'amount', render: (value: string) => formatPrice(value) },
         ]} /></Card>
-        <p className="stats-note">Todos los importes se calculan únicamente desde Ventas: productos por un lado y servicios o mano de obra por otro. Clientes conserva el total, los trabajos y los productos como historial informativo, sin sumar ingresos ni pendientes ni descontar stock. Los ingresos incluyen solo ventas pagadas, sin descontar costos. Las ventas pendientes se muestran aparte y las canceladas no se suman.</p>
+        <p className="stats-note">Los cobros nuevos se calculan desde Ventas, separando productos y mano de obra. También se conserva la mano de obra de los servicios históricos de Clientes anteriores al cambio de modalidad; su monto total y los productos informativos no se suman. Los nuevos registros de Clientes no generan ingresos ni pendientes ni descuentan stock. Los ingresos incluyen solo cobros pagados, sin descontar costos. Los pendientes se muestran aparte y las ventas canceladas no se suman.</p>
       </>}
     </main>
   </div>;

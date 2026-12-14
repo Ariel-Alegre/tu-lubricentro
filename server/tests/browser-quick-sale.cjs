@@ -55,7 +55,7 @@ const path = require('node:path');
     async function input(selector,value){await ev('(()=>{const e=document.querySelector('+JSON.stringify(selector)+');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(e,'+JSON.stringify(value)+');e.dispatchEvent(new Event("input",{bubbles:true}));e.dispatchEvent(new Event("change",{bubbles:true}));e.dispatchEvent(new FocusEvent("blur",{bubbles:true}));})()');}
     await call('Page.navigate',{url:site+'/el-cano/admin/ventas'});
     await wait('Boolean(document.querySelector(".sales-quick-button")) && !document.querySelector(".sales-quick-button").disabled');
-    assert.ok(await ev('document.querySelector(".sales-quick-button").nextElementSibling.classList.contains("sales-catalog-service-button")'));
+    assert.ok(await ev('document.querySelector(".sales-quick-button").previousElementSibling.textContent.includes("Agregar otro servicio")'));
     await click('.sales-quick-button');
     await wait('Boolean(document.querySelector(".sale-quick-modal input[id=nombre]"))');
     await click('.sale-quick-modal .ant-modal-footer .ant-btn-primary');
