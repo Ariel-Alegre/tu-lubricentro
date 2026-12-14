@@ -28,6 +28,17 @@ function methods({ database }) {
               SUM((item->>'cantidad')::bigint) FILTER (WHERE COALESCE(item->>'type','product') IN ('product','manual_product')) AS product_units
             FROM jsonb_array_elements(s.items) AS entry(item)
           ) detail
+        ), legacy_visits AS (
+          SELECT fecha, mano_obra, metodo_pago FROM lubricentro_atenciones
+          WHERE lubricentro_id=$1 AND ingreso_historico
+            AND fecha >= $2::date AND fecha <= $3::date AND mano_obra IS NOT NULL
+        ), legacy_summary AS (
+          SELECT COUNT(*) AS count,
+            COUNT(*) FILTER (WHERE metodo_pago IS NOT NULL) AS paid_count,
+            COALESCE(SUM(mano_obra) FILTER (WHERE metodo_pago IS NOT NULL),0) AS paid,
+            COUNT(*) FILTER (WHERE metodo_pago IS NULL) AS pending_count,
+            COALESCE(SUM(mano_obra) FILTER (WHERE metodo_pago IS NULL),0) AS pending
+          FROM legacy_visits
         ), sale_summary AS (
           SELECT COUNT(*) FILTER (WHERE product_lines > 0 AND estado='pagado') AS count,
             COALESCE(SUM(product_units) FILTER (WHERE estado='pagado'),0) AS units,
@@ -42,9 +53,13 @@ function methods({ database }) {
           SELECT date_trunc($4, fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS period, total-service_amount AS amount, 'sales' AS source FROM sale_breakdown WHERE product_lines > 0 AND estado='pagado'
           UNION ALL
           SELECT date_trunc($4, fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, service_amount, 'services' FROM sale_breakdown WHERE service_units > 0 AND estado='pagado'
+          UNION ALL
+          SELECT date_trunc($4, fecha::timestamp)::date, mano_obra, 'services' FROM legacy_visits WHERE metodo_pago IS NOT NULL
         ), breakdown_events AS (
           SELECT date_trunc($4, fecha AT TIME ZONE 'America/Argentina/Buenos_Aires')::date AS period,
             total-service_amount AS products, service_amount AS labor, 0::numeric AS unallocated FROM sale_breakdown WHERE estado='pagado'
+          UNION ALL
+          SELECT date_trunc($4, fecha::timestamp)::date, 0::numeric, mano_obra, 0::numeric FROM legacy_visits WHERE metodo_pago IS NOT NULL
         ), breakdown_grouped AS (
           SELECT period,SUM(products) AS products,SUM(labor) AS labor,SUM(unallocated) AS unallocated FROM breakdown_events GROUP BY period
         ), grouped AS (
@@ -55,6 +70,8 @@ function methods({ database }) {
             CASE WHEN $4='day' THEN INTERVAL '1 day' ELSE INTERVAL '1 month' END) AS g(period)
         ), payment_events AS (
           SELECT total AS amount, metodo_pago AS method FROM sales WHERE estado='pagado'
+          UNION ALL
+          SELECT mano_obra, metodo_pago FROM legacy_visits WHERE metodo_pago IS NOT NULL
         ), payments AS (
           SELECT method, SUM(amount) AS amount, COUNT(*) AS operations FROM payment_events GROUP BY method
         ), products AS (
@@ -67,15 +84,15 @@ function methods({ database }) {
         )
         SELECT jsonb_build_object(
           'summary', (SELECT jsonb_build_object(
-            'income',s.total_amount::text, 'sales',s.amount::text,'salesCount',s.count,
-            'productIncome',s.amount::text,'laborIncome',s.service_amount::text,'unallocatedIncome','0',
-            'pendingLabor',COALESCE((SELECT SUM(service_amount) FROM sale_breakdown WHERE estado='pendiente'),0)::text,
+            'income',(s.total_amount+h.paid)::text, 'sales',s.amount::text,'salesCount',s.count,
+            'productIncome',s.amount::text,'laborIncome',(s.service_amount+h.paid)::text,'unallocatedIncome','0',
+            'pendingLabor',(h.pending+COALESCE((SELECT SUM(service_amount) FROM sale_breakdown WHERE estado='pendiente'),0))::text,
             'pendingProducts',COALESCE((SELECT SUM(total-service_amount) FROM sale_breakdown WHERE estado='pendiente'),0)::text,
-            'services',s.service_amount::text,'servicesCount',s.service_units,'paidServicesCount',s.paid_service_units,
-            'pending',s.pending_amount::text,'pendingCount',s.pending_count,'unpricedCount',0,
+            'services',(s.service_amount+h.paid)::text,'servicesCount',s.service_units+h.count,'paidServicesCount',s.paid_service_units+h.paid_count,
+            'pending',(s.pending_amount+h.pending)::text,'pendingCount',s.pending_count+h.pending_count,'unpricedCount',0,
             'averageSale',COALESCE(ROUND(s.amount/NULLIF(s.count,0),2),0)::text,
             'units',s.units
-          ) FROM sale_summary s),
+          ) FROM sale_summary s CROSS JOIN legacy_summary h),
           'series', (SELECT COALESCE(jsonb_agg(jsonb_build_object('date',to_char(b.period,'YYYY-MM-DD'),
             'sales',COALESCE(g.sales,0)::text,'services',COALESCE(g.services,0)::text,
             'products',COALESCE(d.products,0)::text,'labor',COALESCE(d.labor,0)::text,'unallocated',COALESCE(d.unallocated,0)::text) ORDER BY b.period),'[]'::jsonb) FROM buckets b LEFT JOIN grouped g USING(period) LEFT JOIN breakdown_grouped d USING(period)),

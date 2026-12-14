@@ -26,6 +26,9 @@ ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS cambio_aceite BOOLEA
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS monto NUMERIC(12,2) CHECK (monto >= 0);
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS mano_obra NUMERIC(12,2) CHECK (mano_obra IS NULL OR (mano_obra >= 0 AND monto IS NOT NULL AND mano_obra <= monto));
 ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS metodo_pago VARCHAR(32) CHECK (metodo_pago IS NULL OR (metodo_pago IN ('efectivo','transferencia','debito','credito','mercado_pago','otro') AND monto IS NOT NULL));
+-- Preserve existing labor once; future records are informational, even after a restart.
+ALTER TABLE lubricentro_atenciones ADD COLUMN IF NOT EXISTS ingreso_historico BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE lubricentro_atenciones ALTER COLUMN ingreso_historico SET DEFAULT FALSE;
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS history_token VARCHAR(64);
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS tipo_vehiculo TEXT CHECK (tipo_vehiculo IN ('auto','camioneta'));
 ALTER TABLE lubricentro_vehiculos ADD COLUMN IF NOT EXISTS registro_solicitud_id UUID;
