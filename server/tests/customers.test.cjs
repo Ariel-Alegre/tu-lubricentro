@@ -40,10 +40,11 @@ test('clientes e historial por patente: PostgreSQL real en memoria, aislamiento,
     response = await req(`/vehicles/${first.id}`); assert.equal(JSON.stringify(await response.json()).includes(historyToken), false, 'el enlace no se filtra en consultas comunes');
     const sharedResponse = await fetch(`${base}/api/history/${historyToken}`); assert.equal(sharedResponse.status, 200); assert.equal(sharedResponse.headers.get('cache-control'), 'no-store');
     const shared = await sharedResponse.json(); assert.deepEqual(Object.keys(shared).sort(), ['lubricentro','slug','patente','marca','modelo','visitas'].sort());
-    assert.deepEqual(Object.keys(shared.visitas[0]).sort(), ['id','fecha','servicio','productos','kilometraje','garantiaDias'].sort()); assert.equal(shared.patente, 'AB123CD');
+    assert.deepEqual(Object.keys(shared.visitas[0]).sort(), ['id','fecha','servicio','productos','kilometraje','garantiaDias','observaciones'].sort()); assert.equal(shared.patente, 'AB123CD');
     const byPlate = await (await fetch(`${base}/api/history/vehicle/el-cano/ab123cd`)).json(); assert.deepEqual(byPlate, shared, 'consulta directa sin clave por lubricentro y patente');
     assert.equal((await fetch(`${base}/api/history/vehicle/lorenzo/AB123CD`)).status, 404);
-    assert.equal(JSON.stringify(shared).includes(body.nombre), false); assert.equal(JSON.stringify(shared).includes(body.observaciones), false);
+    assert.equal(JSON.stringify(shared).includes(body.nombre), false); assert.equal(shared.visitas[0].observaciones, body.observaciones);
+    for (const field of ['monto', 'manoObra', 'metodoPago']) assert.equal(field in shared.visitas[0], false);
     assert.equal((await fetch(`${base}/api/history/${'0'.repeat(64)}`)).status, 404); assert.equal((await fetch(`${base}/api/history/AB123CD`)).status, 404);
     assert.equal((await fetch(`${base}/api/history/${historyToken}`, { method: 'POST' })).status, 404, 'el acceso compartido es de solo lectura');
     const sharedSocket = connect(base + '/history', { auth: { slug: 'el-cano', plate: 'AB123CD' }, transports: ['websocket'], autoConnect: false, reconnection: false }); sockets.push(sharedSocket);
@@ -62,6 +63,13 @@ test('clientes e historial por patente: PostgreSQL real en memoria, aislamiento,
     response = await req(`/vehicles/${first.id}/visits`, 'POST', second); assert.equal((await response.json()).visitas.length, 2);
     response = await req('/plate/AB123CD'); const history = await response.json(); assert.equal(history.visitas[0].servicio, 'Cambio de filtros'); assert.deepEqual(history.visitas[1].productos, body.productos, 'conserva los productos de cada trabajo');
     assert.equal((await (await fetch(`${base}/api/history/${historyToken}`)).json()).visitas.length, 2, 'el mismo QR muestra nuevas atenciones');
+    const editedObservation = 'Revisar el filtro en el próximo control.\nMantener el nivel de aceite.';
+    const observationEvent = once(sharedSocket, 'history:changed', { signal: AbortSignal.timeout(5000) });
+    response = await req(`/vehicles/${first.id}/visits/${first.visitas[0].id}`, 'PATCH', { ...body, observaciones: editedObservation }); assert.equal(response.status, 200); await observationEvent;
+    for (const path of [historyToken, 'vehicle/el-cano/AB123CD']) {
+      const updated = await (await fetch(`${base}/api/history/${path}`)).json();
+      assert.equal(updated.visitas.find((item) => item.id === first.visitas[0].id).observaciones, editedObservation);
+    }
     const beforeOtherVehicle = sharedChanges;
     response = await req('', 'POST', registration({ clienteId: first.clienteId, patente: 'ABC123' })); assert.equal(response.status, 201);
     response = await req(); const list = await response.json(); assert.equal(list.clientes.length, 1); assert.equal(list.vehiculos.length, 2, 'reutiliza el cliente con otro vehículo'); assert.equal(list.vehiculos.find((item) => item.id === first.id).totalVisitas, 2);

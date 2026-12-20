@@ -1,0 +1,21 @@
+Tool: built-in image_gen
+Reference: 06-whatsapp-atencion-premium.png
+
+Use case: ads-marketing.
+Edit the attached Tu Lubricentro flyer into a fresh Facebook campaign variant, preserving its authentic TL hexagon/oil-drop logo and wordmark, rich midnight blue and luminous cyan brand identity, realistic premium workshop atmosphere, and polished high-end 3D advertising quality. Portrait 4:5. This new version must emphasize the whole system and customer care, and MUST NOT display any price, currency symbol, paid plan, or trial duration anywhere.
+Replace the old headline and old phone/card layout with a new beautifully balanced composition:
+Top authentic brand logo and "Tu Lubricentro".
+Huge crisp bold headline EXACT: "TU LUBRICENTRO,
+TODO EN UN SOLO LUGAR."
+Smaller supporting text EXACT: "Más organización para vos.
+Mejor atención para tus clientes."
+Center hero: realistic laptop on a workshop counter showing a clean blue/white management dashboard with clearly labeled sections "Clientes", "Productos", "Ventas", "Estadísticas", compact tasteful charts without currency amounts. In foreground an elegant smartphone showing a WhatsApp thank-you message: "¡Gracias por elegirnos!" then "Consultá el historial de tu vehículo:" and "tulubricentro.com/historial/demo/". A small unobtrusive thermal ticket beside the laptop suggests printing; ticket has no numbers or monetary amounts, just abstract item lines. Modern automotive workshop with a blurred car behind, cyan lighting and good visual depth; no people required.
+Under the device hero, four readable feature labels in a tidy 2x2 grid with simple relevant white/cyan icons, exact:
+"Clientes e historial"
+"Productos y stock"
+"Ventas y estadísticas"
+"WhatsApp, QR y tickets"
+Large cyan rounded CTA exact: "PROBALO GRATIS"
+Under CTA small exact: "Te ayudamos a configurarlo."
+Footer with exact website "www.tulubricentro.com" and WhatsApp contact "11 6136-1408".
+Excellent Spanish typography and accents, large mobile-readable text, tasteful spacing and safe margins on all sides. Keep the authentic brand mark faithful to input. Do not claim automated WhatsApp messages or exclusive features. No watermark, no price, no '$', no '15.000', no '20.000', no '7 días', no QR code that looks like a scannable functional code. A sleek premium commercial flyer ready for Facebook.

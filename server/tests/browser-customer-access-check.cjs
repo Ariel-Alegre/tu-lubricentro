@@ -16,7 +16,7 @@ const { randomUUID } = require('node:crypto');
   try {
     for (const [slug, plate] of [['el-cano', 'AB123CD'], ['lorenzo', 'ZZ999ZZ']]) {
       const { token } = await (await req('/api/tenant/login', { email: `${slug}@example.test`, password: '123456' })).json();
-      const response = await req(`/api/tenant/${slug}/customers`, { solicitudId: randomUUID(), nombre: 'Cliente privado', patente: plate, telefono: '', marca: 'Ford', modelo: 'Fiesta', fecha: '2026-11-28', servicio: `Servicio de ${slug}`, productos: ['Aceite'], kilometraje: 1000, observaciones: 'Nota privada', monto: '100', metodoPago: null }, token);
+      const response = await req(`/api/tenant/${slug}/customers`, { solicitudId: randomUUID(), nombre: 'Cliente privado', patente: plate, telefono: '', marca: 'Ford', modelo: 'Fiesta', fecha: '2026-11-28', servicio: `Servicio de ${slug}`, productos: ['Aceite'], kilometraje: 1000, observaciones: 'Controlar la presión de los neumáticos', monto: '100', metodoPago: null }, token);
       assert.equal(response.status, 201);
     }
     await call('Page.navigate', { url: 'http://localhost:3102/el-cano' });
@@ -37,7 +37,7 @@ const { randomUUID } = require('node:crypto');
     assert.equal(await ev('document.querySelector("#patente").value'), 'AB123CD');
     await submit();
     await wait('location.pathname==="/el-cano/AB123CD" && document.body.innerText.includes("Servicio de el-cano")');
-    assert.equal(await ev('document.body.innerText.includes("Nota privada") || document.body.innerText.includes("Cliente privado")'), false);
+    assert.equal(await ev('document.body.innerText.includes("Cliente privado")'), false);
     await call('Page.navigate', { url: 'http://localhost:3102/lorenzo/login' });
     await wait('Boolean(document.querySelector("#patente")) && Object.keys(document.querySelector("#patente")).some(key=>key.startsWith("__reactProps"))');
     await value('AB123CD'); await submit(); await wait('document.body.innerText.includes("No encontramos un historial")');

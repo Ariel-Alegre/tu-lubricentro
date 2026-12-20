@@ -41,7 +41,7 @@ test('garantía: alta y nuevas visitas, historial público, reintentos y aislami
     const history = await response.json(); assert.deepEqual(history.visitas.map((visit) => visit.garantiaDias), [90, null, 30]);
     const shared = await (await fetch(base + '/api/history/vehicle/el-cano/ABC123')).json();
     assert.deepEqual(shared.visitas.map((visit) => visit.garantiaDias), [90, null, 30]);
-    assert.equal(shared.visitas.some((visit) => 'monto' in visit || 'observaciones' in visit), false);
+    assert.equal(shared.visitas.some((visit) => 'monto' in visit || 'manoObra' in visit || 'metodoPago' in visit), false);
     assert.equal((await fetch(base + '/api/history/vehicle/lorenzo/ABC123')).status, 404);
     assert.equal((await req(visits, { solicitudId: randomUUID(), fecha: '2026-12-10', servicio: 'Vacío opcional', garantiaDias: null, monto: '0' })).status, 201);
   } finally { child.kill(); }

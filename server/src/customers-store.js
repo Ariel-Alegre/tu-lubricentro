@@ -60,7 +60,7 @@ function methods({ database, transaction }) {
   async function publicDetail(record) {
     if (!record) return null;
     const { vehicleId, ownerId, reviewsUrl, ...publicFields } = record;
-    const visits = (await (await database()).query(`SELECT id, to_char(fecha,'YYYY-MM-DD') AS fecha, servicio, productos, kilometraje, garantia_dias AS "garantiaDias" FROM lubricentro_atenciones WHERE lubricentro_id=$1 AND vehiculo_id=$2 ORDER BY fecha DESC, creada DESC, id DESC`, [ownerId, vehicleId])).rows;
+    const visits = (await (await database()).query(`SELECT id, to_char(fecha,'YYYY-MM-DD') AS fecha, servicio, productos, kilometraje, observaciones, garantia_dias AS "garantiaDias" FROM lubricentro_atenciones WHERE lubricentro_id=$1 AND vehiculo_id=$2 ORDER BY fecha DESC, creada DESC, id DESC`, [ownerId, vehicleId])).rows;
     return { ...publicFields, ...(reviewsUrl ? { reviewsUrl } : {}), visitas: visits };
   }
   return {

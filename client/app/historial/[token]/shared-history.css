@@ -29,6 +29,9 @@
 .shared-history-products { display: flex; flex-wrap: wrap; gap: 8px; }
 .shared-history-products > span { font-size: 12px; padding: 6px 10px; background: #f1f6fc; color: #476886; border-radius: 6px; max-width: 100%; overflow-wrap: anywhere; }
 .shared-history-products > p { color: #8494a7; font-size: 12px; }
+.shared-history-observations { margin-top: 20px; padding: 14px 16px; border-left: 3px solid #155fa0; border-radius: 0 8px 8px 0; background: #f3f7fc; }
+.shared-history-observations h4 { margin: 0 0 8px; color: #425970; }
+.shared-history-observations p { margin: 0; color: #476886; font-size: 13px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .shared-history-footnote { color: #8494a7; font-size: 12px; margin-top: 24px; text-align: center; line-height: 1.6; }
 .shared-history-empty { text-align: center; padding: 48px 20px; background: white; border-radius: 12px; }
 .shared-history-empty > .anticon { font-size: 36px; color: #155fa0; margin-bottom: 20px; }

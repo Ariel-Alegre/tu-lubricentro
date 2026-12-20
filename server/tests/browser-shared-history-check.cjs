@@ -18,7 +18,7 @@ const { randomUUID } = require('node:crypto');
   const req = (url, method = 'GET', body, token) => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
   try {
     const { token } = await (await req('/api/tenant/login', 'POST', { email: 'el-cano@example.test', password: '123456' })).json();
-    const created = await req('/api/tenant/el-cano/customers', 'POST', { solicitudId: randomUUID(), nombre: 'Cliente privado QR', telefono: '1145678900', patente: 'AB123CD', marca: 'Ford', modelo: 'Fiesta', fecha: '2026-11-22', servicio: 'Cambio de aceite', productos: ['Aceite 10W-40'], kilometraje: 80000, observaciones: 'Nota interna privada', monto: '18500.50', metodoPago: 'efectivo' }, token);
+    const created = await req('/api/tenant/el-cano/customers', 'POST', { solicitudId: randomUUID(), nombre: 'Cliente privado QR', telefono: '1145678900', patente: 'AB123CD', marca: 'Ford', modelo: 'Fiesta', fecha: '2026-11-22', servicio: 'Cambio de aceite', productos: ['Aceite 10W-40'], kilometraje: 80000, observaciones: 'Revisar el nivel de aceite en el próximo control', monto: '18500.50', metodoPago: 'efectivo' }, token);
     assert.equal(created.status, 201); const vehicle = await created.json();
     await call('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1100, deviceScaleFactor: 1, mobile: false });
     await call('Page.navigate', { url: 'http://localhost:3102/login/admin' }); await waitFor('Boolean(document.querySelector("form"))');
@@ -64,7 +64,8 @@ const { randomUUID } = require('node:crypto');
     await waitFor('document.body.innerText.includes("Historial no disponible")'); assert.equal(await evaluate('document.querySelectorAll(".shared-history-visits li").length'), 0);
     await call('Page.navigate', { url: link });
     await waitFor('document.querySelector(".shared-history-brand h1")?.textContent==="AB123CD" && document.querySelectorAll(".shared-history-visits li").length===1');
-    const body = await evaluate('document.body.innerText'); for (const secret of ['Cliente privado QR', '1145678900', 'Nota interna privada', '18.500', 'Efectivo']) assert.equal(body.includes(secret), false);
+    const body = await evaluate('document.body.innerText'); for (const secret of ['Cliente privado QR', '1145678900', '18.500', 'Efectivo']) assert.equal(body.includes(secret), false);
+    assert.ok(await evaluate('document.querySelector(".shared-history-observations").textContent.includes("Revisar el nivel de aceite")'));
     await evaluate('window.__sharedHistoryCheck="same-document"');
     const added = await req(`/api/tenant/el-cano/customers/vehicles/${vehicle.id}/visits`, 'POST', { solicitudId: randomUUID(), fecha: '2026-11-23', servicio: 'Nuevo servicio por socket', productos: ['Filtro de aire'], kilometraje: 85000, monto: '2500', metodoPago: null }, token); assert.equal(added.status, 201);
     await waitFor('document.querySelectorAll(".shared-history-visits li").length===2 && document.body.innerText.includes("Nuevo servicio por socket")'); assert.equal(await evaluate('window.__sharedHistoryCheck'), 'same-document');

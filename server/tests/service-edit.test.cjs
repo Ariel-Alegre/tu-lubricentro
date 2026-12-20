@@ -31,7 +31,7 @@ test('editar servicios: conserva identidad y cobro, actualiza historial público
     assert.deepEqual(visit.productos, changes.productos); assert.equal(visit.monto, '20000.00'); assert.equal(visit.metodoPago, 'efectivo');
     assert.equal((await (await req(endpoint, changes, 'PATCH')).json()).visitas.length, 1, 'reintentar edita el mismo registro');
     const publicHistory = await (await fetch(base + '/api/history/vehicle/el-cano/ABC123')).json();
-    assert.equal(publicHistory.visitas[0].id, id); assert.equal(publicHistory.visitas[0].servicio, visit.servicio); assert.equal(publicHistory.visitas[0].garantiaDias, 60);
+    assert.equal(publicHistory.visitas[0].observaciones, changes.observaciones); assert.equal(publicHistory.visitas[0].id, id); assert.equal(publicHistory.visitas[0].servicio, visit.servicio); assert.equal(publicHistory.visitas[0].garantiaDias, 60);
     const list = await (await req(url)).json(); assert.equal(list.vehiculos[0].totalVisitas, 1); assert.equal(list.vehiculos[0].ultimaVisita, changes.fecha);
     assert.equal((await (await req(url, initial)).json()).visitas.length, 1, 'conserva la solicitud original del alta');
     response = await req(endpoint, { ...changes, garantiaDias: null }, 'PATCH'); assert.equal((await response.json()).visitas[0].garantiaDias, null);
