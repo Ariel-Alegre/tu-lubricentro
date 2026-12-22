@@ -8,5 +8,9 @@ export type Visit = { cambioAceite?: boolean; garantiaDias?: number | null; mano
 export type VehicleHistory = Vehicle & { visitas: Visit[] };
 export type CustomerList = { clientes: Customer[]; vehiculos: Vehicle[] };
 export function normalizePlate(value: string) { return value.toUpperCase().replace(/[\s-]/g, ''); }
+export const customerNamePattern = /^[\p{L}\p{M} .’'-]*$/u;
+export const customerPhonePattern = /^[0-9+() -]*$/;
+export function normalizeCustomerName(value: string) { return value.normalize('NFC').replace(/[^\p{L}\p{M} .’'-]/gu, ''); }
+export function normalizeCustomerPhone(value: string) { return value.replace(/[^0-9+() -]/g, ''); }
 export function visitDate(value: string) { const [year, month, day] = value.split('-'); return `${day}/${month}/${year}`; }
 export function today() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; }

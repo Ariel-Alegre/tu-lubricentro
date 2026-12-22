@@ -7,7 +7,7 @@ import { CarOutlined, EditOutlined, HistoryOutlined, LogoutOutlined, MenuOutline
 import Image from 'next/image';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { useRouter } from '../../lib/static-navigation';
-import { amountInCents, normalizePlate, today, visitDate, paymentMethods, type PaymentMethod, type Visit, type CustomerList, type Vehicle, type VehicleHistory } from '../../lib/customers';
+import { amountInCents, customerNamePattern, customerPhonePattern, normalizeCustomerName, normalizeCustomerPhone, normalizePlate, today, visitDate, paymentMethods, type PaymentMethod, type Visit, type CustomerList, type Vehicle, type VehicleHistory } from '../../lib/customers';
 import { formatPrice } from '../../lib/products';
 import './products.css';
 import './customers.css';
@@ -242,7 +242,7 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} disabled={saving} scrollToFirstError={{ focus: true }}>
         {mode === 'register' && <>
           <section className="customer-form-section"><div className="customer-form-section-heading"><UserOutlined /><div><h3>Datos del cliente nuevo</h3><p>El nombre y el teléfono son opcionales. Podés completarlos más adelante desde Editar cliente.</p></div></div>
-          <div className="customer-form-grid"><Form.Item name="nombre" label="Nombre y apellido (opcional)" rules={[{ max: 120 }]}><Input maxLength={120} autoComplete="name" placeholder="Podés completarlo después" /></Form.Item><Form.Item name="telefono" label="Teléfono (opcional)" rules={[{ max: 40 }]}><Input maxLength={40} /></Form.Item></div>
+          <div className="customer-form-grid"><Form.Item name="nombre" label="Nombre y apellido (opcional)" normalize={normalizeCustomerName} rules={[{ max: 120 }, { pattern: customerNamePattern, message: 'El nombre no puede contener números' }]}><Input maxLength={120} autoComplete="name" placeholder="Podés completarlo después" /></Form.Item><Form.Item name="telefono" label="Teléfono (opcional)" normalize={normalizeCustomerPhone} rules={[{ max: 40 }, { pattern: customerPhonePattern, message: 'El teléfono no puede contener letras' }]}><Input maxLength={40} type="tel" inputMode="tel" autoComplete="tel" /></Form.Item></div>
           </section>
           <section className="customer-form-section"><div className="customer-form-section-heading"><CarOutlined /><div><h3>Datos del vehículo</h3><p>La patente te permitirá encontrar sus próximas visitas.</p></div></div>
           <Form.Item name="tipoVehiculo" label="Tipo de vehículo" rules={[{ required: true, message: 'Elegí Auto o Camioneta' }]}><Select placeholder="Elegí Auto o Camioneta" options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} onChange={(kind: VehicleKind) => changeServices(form.getFieldValue('servicios') ?? [], kind)} /></Form.Item>
@@ -275,8 +275,8 @@ export default function CustomersPanel({ slug, nombre, version, catalogVersion =
       <p className="customer-form-hint">Corregí los datos del cliente y de este vehículo. Todos sus servicios conservarán el mismo historial.</p>
       {customerError && <Alert type="error" showIcon title={customerError} />}
       <Form name="customer-edit" form={customerForm} layout="vertical" requiredMark={false} disabled={customerSaving} onFinish={saveCustomer}>
-        <Form.Item name="nombre" label="Nombre y apellido (opcional)" rules={[{ max: 120, message: 'Usá hasta 120 caracteres' }]}><Input maxLength={120} autoComplete="name" placeholder="Ej. Juan Pérez" /></Form.Item>
-        <Form.Item name="telefono" label="Teléfono (opcional)" rules={[{ max: 40, message: 'Usá hasta 40 caracteres' }]}><Input maxLength={40} autoComplete="tel" /></Form.Item>
+        <Form.Item name="nombre" label="Nombre y apellido (opcional)" normalize={normalizeCustomerName} rules={[{ max: 120, message: 'Usá hasta 120 caracteres' }, { pattern: customerNamePattern, message: 'El nombre no puede contener números' }]}><Input maxLength={120} autoComplete="name" placeholder="Ej. Juan Pérez" /></Form.Item>
+        <Form.Item name="telefono" label="Teléfono (opcional)" normalize={normalizeCustomerPhone} rules={[{ max: 40, message: 'Usá hasta 40 caracteres' }, { pattern: customerPhonePattern, message: 'El teléfono no puede contener letras' }]}><Input maxLength={40} type="tel" inputMode="tel" autoComplete="tel" /></Form.Item>
         <Form.Item name="tipoVehiculo" label="Tipo de vehículo" rules={[{ required: true, message: 'Elegí Auto o Camioneta' }]}><Select placeholder="Elegí Auto o Camioneta" options={[{ value: 'auto', label: 'Auto' }, { value: 'camioneta', label: 'Camioneta' }]} /></Form.Item>
         <Form.Item name="patente" label="Patente" normalize={normalizePlate} rules={[{ required: true, pattern: /^[A-Z0-9]{5,10}$/, message: 'Ingresá una patente válida: ABC123 o AB123CD' }]}><Input maxLength={10} autoCapitalize="characters" /></Form.Item>
         <div className="customer-form-grid"><Form.Item name="marca" label="Marca del vehículo (opcional)" rules={[{ max: 80 }]}><Input maxLength={80} placeholder="Ej. Ford" /></Form.Item><Form.Item name="modelo" label="Modelo del vehículo (opcional)" rules={[{ max: 80 }]}><Input maxLength={80} placeholder="Ej. Fiesta" /></Form.Item></div>

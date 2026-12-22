@@ -7,12 +7,13 @@ import ContactPanel from './contact-panel';
 import HoursPanel from './hours-panel';
 import SalesPanel from './sales-panel';
 import StatisticsPanel from './statistics-panel';
+import SupplierOrdersPanel from './supplier-orders-panel';
 import { useTenantPanel } from './tenant-panel-context';
 import { usePathname } from '../../lib/static-navigation';
 import { tenantView, type TenantView } from '../../lib/tenant-navigation';
 import { useEffect } from 'react';
 
-const titles: Record<TenantView, string> = { profile: 'Mi lubricentro', products: 'Productos', customers: 'Clientes e historial', services: 'Servicios', contact: 'Contactanos y encontranos', hours: 'Horario de atención', sales: 'Ventas', statistics: 'Estadísticas' };
+const titles: Record<TenantView, string> = { profile: 'Mi lubricentro', products: 'Productos', orders: 'Pedidos a proveedores', customers: 'Clientes e historial', services: 'Servicios', contact: 'Contactanos y encontranos', hours: 'Horario de atención', sales: 'Ventas', statistics: 'Estadísticas' };
 
 export default function TenantContent({ view: initialView }: { view: TenantView }) {
   const panel = useTenantPanel();
@@ -25,6 +26,7 @@ export default function TenantContent({ view: initialView }: { view: TenantView 
   if (view === 'hours') return <HoursPanel />;
   if (view === 'sales') return <SalesPanel />;
   if (view === 'statistics') return <StatisticsPanel />;
+  if (view === 'orders') return <SupplierOrdersPanel />;
   if (view === 'services') return <ServicesPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} />;
   if (view === 'products') return <ProductsPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} stockOnly={stockOnly} createRequested={panel.createProductRequested} onCreationHandled={panel.onProductCreationHandled} />;
   if (view === 'customers') return <CustomersPanel slug={tenant.slug} nombre={tenant.nombre} version={panel.customersVersion} catalogVersion={panel.catalogVersion} onOpenMenu={onOpenMenu} onLogout={onLogout} />;

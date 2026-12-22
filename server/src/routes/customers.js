@@ -15,6 +15,11 @@ function error(res, cause) {
   res.status(cause.status || (cause.code === '23505' ? 409 : 503)).json({ message: cause.status ? cause.message : cause.code === '23505' ? 'La patente o el servicio ya están registrados' : 'No se pudieron guardar o consultar los clientes' });
 }
 function text(value, max, required = false) { return typeof value === 'string' && value.length <= max && (!required || Boolean(value.trim())); }
+function contactError(body) {
+  if (body.nombre !== undefined && (!text(body.nombre, 120) || !/^[\p{L}\p{M} .’'-]*$/u.test(body.nombre))) return 'El nombre admite letras, espacios, puntos, apóstrofes y guiones, hasta 120 caracteres. No ingreses números.';
+  if (body.telefono !== undefined && (!text(body.telefono, 40) || !/^[0-9+() -]*$/.test(body.telefono))) return 'El teléfono admite números, espacios, +, paréntesis y guiones, hasta 40 caracteres. No ingreses letras.';
+  return null;
+}
 function visit(body) {
   if (body.tipoVehiculo !== undefined && !['auto', 'camioneta'].includes(body.tipoVehiculo)) throw Object.assign(new Error('Elegí Auto o Camioneta como tipo de vehículo'), { status: 400 });
   const { fecha, productos = [], kilometraje = null, observaciones = '', solicitudId, garantiaDias = null, cambioAceite = false } = body;
@@ -57,6 +62,8 @@ router.get('/vehicles/:id', async (req, res) => {
 router.patch('/vehicles/:id', async (req, res) => {
   if (!validId(req.params.id)) return res.status(400).json({ message: 'Vehículo inválido' });
   const body = req.body || {};
+  const invalidContact = contactError(body);
+  if (invalidContact) return res.status(400).json({ message: invalidContact });
   const patente = body.patente === undefined ? undefined : plate(body.patente);
   if (body.tipoVehiculo !== undefined && !['auto', 'camioneta'].includes(body.tipoVehiculo)) return res.status(400).json({ message: 'Elegí Auto o Camioneta como tipo de vehículo' });
   if (!['nombre', 'telefono', 'patente', 'marca', 'modelo', 'tipoVehiculo'].some((key) => body[key] !== undefined) || patente === null || (body.nombre !== undefined && !text(body.nombre, 120)) || (body.telefono !== undefined && !text(body.telefono, 40)) || (body.marca !== undefined && !text(body.marca, 80)) || (body.modelo !== undefined && !text(body.modelo, 80))) return res.status(400).json({ message: 'Revisá la patente y los datos del cliente y del vehículo' });
@@ -72,6 +79,8 @@ router.patch('/vehicles/:id', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const body = req.body || {}; const patente = plate(body.patente);
+    const invalidContact = contactError(body);
+    if (invalidContact) return res.status(400).json({ message: invalidContact });
     const registrarServicio = body.registrarServicio === undefined ? true : body.registrarServicio;
     if (typeof registrarServicio !== 'boolean' || !validId(body.solicitudId) || (body.tipoVehiculo !== undefined && !['auto', 'camioneta'].includes(body.tipoVehiculo))) return res.status(400).json({ message: 'Revisá los datos del registro y el tipo de vehículo' });
     const data = registrarServicio ? visit(body) : { solicitudId: body.solicitudId, tipoVehiculo: body.tipoVehiculo, registrarServicio: false };
@@ -85,6 +94,8 @@ router.post('/', async (req, res) => {
 router.patch('/:id', async (req, res) => {
   if (!validId(req.params.id)) return res.status(400).json({ message: 'Cliente inválido' });
   const body = req.body || {};
+  const invalidContact = contactError(body);
+  if (invalidContact) return res.status(400).json({ message: invalidContact });
   if ((body.nombre === undefined && body.telefono === undefined) || (body.nombre !== undefined && !text(body.nombre, 120)) || (body.telefono !== undefined && !text(body.telefono, 40))) return res.status(400).json({ message: 'Ingresá un nombre de hasta 120 caracteres y un teléfono de hasta 40' });
   try {
     const record = await store.updateCustomer(req.tenant, req.params.id, { nombre: body.nombre?.trim(), telefono: body.telefono?.trim() });

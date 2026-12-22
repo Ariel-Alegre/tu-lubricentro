@@ -1,7 +1,7 @@
 'use client';
 import { apiFetch as fetch } from '../../lib/static-api';
 import { Alert, Button, ConfigProvider, Drawer, Menu } from 'antd';
-import { AppstoreOutlined, ShoppingOutlined, ShoppingCartOutlined, BarChartOutlined, TeamOutlined, ToolOutlined, LockOutlined, SettingOutlined, EnvironmentOutlined, ClockCircleOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, ShoppingOutlined, ShoppingCartOutlined, UnorderedListOutlined, BarChartOutlined, TeamOutlined, ToolOutlined, LockOutlined, SettingOutlined, EnvironmentOutlined, ClockCircleOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from '../../lib/static-navigation';
@@ -136,9 +136,10 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
 
   const navigation = <>
     <div className="tenant-brand"><Image src="/tu-lubricentro-logo.png" alt="" width={44} height={44} /><strong>Tu Lubricentro</strong></div>
-    <Menu theme="light" className="tenant-navigation-menu" mode="inline" selectedKeys={view === 'profile' ? [] : [view === 'products' ? 'productos' : view === 'statistics' ? 'estadisticas' : view === 'sales' ? 'ventas' : view === 'customers' ? 'clientes' : view === 'contact' ? 'contacto' : view === 'hours' ? 'horarios' : 'servicios']} onClick={({ key }) => {
+    <Menu theme="light" className="tenant-navigation-menu" mode="inline" selectedKeys={view === 'profile' ? [] : [view === 'products' ? 'productos' : view === 'orders' ? 'orders' : view === 'statistics' ? 'estadisticas' : view === 'sales' ? 'ventas' : view === 'customers' ? 'clientes' : view === 'contact' ? 'contacto' : view === 'hours' ? 'horarios' : 'servicios']} onClick={({ key }) => {
       setMobileMenuOpen(false);
       if (key === 'productos') navigate(`/${slug}/admin/productos`);
+      else if (key === 'orders') navigate(`/${slug}/admin/pedidos-proveedores`);
       else if (key === 'ventas') navigate(`/${slug}/admin/ventas`);
       else if (key === 'estadisticas') navigate(`/${slug}/admin/estadisticas`);
       else if (key === 'clientes') navigate(`/${slug}/admin`);
@@ -149,6 +150,7 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
     }} items={[
       { key: 'clientes', label: 'Clientes', icon: <TeamOutlined /> },
       { key: 'productos', label: 'Productos', icon: <ShoppingOutlined /> },
+      { key: 'orders', label: 'Pedidos a proveedores', icon: <UnorderedListOutlined />, className: 'tenant-contact-menu-item' },
       { key: 'ventas', label: 'Ventas', icon: <ShoppingCartOutlined /> },
       { key: 'estadisticas', label: 'Estadísticas', icon: <BarChartOutlined /> },
       { key: 'servicios', label: 'Servicios', icon: <ToolOutlined /> },
