@@ -17,3 +17,8 @@ export function tenantView(pathname: string, slug: string): TenantView | undefin
   };
   return routes[pathname.replace(/\/$/, '')];
 }
+
+export function desktopTenantView(pathname: string, slug: string): TenantView | undefined {
+  const view = tenantView(pathname, slug);
+  return view && !['profile', 'contact', 'hours'].includes(view) ? view : undefined;
+}

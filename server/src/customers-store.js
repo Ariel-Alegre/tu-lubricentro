@@ -59,7 +59,7 @@ function methods({ database, transaction }) {
   }
   async function publicDetail(record) {
     if (!record) return null;
-    if (record.desktopPayload) return { lubricentro: record.lubricentro, slug: record.slug, ...record.desktopPayload };
+    if (record.desktopPayload) return { lubricentro: record.lubricentro, slug: record.slug, ...record.desktopPayload, hasPublicProfile: false };
     const { vehicleId, ownerId, reviewsUrl, ...publicFields } = record;
     const visits = (await (await database()).query(`SELECT id, to_char(fecha,'YYYY-MM-DD') AS fecha, servicio, productos, kilometraje, observaciones, garantia_dias AS "garantiaDias" FROM lubricentro_atenciones WHERE lubricentro_id=$1 AND vehiculo_id=$2 ORDER BY fecha DESC, creada DESC, id DESC`, [ownerId, vehicleId])).rows;
     return { ...publicFields, ...(reviewsUrl ? { reviewsUrl } : {}), visitas: visits };
@@ -75,14 +75,14 @@ function methods({ database, transaction }) {
     },
     async sharedVehicle(token) {
       const db = await database();
-      return await require('./desktop-history').sharedDesktopVehicle(db, 'token', token) || (await db.query(`SELECT v.id AS "vehicleId", v.lubricentro_id AS "ownerId", l.nombre AS lubricentro, l.slug, l.google_reviews_url AS "reviewsUrl", v.patente, v.marca, v.modelo FROM lubricentro_vehiculos v JOIN panel_lubricentros l ON l.id=v.lubricentro_id WHERE v.history_token=$1 AND l.estado='Activo' AND NOT l.desktop_enabled`, [token])).rows[0];
+      return await require('./desktop-history').sharedDesktopVehicle(db, 'token', token) || (await db.query(`SELECT v.id AS "vehicleId", v.lubricentro_id AS "ownerId", l.nombre AS lubricentro, l.slug, l.google_reviews_url AS "reviewsUrl", v.patente, v.marca, v.modelo FROM lubricentro_vehiculos v JOIN panel_lubricentros l ON l.id=v.lubricentro_id WHERE v.history_token=$1 AND l.estado='Activo' AND NOT l.desktop_edition`, [token])).rows[0];
     },
     async publicCustomerHistory(token) {
       return publicDetail(await this.sharedVehicle(token));
     },
     async sharedVehicleByPlate(slug, plate) {
       const db = await database();
-      return await require('./desktop-history').sharedDesktopVehicle(db, 'plate', slug, plate) || (await db.query(`SELECT v.id AS "vehicleId", v.lubricentro_id AS "ownerId", l.nombre AS lubricentro, l.slug, l.google_reviews_url AS "reviewsUrl", v.patente, v.marca, v.modelo FROM lubricentro_vehiculos v JOIN panel_lubricentros l ON l.id=v.lubricentro_id WHERE l.slug=$1 AND v.patente=$2 AND l.estado='Activo' AND NOT l.desktop_enabled`, [slug, plate])).rows[0];
+      return await require('./desktop-history').sharedDesktopVehicle(db, 'plate', slug, plate) || (await db.query(`SELECT v.id AS "vehicleId", v.lubricentro_id AS "ownerId", l.nombre AS lubricentro, l.slug, l.google_reviews_url AS "reviewsUrl", v.patente, v.marca, v.modelo FROM lubricentro_vehiculos v JOIN panel_lubricentros l ON l.id=v.lubricentro_id WHERE l.slug=$1 AND v.patente=$2 AND l.estado='Activo' AND NOT l.desktop_edition`, [slug, plate])).rows[0];
     },
     async publicCustomerHistoryByPlate(slug, plate) {
       return publicDetail(await this.sharedVehicleByPlate(slug, plate));

@@ -6,7 +6,7 @@ import TenantPanel from '../../client/app/[slug]/admin/tenant-panel';
 import TenantContent from '../../client/app/[slug]/admin/tenant-content';
 import { apiFetch } from '../../client/app/lib/static-api';
 import { installStaticNavigation, usePathname, useRouter } from '../../client/app/lib/static-navigation';
-import { tenantView } from '../../client/app/lib/tenant-navigation';
+import { desktopTenantView } from '../../client/app/lib/tenant-navigation';
 import type { DesktopSession } from '../../client/app/lib/desktop';
 import '../../client/app/globals.css';
 import '../../client/app/components/loading-view.css';
@@ -24,11 +24,14 @@ function App() {
     localStorage.setItem(`tulubricentro:token:tenant:${data.account.slug}`, data.token);
     localStorage.setItem('tulubricentro:last-tenant', data.account.slug);
     setSession(data);
-    router.replace(tenantView(location.pathname, data.account.slug) ? location.pathname : `/${data.account.slug}/admin`);
+    router.replace(desktopTenantView(location.pathname, data.account.slug) ? location.pathname : `/${data.account.slug}/admin`);
   }
   useEffect(() => {
     window.TU_LUBRICENTRO_DESKTOP!.bootstrap().then((data) => { if (data) enter(data); }).catch((cause) => setError(cause.message)).finally(() => setLoading(false));
   }, []); // La sesión local se reanuda al abrir la aplicación, sin consultar Railway.
+  useEffect(() => {
+    if (session && !pathname.startsWith('/login') && !desktopTenantView(pathname, session.account.slug)) router.replace(`/${session.account.slug}/admin`);
+  }, [session, pathname, router]);
   async function login(values: { email: string; password: string }) {
     setBusy(true); setError('');
     try {

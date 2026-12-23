@@ -11,7 +11,7 @@
     "prepare:ui": "vite build",
     "prepare:desktop": "npm run prepare:api && npm run prepare:ui",
     "start": "npm run prepare:desktop && electron .",
-    "package": "npm run prepare:desktop && electron-builder --win nsis --x64",
+    "package": "node scripts/package.cjs",
     "test": "node --test tests/*.test.cjs",
     "test:ui": "node tests/run-smoke.cjs",
     "test:startup": "node tests/run-main-smoke.cjs"

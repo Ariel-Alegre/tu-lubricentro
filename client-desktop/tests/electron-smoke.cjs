@@ -32,6 +32,13 @@ app.whenReady().then(async () => {
   await wait("document.body.textContent.includes('Clientes e historial')");
   assert.equal(await window.webContents.executeJavaScript("typeof require"), 'undefined');
   assert.equal(await window.webContents.executeJavaScript("Boolean(window.TU_LUBRICENTRO_DESKTOP)"), true);
+  const menu = await window.webContents.executeJavaScript("document.querySelector('.tenant-admin-sidebar').textContent");
+  for (const label of ['Contactanos y encontranos', 'Horario de atención', 'Mi lubricentro']) assert.equal(menu.includes(label), false, `escritorio no incluye ${label}`);
+  assert.equal(await window.webContents.executeJavaScript("[...document.querySelectorAll('.business-admin-link')].some(el=>el.getClientRects().length>0)"), false, 'no ofrece un perfil público');
+  for (const route of ['contacto', 'horarios', 'mi-lubricentro']) {
+    await window.webContents.executeJavaScript(`history.pushState(null,'','/local-prueba/admin/${route}');window.dispatchEvent(new Event('tulubricentro:navigation'))`);
+    await wait("location.pathname === '/local-prueba/admin' && document.body.textContent.includes('Clientes e historial')");
+  }
   await window.webContents.executeJavaScript("[...document.querySelectorAll('.tenant-navigation-menu .ant-menu-item')].find(n=>n.textContent==='Productos').click()");
   await wait("document.body.textContent.includes('Aceite de prueba')");
   await window.webContents.executeJavaScript("[...document.querySelectorAll('.tenant-navigation-menu .ant-menu-item')].find(n=>n.textContent==='Ventas').click()");

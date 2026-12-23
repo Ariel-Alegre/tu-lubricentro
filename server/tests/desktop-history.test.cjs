@@ -20,6 +20,10 @@ test('escritorio: activación root, aislamiento, contrato público, revocación 
     assert.equal((await req('/api/desktop/activate', 'POST', device)).status, 403);
     assert.equal((await req(path, 'PATCH', { desktopEnabled: true, desktopHistoryEnabled: true })).status, 401);
     assert.equal((await req(path, 'PATCH', { desktopEnabled: true, desktopHistoryEnabled: true }, root.token)).status, 200);
+    let directory = await (await req('/api/lubricentros')).json();
+    assert.equal(directory.total, 1); assert.equal(directory.rows[0].slug, 'lorenzo');
+    assert.equal((await req('/api/lubricentros/el-cano')).status, 404, 'el escritorio no publica un perfil comercial');
+    assert.equal((await req('/api/lubricentros/lorenzo')).status, 200, 'el sistema web conserva su perfil');
     const activated = await (await req('/api/desktop/activate', 'POST', device)).json();
     assert.equal(activated.account.id, business.id); assert.equal(activated.historyEnabled, true);
     assert.equal(activated.account.password_hash, undefined);
@@ -32,7 +36,8 @@ test('escritorio: activación root, aislamiento, contrato público, revocación 
     let response = await req('/api/history/vehicle/el-cano/AB123CD');
     assert.equal(response.status, 200);
     let history = await response.json();
-    assert.deepEqual(Object.keys(history).sort(), ['lubricentro', 'slug', 'patente', 'marca', 'modelo', 'visitas'].sort());
+    assert.deepEqual(Object.keys(history).sort(), ['lubricentro', 'slug', 'patente', 'marca', 'modelo', 'visitas', 'hasPublicProfile'].sort());
+    assert.equal(history.hasPublicProfile, false, 'el historial QR no enlaza un perfil inexistente');
     assert.deepEqual(Object.keys(history.visitas[0]).sort(), ['id', 'fecha', 'servicio', 'productos', 'kilometraje', 'observaciones', 'garantiaDias'].sort());
     assert.equal(history.visitas[0].observaciones, 'Revisar el nivel');
     assert.equal((await req('/api/history/vehicle/lorenzo/AB123CD')).status, 404);
@@ -53,6 +58,9 @@ test('escritorio: activación root, aislamiento, contrato público, revocación 
     assert.equal((await req('/api/history/vehicle/el-cano/AC456EF')).status, 200);
     await req(path, 'PATCH', { desktopEnabled: false, desktopHistoryEnabled: false }, root.token);
     assert.equal((await req('/api/desktop/status', 'GET', null, token)).status, 403);
+    directory = await (await req('/api/lubricentros')).json();
+    assert.equal(directory.total, 1, 'revocar el escritorio no lo convierte en comercio web');
+    assert.equal((await req('/api/lubricentros/el-cano')).status, 404);
     await req(path, 'PATCH', { desktopEnabled: true, desktopHistoryEnabled: true }, root.token);
     assert.equal((await req('/api/desktop/status', 'GET', null, token)).status, 403, 'el dispositivo revocado debe volver a vincularse');
     const relink = await (await req('/api/desktop/activate', 'POST', device)).json();

@@ -12,7 +12,7 @@ import '../lubricentro.css';
 import { TenantPanelContext } from './tenant-panel-context';
 import ChangePassword from './change-password';
 import DesktopControls from '../../components/desktop-controls';
-import { tenantView } from '../../lib/tenant-navigation';
+import { desktopTenantView, tenantView } from '../../lib/tenant-navigation';
 
 export default function TenantPanel({ tenant: initialTenant, children }: { tenant: Tenant; children: ReactNode }) {
   const router = useRouter();
@@ -29,12 +29,14 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
   const [accessAllowed, setAccessAllowed] = useState(true);
   const [error, setError] = useState('');
   const slug = initialTenant.slug;
-  const view = tenantView(pathname, slug) ?? 'profile';
+  const desktop = typeof window !== 'undefined' && Boolean(window.TU_LUBRICENTRO_DESKTOP);
+  const viewFor = desktop ? desktopTenantView : tenantView;
+  const view = viewFor(pathname, slug) ?? (desktop ? 'customers' : 'profile');
 
   function navigate(path: string) {
     // Todas las secciones comparten el panel y consultan sus datos con la sesión vigente.
     // La navegación local conserva el panel y su conexión en tiempo real.
-    if (!tenantView(path, slug)) return;
+    if (!viewFor(path, slug)) return;
     if (window.location.pathname !== path) router.push(path, { scroll: false });
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -155,18 +157,20 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
       { key: 'ventas', label: 'Ventas', icon: <ShoppingCartOutlined /> },
       { key: 'estadisticas', label: 'Estadísticas', icon: <BarChartOutlined /> },
       { key: 'servicios', label: 'Servicios', icon: <ToolOutlined /> },
-      { key: 'contacto', label: 'Contactanos y encontranos', icon: <EnvironmentOutlined />, className: 'tenant-contact-menu-item' },
-      { key: 'horarios', label: 'Horario de atención', icon: <ClockCircleOutlined /> },
+      ...(!desktop ? [
+        { key: 'contacto', label: 'Contactanos y encontranos', icon: <EnvironmentOutlined />, className: 'tenant-contact-menu-item' },
+        { key: 'horarios', label: 'Horario de atención', icon: <ClockCircleOutlined /> },
+      ] : []),
       { key: 'configuracion', label: 'Configuración', icon: <SettingOutlined />, children: [
         { key: 'password', label: 'Cambiar contraseña', icon: <LockOutlined /> },
       ] },
     ]} />
     <div className="tenant-sidebar-bottom">
-      <Menu theme="light" className="tenant-navigation-menu" mode="inline" selectedKeys={view === 'profile' ? ['inicio'] : []} onClick={() => {
+      {!desktop && <Menu theme="light" className="tenant-navigation-menu" mode="inline" selectedKeys={view === 'profile' ? ['inicio'] : []} onClick={() => {
         setMobileMenuOpen(false);
         setActiveTab('servicios');
         if (view !== 'profile') navigate(`/${slug}/admin/mi-lubricentro`);
-      }} items={[{ key: 'inicio', label: 'Mi lubricentro', icon: <AppstoreOutlined /> }]} />
+      }} items={[{ key: 'inicio', label: 'Mi lubricentro', icon: <AppstoreOutlined /> }]} />}
       <div className="tenant-sidebar-footer"><strong>{tenant.nombre}</strong><span>Panel administrativo</span></div>
     </div>
   </>;

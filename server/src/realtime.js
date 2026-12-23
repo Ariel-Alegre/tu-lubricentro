@@ -39,7 +39,7 @@ function attachRealtime(httpServer) {
     try {
       const slug = socket.handshake.auth.slug;
       const account = validSlug(slug) ? await store.findAccountBySlug(slug) : null;
-      if (!account || account.estado !== 'Activo') {
+      if (!account || account.estado !== 'Activo' || account.desktopEdition || account.desktopEnabled) {
         const error = new Error('Perfil no disponible'); error.data = { status: 404 }; return next(error);
       }
       socket.data.profileId = account.id; next();
