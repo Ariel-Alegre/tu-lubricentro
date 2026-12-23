@@ -52,8 +52,10 @@ async function database() {
       payload JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY(lubricentro_id, vehicle_id), UNIQUE(lubricentro_id, patente), UNIQUE(history_token)
     );
-    UPDATE panel_lubricentros l SET desktop_edition=TRUE WHERE NOT desktop_edition AND
-      (desktop_enabled OR EXISTS(SELECT 1 FROM desktop_devices d WHERE d.lubricentro_id=l.id));
+    -- La edición refleja la opción actual de root, no el historial de dispositivos.
+    -- Repara comercios que volvieron a web y conservaron la marca anterior.
+    UPDATE panel_lubricentros SET desktop_edition=desktop_enabled
+      WHERE desktop_edition IS DISTINCT FROM desktop_enabled;
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS cover_image BYTEA;
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS profile_image BYTEA;
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS cover_image_key TEXT;
@@ -240,7 +242,7 @@ module.exports = {
   },
   async setDesktopAccess(id, enabled, historyEnabled) {
     return transaction(async (client) => {
-      const record = (await client.query(`UPDATE panel_lubricentros SET desktop_enabled=$2, desktop_history_enabled=$3, desktop_edition=desktop_edition OR $2 WHERE id=$1 RETURNING ${PUBLIC_COLUMNS}`, [id, enabled, enabled && historyEnabled])).rows[0];
+      const record = (await client.query(`UPDATE panel_lubricentros SET desktop_enabled=$2, desktop_history_enabled=$3, desktop_edition=$2 WHERE id=$1 RETURNING ${PUBLIC_COLUMNS}`, [id, enabled, enabled && historyEnabled])).rows[0];
       if (!enabled) await client.query('UPDATE desktop_devices SET revoked=TRUE WHERE lubricentro_id=$1', [id]);
       return record;
     });

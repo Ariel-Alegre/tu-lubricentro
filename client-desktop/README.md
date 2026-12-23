@@ -24,7 +24,7 @@ Las dependencias ya se instalaron en este equipo. `npm start` prepara una copia 
 
 La instalación comienza con una base vacía: **no descarga automáticamente clientes, productos ni ventas de la versión web**. Podés importar los productos con Excel. Cada instalación tiene su propia base; no es una base compartida entre varias PCs o sucursales.
 
-El listado de lubricentros y los perfiles comerciales son exclusivos de la edición web. Los comercios de escritorio no aparecen en ese listado ni tienen perfil público; conservan únicamente el historial por enlace/QR cuando esté habilitado. La app no incluye Contactanos y encontranos, Horario de atención ni Mi lubricentro. Deshabilitar un acceso de escritorio no vuelve a publicar ese comercio como si fuera web.
+El listado de lubricentros y los perfiles comerciales son exclusivos de la edición web. Los comercios con App de escritorio activada no aparecen en ese listado ni tienen perfil público; conservan únicamente el historial por enlace/QR cuando esté habilitado. La app no incluye Contactanos y encontranos, Horario de atención ni Mi lubricentro. Si desactivás App de escritorio desde root, el comercio vuelve a la edición web y reaparece en el listado y su perfil público siempre que su estado sea Activo. Esto no transfiere los datos locales de la PC al sistema web.
 
 Desactivar el acceso online desde root no bloquea la gestión local adquirida por pago único. Desactivar **App de escritorio** revoca sus dispositivos para futuras conexiones online; deberán volver a vincularse después de habilitarlos. El programa instalado puede seguir trabajando offline.
 

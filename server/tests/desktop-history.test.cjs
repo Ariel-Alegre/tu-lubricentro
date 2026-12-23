@@ -59,8 +59,9 @@ test('escritorio: activación root, aislamiento, contrato público, revocación 
     await req(path, 'PATCH', { desktopEnabled: false, desktopHistoryEnabled: false }, root.token);
     assert.equal((await req('/api/desktop/status', 'GET', null, token)).status, 403);
     directory = await (await req('/api/lubricentros')).json();
-    assert.equal(directory.total, 1, 'revocar el escritorio no lo convierte en comercio web');
-    assert.equal((await req('/api/lubricentros/el-cano')).status, 404);
+    assert.equal(directory.total, 2, 'desactivar escritorio devuelve el comercio activo al listado web');
+    assert.equal((await req('/api/lubricentros/el-cano')).status, 200, 'el perfil web vuelve a estar disponible');
+    assert.equal((await req('/api/history/vehicle/el-cano/AC456EF')).status, 404, 'los historiales de escritorio no se publican al cambiar de edición');
     await req(path, 'PATCH', { desktopEnabled: true, desktopHistoryEnabled: true }, root.token);
     assert.equal((await req('/api/desktop/status', 'GET', null, token)).status, 403, 'el dispositivo revocado debe volver a vincularse');
     const relink = await (await req('/api/desktop/activate', 'POST', device)).json();
