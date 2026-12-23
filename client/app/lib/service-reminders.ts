@@ -56,7 +56,7 @@ export function customerWhatsAppLink(vehicle: Vehicle & { visitas?: { fecha: str
   return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
 }
 
-export function customerThankYouWhatsAppLink(vehicle: Vehicle & { visitas?: { fecha: string }[] }, businessName: string, slug: string): string | null {
+export function customerThankYouWhatsAppLink(vehicle: Vehicle & { visitas?: { fecha: string }[] }, businessName: string, slug: string, includeHistory = true): string | null {
   const phone = customerWhatsAppNumber(vehicle.telefono);
   if (!phone) return null;
   const last = lastServiceDate(vehicle);
@@ -69,8 +69,7 @@ export function customerThankYouWhatsAppLink(vehicle: Vehicle & { visitas?: { fe
     `🚗 *Tu vehículo:* ${car}`,
     `🪪 *Patente:* ${vehicle.patente}`,
     ...(parseDay(last) ? [`📅 *Fecha del último servicio:* ${formatDay(last!)}`] : []), '',
-    '📋 *Consultá tu historial de servicios:*', historyUrl, '',
-    'En este enlace podés ver los trabajos realizados y consultar los próximos servicios que registremos para tu vehículo.', '',
+    ...(includeHistory ? ['📋 *Consultá tu historial de servicios:*', historyUrl, '', 'En este enlace podés ver los trabajos realizados y consultar los próximos servicios que registremos para tu vehículo.', ''] : []),
     'Fue un gusto atenderte. ¡Gracias por confiar en nosotros! 🤝',
   ].join('\n');
   return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;

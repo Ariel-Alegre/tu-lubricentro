@@ -38,6 +38,19 @@ async function database() {
     CREATE UNIQUE INDEX IF NOT EXISTS panel_lubricentros_slug_unique ON panel_lubricentros(slug);
     ALTER TABLE panel_lubricentros ALTER COLUMN slug SET NOT NULL;
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS desktop_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS desktop_history_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+    CREATE TABLE IF NOT EXISTS desktop_devices (
+      id UUID PRIMARY KEY, lubricentro_id UUID NOT NULL REFERENCES panel_lubricentros(id) ON DELETE CASCADE,
+      revoked BOOLEAN NOT NULL DEFAULT FALSE
+    );
+    ALTER TABLE desktop_devices ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE IF NOT EXISTS desktop_histories (
+      lubricentro_id UUID NOT NULL REFERENCES panel_lubricentros(id) ON DELETE CASCADE,
+      vehicle_id UUID NOT NULL, patente TEXT NOT NULL, history_token TEXT NOT NULL,
+      payload JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY(lubricentro_id, vehicle_id), UNIQUE(lubricentro_id, patente), UNIQUE(history_token)
+    );
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS cover_image BYTEA;
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS profile_image BYTEA;
     ALTER TABLE panel_lubricentros ADD COLUMN IF NOT EXISTS cover_image_key TEXT;
@@ -87,7 +100,7 @@ async function database() {
   return pool;
 }
 
-const PUBLIC_COLUMNS = 'id, nombre, slug, email, telefono, direccion, ciudad, provincia, responsable, estado, opening_hours AS "openingHours", temporarily_closed AS "temporarilyClosed", show_product_prices AS "showProductPrices", show_product_stock AS "showProductStock", google_reviews_url AS "reviewsUrl", google_maps_url AS "mapsUrl", fecha_alta AS "fechaAlta", (cover_image_key IS NOT NULL OR cover_image IS NOT NULL) AS "hasCover", (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile"';
+const PUBLIC_COLUMNS = 'id, nombre, slug, email, telefono, direccion, ciudad, provincia, responsable, estado, desktop_enabled AS "desktopEnabled", desktop_history_enabled AS "desktopHistoryEnabled", opening_hours AS "openingHours", temporarily_closed AS "temporarilyClosed", show_product_prices AS "showProductPrices", show_product_stock AS "showProductStock", google_reviews_url AS "reviewsUrl", google_maps_url AS "mapsUrl", fecha_alta AS "fechaAlta", (cover_image_key IS NOT NULL OR cover_image IS NOT NULL) AS "hasCover", (profile_image_key IS NOT NULL OR profile_image IS NOT NULL) AS "hasProfile"';
 const PRODUCT_COLUMNS = 'id, nombre, descripcion, precio, stock, barcode, marca, modelo, compatibilidad, costo, porcentaje, image_key IS NOT NULL AS "hasImage"';
 
 async function transaction(work) {
@@ -217,6 +230,18 @@ module.exports = {
       WHERE s.id=$1 AND s.lubricentro_id=$2 AND l.id=s.lubricentro_id AND l.estado='Activo' AND l.auth_version=$3 RETURNING s.id`, [serviceId, account.id, account.auth_version])).rows[0];
   },
   initialize: database,
+  // Inyección explícita para el almacenamiento local. Nunca lee las credenciales de Railway.
+  useDatabase(adapter) {
+    if (pool || ready) throw new Error('La base de datos ya está abierta');
+    pool = adapter;
+  },
+  async setDesktopAccess(id, enabled, historyEnabled) {
+    return transaction(async (client) => {
+      const record = (await client.query(`UPDATE panel_lubricentros SET desktop_enabled=$2, desktop_history_enabled=$3 WHERE id=$1 RETURNING ${PUBLIC_COLUMNS}`, [id, enabled, enabled && historyEnabled])).rows[0];
+      if (!enabled) await client.query('UPDATE desktop_devices SET revoked=TRUE WHERE lubricentro_id=$1', [id]);
+      return record;
+    });
+  },
   async close() {
     if (pool) await pool.end();
     pool = null;

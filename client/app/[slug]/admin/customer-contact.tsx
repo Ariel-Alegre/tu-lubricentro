@@ -3,6 +3,7 @@ import { BellOutlined, DownOutlined, SmileOutlined, WhatsAppOutlined } from '@an
 import type { Vehicle } from '../../lib/customers';
 import { visitDate } from '../../lib/customers';
 import { customerThankYouWhatsAppLink, customerWhatsAppLink, lastOilChangeDate, serviceStatus } from '../../lib/service-reminders';
+import { useDesktopStatus } from '../../lib/desktop';
 
 type ServiceVehicle = Vehicle & { visitas?: { fecha: string; cambioAceite?: boolean }[] };
 export function CustomerServiceStatus({ vehicle, referenceDay }: { vehicle: ServiceVehicle; referenceDay: string }) {
@@ -12,8 +13,10 @@ export function CustomerServiceStatus({ vehicle, referenceDay }: { vehicle: Serv
 }
 
 export function CustomerWhatsAppButton({ vehicle, businessName, slug }: { vehicle: ServiceVehicle; businessName: string; slug: string }) {
+  const desktopStatus = useDesktopStatus();
   const href = customerWhatsAppLink(vehicle, businessName);
-  const thanksHref = customerThankYouWhatsAppLink(vehicle, businessName, slug);
+  const includeHistory = typeof window === 'undefined' || !window.TU_LUBRICENTRO_DESKTOP || Boolean(desktopStatus?.historyEnabled && desktopStatus.online && !desktopStatus.pending);
+  const thanksHref = customerThankYouWhatsAppLink(vehicle, businessName, slug, includeHistory);
   return <span className="customer-whatsapp-action" title={href ? 'Elegí el mensaje que querés enviar al cliente' : 'Agregá un teléfono válido desde Editar cliente, incluyendo el código de área o país.'} onClick={(event) => event.stopPropagation()}><Dropdown trigger={['click']} disabled={!href} menu={{ onClick: ({ domEvent }) => domEvent.stopPropagation(), items: [
     { key: 'thanks', icon: <SmileOutlined />, label: <a href={thanksHref || undefined} target="_blank" rel="noopener noreferrer">Agradecer la visita</a> },
     { key: 'reminder', icon: <BellOutlined />, label: <a href={href || undefined} target="_blank" rel="noopener noreferrer">Recordar próximo servicio</a> },

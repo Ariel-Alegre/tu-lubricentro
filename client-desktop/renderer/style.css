@@ -1,0 +1,7 @@
+:root{--font-geist-sans:Arial,sans-serif}
+.desktop-welcome{min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at top right,#dceefa,#f3f6f5 60%);padding:32px}
+.desktop-activation{width:min(100%,470px);padding:36px;background:white;border:1px solid #e0e9f1;border-radius:20px;box-shadow:0 20px 60px #173f6512}
+.desktop-activation h1{font-size:28px;color:#153952;margin:18px 0 10px}
+.desktop-activation p,.desktop-activation small{color:#6e8191;line-height:1.6}
+.desktop-activation small{display:block;margin:18px 0}
+.desktop-activation .ant-alert{margin-bottom:16px}

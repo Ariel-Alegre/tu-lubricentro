@@ -11,6 +11,7 @@ import './tenant-panel.css';
 import '../lubricentro.css';
 import { TenantPanelContext } from './tenant-panel-context';
 import ChangePassword from './change-password';
+import DesktopControls from '../../components/desktop-controls';
 import { tenantView } from '../../lib/tenant-navigation';
 
 export default function TenantPanel({ tenant: initialTenant, children }: { tenant: Tenant; children: ReactNode }) {
@@ -181,7 +182,7 @@ export default function TenantPanel({ tenant: initialTenant, children }: { tenan
         }, onOpenMenu: () => setMobileMenuOpen(true), onLogout: logout, onCatalogSettingsUpdated: setTenant, onImageUpdated: (account) => {
           setTenant(account); setImageVersion((current) => current + 1);
         } }}>
-        <div className="tenant-main">{children}</div>
+        <div className="tenant-main"><DesktopControls />{children}</div>
       </TenantPanelContext.Provider>
     </div>
     <ChangePassword slug={slug} open={passwordOpen && accessAllowed} onClose={() => setPasswordOpen(false)} />

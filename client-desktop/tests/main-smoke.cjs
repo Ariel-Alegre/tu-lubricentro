@@ -1,0 +1,46 @@
+// Arranca el entrypoint real con una carpeta temporal y nube simulada.
+const { app, BrowserWindow, dialog } = require('electron');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const phase = process.argv.at(-1);
+app.setPath('userData', process.env.DESKTOP_TEST_DATA);
+BrowserWindow.prototype.show = function () {};
+dialog.showErrorBox = (title, detail) => { console.error(title, detail); app.exit(1); };
+const remote = { id: randomUUID(), nombre: 'Comercio de prueba', slug: 'desktop-test', email: 'desktop@example.test', telefono: '1161234567', responsable: 'Prueba' };
+globalThis.fetch = async (url) => {
+  if (url === 'https://tu-lubricentro-production.up.railway.app/api/desktop/activate') return Response.json({ account: remote, token: 'simulated-online-credential', historyEnabled: false });
+  if (url === 'https://tu-lubricentro-production.up.railway.app/api/desktop/status') return Response.json({ historyEnabled: false, slug: remote.slug });
+  throw new Error('La prueba no permite conexiones externas');
+};
+require('../src/main.cjs');
+async function wait(expression) {
+  const deadline = Date.now() + 25000;
+  while (Date.now() < deadline) {
+    const window = BrowserWindow.getAllWindows()[0];
+    if (window && !window.webContents.isLoadingMainFrame()) {
+      try { if (await window.webContents.executeJavaScript(expression)) return window; } catch {}
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  throw new Error(`No se encontró ${expression}`);
+}
+(async () => {
+  if (phase === 'first') {
+    const window = await wait("document.body.textContent.includes('Vincular y comenzar')");
+    const activated = await window.webContents.executeJavaScript("window.TU_LUBRICENTRO_DESKTOP.activate('desktop@example.test','123456')");
+    assert.equal(activated.account.nombre, 'Comercio de prueba');
+    await window.webContents.executeJavaScript('location.reload()');
+  }
+  const window = await wait("document.body.textContent.includes('Clientes e historial')");
+  const result = await window.webContents.executeJavaScript(`(async()=>{
+    const session=await window.TU_LUBRICENTRO_DESKTOP.bootstrap();
+    const headers={'Content-Type':'application/json',Authorization:'Bearer '+session.token};
+    ${phase === 'first' ? "await fetch(window.TU_LUBRICENTRO_API_URL+'/api/tenant/desktop-test/products',{method:'POST',headers,body:JSON.stringify({nombre:'Persistente',precio:'50.25',stock:4})});" : ''}
+    const products=await (await fetch(window.TU_LUBRICENTRO_API_URL+'/api/tenant/desktop-test/products',{headers})).json();
+    return {products,origin:location.origin,node:typeof require};
+  })()`);
+  assert.equal(result.node, 'undefined');
+  assert.equal(result.products.find((row) => row.nombre === 'Persistente').stock, 4);
+  console.log(`OK main ${phase}: vinculación protegida y datos locales persistentes en ${result.origin}.`);
+  app.quit();
+})().catch((error) => { console.error(error); app.exit(1); });

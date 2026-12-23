@@ -5,8 +5,11 @@ import { formatPrice } from '../../lib/products';
 import './customer-history.css';
 import ServiceWarranty from '../../components/service-warranty';
 import { CustomerServiceStatus, CustomerWhatsAppButton } from './customer-contact';
+import { useDesktopStatus } from '../../lib/desktop';
 
 export default function CustomerHistory({ history, businessName, slug, referenceDay, onAdd, onCharge, onShare, onEdit, onEditVisit }: { history: VehicleHistory; businessName: string; slug: string; referenceDay: string; onAdd: () => void; onCharge: (visit: Visit) => void; onShare: () => void; onEdit: () => void; onEditVisit: (visit: Visit) => void }) {
+  const desktop = useDesktopStatus();
+  const qrDisabled = typeof window !== 'undefined' && Boolean(window.TU_LUBRICENTRO_DESKTOP) && !desktop?.historyEnabled;
   const latest = history.visitas[0];
   const mileage = history.visitas.find((visit) => visit.kilometraje !== null)?.kilometraje;
   const vehicle = [history.marca, history.modelo].filter(Boolean).join(' ') || 'Vehículo registrado';
@@ -23,7 +26,7 @@ export default function CustomerHistory({ history, businessName, slug, reference
       </div>
       <div className="history-summary-actions">
         {history.telefono ? <a className="history-phone" href={`tel:${history.telefono.replace(/[^\d+]/g, '')}`}><PhoneOutlined /><span>{history.telefono}</span></a> : <span className="history-no-phone">Sin teléfono registrado</span>}
-        <div className="history-action-buttons"><Button type="primary" icon={<PlusOutlined />} onClick={onAdd}>Agregar servicio</Button><CustomerWhatsAppButton vehicle={history} businessName={businessName} slug={slug} /><Button icon={<EditOutlined />} onClick={onEdit}>Editar cliente</Button><Button icon={<QrcodeOutlined />} onClick={onShare}>QR del cliente</Button></div>
+        <div className="history-action-buttons"><Button type="primary" icon={<PlusOutlined />} onClick={onAdd}>Agregar servicio</Button><CustomerWhatsAppButton vehicle={history} businessName={businessName} slug={slug} /><Button icon={<EditOutlined />} onClick={onEdit}>Editar cliente</Button><Button icon={<QrcodeOutlined />} onClick={onShare} disabled={qrDisabled} title={qrDisabled ? 'El administrador debe habilitar el historial online y QR' : undefined}>QR del cliente</Button></div>
       </div>
     </section>
 

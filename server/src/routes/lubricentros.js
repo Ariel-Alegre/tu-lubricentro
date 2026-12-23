@@ -65,6 +65,18 @@ async function save(req, res) {
 router.post('/', save);
 router.put('/:id', save);
 
+router.patch('/:id/desktop', async (req, res) => {
+  const { desktopEnabled, desktopHistoryEnabled } = req.body || {};
+  if (!require('../desktop-history').uuid.test(req.params.id) || typeof desktopEnabled !== 'boolean' || typeof desktopHistoryEnabled !== 'boolean' || (!desktopEnabled && desktopHistoryEnabled)) return res.status(400).json({ message: 'Elegí el acceso de escritorio y del historial online' });
+  try {
+    const record = await store.setDesktopAccess(req.params.id, desktopEnabled, desktopHistoryEnabled);
+    if (!record) return res.status(404).json({ message: 'Lubricentro no encontrado' });
+    publishProfileChange(record.id, record.slug);
+    publishRootChange();
+    res.json(record);
+  } catch (cause) { fail(res, cause); }
+});
+
 router.patch('/:id/estado', async (req, res) => {
   const estado = req.body && req.body.estado;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id) || !['Activo', 'Inactivo'].includes(estado)) {

@@ -44,7 +44,7 @@ export default function BusinessProfile({ comercio, editor, publicImageVersion =
 
   async function share() {
     setShareError('');
-    const data = { title: comercio.nombre, text: `Conocé ${comercio.nombre}`, url: window.location.href };
+    const data = { title: comercio.nombre, text: `Conocé ${comercio.nombre}`, url: window.TU_LUBRICENTRO_DESKTOP ? `https://www.tulubricentro.com/${encodeURIComponent(comercio.slug)}` : window.location.href };
     try {
       if (navigator.share) await navigator.share(data);
       else { await navigator.clipboard.writeText(data.url); setCopied(true); window.setTimeout(() => setCopied(false), 2500); }

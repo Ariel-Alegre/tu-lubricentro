@@ -1,0 +1,62 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { fork } = require('node:child_process');
+const { once } = require('node:events');
+const { randomUUID, randomBytes } = require('node:crypto');
+const { io } = require('socket.io-client');
+
+test('escritorio: activación root, aislamiento, contrato público, revocación y reconexión del QR', async () => {
+  const child = fork(require.resolve('./fixtures/sales-server.cjs'), { env: { ...process.env, TEST_PORT: '0' }, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] });
+  let socket;
+  try {
+    const [ready] = await once(child, 'message', { signal: AbortSignal.timeout(30000) });
+    const base = `http://127.0.0.1:${ready.port}`;
+    const req = (url, method = 'GET', body, token) => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const root = await (await req('/api/admin/login', 'POST', { email: 'root@example.test', password: 'root-test-password' })).json();
+    const businesses = await (await req('/api/admin/lubricentros', 'GET', null, root.token)).json();
+    const business = businesses.find((row) => row.slug === 'el-cano');
+    const path = `/api/admin/lubricentros/${business.id}/desktop`;
+    const device = { email: 'el-cano@example.test', password: '123456', deviceId: randomUUID() };
+    assert.equal((await req('/api/desktop/activate', 'POST', device)).status, 403);
+    assert.equal((await req(path, 'PATCH', { desktopEnabled: true, desktopHistoryEnabled: true })).status, 401);
+    assert.equal((await req(path, 'PATCH', { desktopEnabled: true, desktopHistoryEnabled: true }, root.token)).status, 200);
+    const activated = await (await req('/api/desktop/activate', 'POST', device)).json();
+    assert.equal(activated.account.id, business.id); assert.equal(activated.historyEnabled, true);
+    assert.equal(activated.account.password_hash, undefined);
+    const token = activated.token;
+    assert.equal((await req('/api/tenant/el-cano/products', 'GET', null, token)).status, 401, 'el token de sync no abre el panel ni el catálogo');
+    const vehicleId = randomUUID();
+    const snapshot = { vehicleId, token: randomBytes(32).toString('hex'), patente: 'AB123CD', marca: 'Ford', modelo: 'Fiesta', nombre: 'Privado', telefono: '1111111111', stock: 50, monto: '90000', lubricentro_id: businesses.find((row) => row.slug === 'lorenzo').id,
+      visitas: [{ id: randomUUID(), fecha: '2026-12-22', servicio: 'Cambio de aceite', productos: ['Aceite 10W40'], kilometraje: 80000, observaciones: 'Revisar el nivel', garantiaDias: 30, monto: '90000', manoObra: '30000', metodoPago: 'efectivo' }] };
+    assert.equal((await req('/api/desktop/history', 'PUT', snapshot, token)).status, 200);
+    let response = await req('/api/history/vehicle/el-cano/AB123CD');
+    assert.equal(response.status, 200);
+    let history = await response.json();
+    assert.deepEqual(Object.keys(history).sort(), ['lubricentro', 'slug', 'patente', 'marca', 'modelo', 'visitas'].sort());
+    assert.deepEqual(Object.keys(history.visitas[0]).sort(), ['id', 'fecha', 'servicio', 'productos', 'kilometraje', 'observaciones', 'garantiaDias'].sort());
+    assert.equal(history.visitas[0].observaciones, 'Revisar el nivel');
+    assert.equal((await req('/api/history/vehicle/lorenzo/AB123CD')).status, 404);
+    assert.equal((await req(`/api/history/${snapshot.token}`)).status, 200);
+    socket = io(base + '/history', { auth: { slug: 'el-cano', plate: 'AB123CD' }, transports: ['websocket'], autoConnect: false, reconnection: false });
+    const socketReady = once(socket, 'history:ready', { signal: AbortSignal.timeout(5000) }); socket.connect(); await socketReady;
+    const changed = once(socket, 'history:changed', { signal: AbortSignal.timeout(5000) });
+    await req(path, 'PATCH', { desktopEnabled: true, desktopHistoryEnabled: false }, root.token); await changed;
+    assert.equal((await req('/api/history/vehicle/el-cano/AB123CD')).status, 404);
+    assert.equal((await req(`/api/history/${snapshot.token}`)).status, 404);
+    assert.equal((await req('/api/desktop/history', 'PUT', snapshot, token)).status, 403);
+    assert.equal((await (await req('/api/desktop/status', 'GET', null, token)).json()).historyEnabled, false);
+    await req(path, 'PATCH', { desktopEnabled: true, desktopHistoryEnabled: true }, root.token);
+    assert.equal((await req('/api/history/vehicle/el-cano/AB123CD')).status, 200);
+    snapshot.patente = 'AC456EF';
+    assert.equal((await req('/api/desktop/history', 'PUT', snapshot, token)).status, 200);
+    assert.equal((await req('/api/history/vehicle/el-cano/AB123CD')).status, 404);
+    assert.equal((await req('/api/history/vehicle/el-cano/AC456EF')).status, 200);
+    await req(path, 'PATCH', { desktopEnabled: false, desktopHistoryEnabled: false }, root.token);
+    assert.equal((await req('/api/desktop/status', 'GET', null, token)).status, 403);
+    await req(path, 'PATCH', { desktopEnabled: true, desktopHistoryEnabled: true }, root.token);
+    assert.equal((await req('/api/desktop/status', 'GET', null, token)).status, 403, 'el dispositivo revocado debe volver a vincularse');
+    const relink = await (await req('/api/desktop/activate', 'POST', device)).json();
+    assert.equal((await req('/api/desktop/status', 'GET', null, relink.token)).status, 200);
+    assert.equal((await req('/api/desktop/status', 'GET', null, token)).status, 403, 'una vinculación nueva nunca reactiva credenciales viejas');
+  } finally { socket?.disconnect(); const exit = once(child, 'exit'); child.kill(); await exit; }
+});

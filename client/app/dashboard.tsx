@@ -112,6 +112,8 @@ type Lubricentro = Omit<LubricentroForm, 'password' | 'confirmPassword'> & {
   id: string;
   estado: "Activo" | "Inactivo";
   fechaAlta: string;
+  desktopEnabled?: boolean;
+  desktopHistoryEnabled?: boolean;
 };
 
 const menuItems = [
@@ -176,6 +178,27 @@ export default function Dashboard() {
     } finally { setUpdatingId(null); }
   }
 
+  async function changeDesktop(record: Lubricentro, enabled: boolean, history: boolean) {
+    setUpdatingId(record.id);
+    try {
+      const response = await fetch(`/api/admin/lubricentros/${record.id}/desktop`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ desktopEnabled: enabled, desktopHistoryEnabled: enabled && history }),
+      });
+      const updated = await response.json();
+      if (!response.ok) throw new Error(updated.message || 'No se pudo actualizar el acceso de escritorio');
+      setLubricentros((items) => items.map((item) => item.id === record.id ? updated : item));
+      message.success('Acceso de escritorio actualizado');
+    } catch (cause) { message.error(cause instanceof Error ? cause.message : 'No se pudo guardar'); }
+    finally { setUpdatingId(null); }
+  }
+  function desktopControls(record: Lubricentro) {
+    return <Space orientation="vertical" size={8}>
+      <Space><Switch size="small" checked={Boolean(record.desktopEnabled)} disabled={updatingId !== null} onChange={(enabled) => changeDesktop(record, enabled, false)} aria-label={`Escritorio de ${record.nombre}`} /><span>App de escritorio</span></Space>
+      <Space><Switch size="small" checked={Boolean(record.desktopHistoryEnabled)} disabled={!record.desktopEnabled || updatingId !== null} onChange={(enabled) => changeDesktop(record, true, enabled)} aria-label={`Historial online y QR de ${record.nombre}`} /><span>Historial online y QR</span></Space>
+    </Space>;
+  }
+
   function openCreate() {
     setEditing(null);
     form.resetFields();
@@ -225,6 +248,10 @@ export default function Dashboard() {
           onChange={(active) => changeStatus(record.id, active)}
         />
       ),
+    },
+    {
+      title: 'Versión de escritorio', key: 'desktop', width: 220,
+      render: (_, record) => desktopControls(record),
     },
     {
       title: 'Acciones', key: 'acciones', width: 110,
@@ -458,6 +485,7 @@ export default function Dashboard() {
                           <dd>{lubricentro.mapsUrl ? <a href={lubricentro.mapsUrl} target="_blank" rel="noopener noreferrer">Ver en Google Maps</a> : 'Pendiente de configurar'}</dd>
                         </div>
                       </dl>
+                      {desktopControls(lubricentro)}
                       <Button block icon={<EditOutlined />} onClick={() => openEdit(lubricentro)} style={{ marginTop: 16 }}>
                         Editar lubricentro
                       </Button>
