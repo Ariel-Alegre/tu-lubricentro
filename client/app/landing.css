@@ -1,3 +1,5 @@
+@import './components/landing-plans.css';
+
 .landing { --lp-blue: #155fa0; --lp-navy: #122c48; color: var(--lp-navy); background: #fff; font-size: 16px; line-height: 1.65; overflow: clip; }
 .landing a { text-decoration: none; }
 .landing h1, .landing h2, .landing h3, .landing h4, .landing p { margin: 0; }
