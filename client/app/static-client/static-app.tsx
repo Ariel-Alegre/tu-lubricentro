@@ -15,6 +15,7 @@ import { updateClientSeo } from '../lib/seo';
 
 const Home = lazy(() => import('../page'));
 const Directory = lazy(() => import('../lubricentros/page'));
+const Plans = lazy(() => import('../planes/page'));
 const Trial = lazy(() => import('../prueba-gratis/page'));
 const TenantLogin = lazy(() => import('../login/admin/tenant-login'));
 const RootLogin = lazy(() => import('../root/login/login-form'));
@@ -126,6 +127,7 @@ export default function StaticApp({ initialPath = '' }: { initialPath?: string }
   let variant: 'site' | 'profile' | 'panel' | 'login' | 'access' | 'history' = 'site';
   if (path === '/') content = <Home />;
   else if (path === '/lubricentros') content = <Directory />;
+  else if (path === '/planes') content = <Plans />;
   else if (path === '/prueba-gratis') content = <Trial />;
   else if (path === '/historial/demo') { variant = 'history'; content = <DemoHistory />; }
   else if (path === '/login/admin') { variant = 'login'; content = <><TenantLogin /><WhatsApp /></>; }
@@ -134,7 +136,7 @@ export default function StaticApp({ initialPath = '' }: { initialPath?: string }
   else {
     const parts = path.split('/').filter(Boolean);
     const slug = parts[0];
-    const valid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug || '') && slug.length <= 63 && !['root', 'login', 'api', 'admin', 'lubricentros', 'prueba-gratis', 'historial'].includes(slug);
+    const valid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug || '') && slug.length <= 63 && !['root', 'login', 'api', 'admin', 'lubricentros', 'prueba-gratis', 'planes', 'historial'].includes(slug);
     if (parts[0] === 'historial' && parts.length === 2 && /^[a-f0-9]{64}$/.test(parts[1])) { variant = 'history'; content = <VehicleHistory key={parts[1]} token={parts[1]} />; }
     else if (valid && parts[1] === 'admin' && tenantView(path, slug)) { variant = 'panel'; content = <Session key={slug} slug={slug} />; }
     else if (valid && parts.length === 1) { variant = 'profile'; content = <PublicBusiness key={slug} slug={slug} />; }

@@ -16,6 +16,7 @@ export const publicSeo: Record<string, { title: string; description: string }> =
   '/': { title: 'Software para lubricentros | Tu Lubricentro', description: 'Gestioná clientes, vehículos, servicios, stock y ventas de tu lubricentro. Compartí historiales por QR y probá Tu Lubricentro gratis.' },
   '/lubricentros': { title: 'Encontrá lubricentros y sus servicios | Tu Lubricentro', description: 'Buscá lubricentros por nombre, ciudad o provincia. Consultá sus servicios, productos, horarios y ubicación, y contactalos por WhatsApp.' },
   '/prueba-gratis': { title: 'Sistema para lubricentros: prueba gratis', description: 'Conocé el sistema de gestión Tu Lubricentro: clientes, historial por patente, stock, ventas y estadísticas. Solicitá tu prueba gratis.' },
+  '/planes': { title: 'Planes y precios | Tu Lubricentro', description: 'Compará los planes de Tu Lubricentro: escritorio desde $100.000 de pago único, historial online por $8.000 al mes y sistema web completo por $20.000 mensuales. Precios en pesos argentinos.' },
 };
 export function canonicalUrl(path: string) {
   const normalized = path.split(/[?#]/)[0].replace(/\/+$/, '') || '/';

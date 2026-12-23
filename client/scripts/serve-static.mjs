@@ -14,7 +14,7 @@ http.createServer(async (req, res) => {
     if (info?.isDirectory()) target = path.join(target, 'index.html');
     else if (!info) {
       if (pathname.startsWith('/_next/') || pathname.startsWith('/api/') || path.extname(pathname)) { res.writeHead(404).end(); return; }
-      const history = /^\/historial\/[a-f0-9]{64}\/?$/.test(pathname) || /^\/(?!root\/|login\/|api\/|admin\/|historial\/|lubricentros\/|prueba-gratis\/)[a-z0-9]+(?:-[a-z0-9]+)*\/(?!admin\/?$|login\/?$)[A-Za-z0-9]{5,10}\/?$/.test(pathname);
+      const history = /^\/historial\/[a-f0-9]{64}\/?$/.test(pathname) || /^\/(?!root\/|login\/|api\/|admin\/|historial\/|lubricentros\/|prueba-gratis\/|planes\/)[a-z0-9]+(?:-[a-z0-9]+)*\/(?!admin\/?$|login\/?$)[A-Za-z0-9]{5,10}\/?$/.test(pathname);
       target = path.join(root, history ? 'historial/index.html' : 'index.html');
     }
     const body = await readFile(target);

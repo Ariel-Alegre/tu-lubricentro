@@ -5,6 +5,10 @@
   "outputDirectory": "out",
   "rewrites": [
     {
+      "source": "/planes/:rest*",
+      "destination": "/planes/index.html"
+    },
+    {
       "source": "/historial/demo/:rest*",
       "destination": "/historial/demo/index.html"
     },
@@ -13,7 +17,7 @@
       "destination": "/historial/index.html"
     },
     {
-      "source": "/:slug((?!root$|login$|api$|admin$|historial$|lubricentros$|prueba-gratis$)[a-z0-9]+(?:-[a-z0-9]+)*)/:plate((?!admin$|login$)[A-Za-z0-9]{5,10})",
+      "source": "/:slug((?!root$|login$|api$|admin$|historial$|lubricentros$|prueba-gratis$|planes$)[a-z0-9]+(?:-[a-z0-9]+)*)/:plate((?!admin$|login$)[A-Za-z0-9]{5,10})",
       "destination": "/historial/index.html"
     },
     {

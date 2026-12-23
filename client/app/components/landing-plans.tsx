@@ -40,12 +40,13 @@ const features = [
   { label: 'Acceder desde distintos dispositivos', included: [false, false, true] },
 ] as const;
 
-export default function LandingPlans() {
+export default function LandingPlans({ standalone = false }: { standalone?: boolean }) {
+  const Heading = standalone ? 'h1' : 'h2';
   return <section className="landing-section landing-plans" id="planes" aria-labelledby="landing-plans-title">
     <div className="landing-container">
       <div className="landing-section-heading landing-plans-heading">
         <span className="landing-eyebrow">ELEGÍ CÓMO QUERÉS TRABAJAR</span>
-        <h2 id="landing-plans-title">Un plan para tu lubricentro.</h2>
+        <Heading id="landing-plans-title">Un plan para tu lubricentro.</Heading>
         <p>En tu PC o desde cualquier dispositivo. Compará lo que incluye cada opción y elegí la que mejor se adapta a tu negocio.</p>
       </div>
       <div className="landing-plans-grid">

@@ -553,7 +553,7 @@ export default function Dashboard() {
             { required: true, message: 'Ingresá la dirección del lubricentro' },
             { min: 2, max: 63, message: 'Usá entre 2 y 63 caracteres' },
             { pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/, message: 'Usá letras minúsculas, números y guiones entre palabras' },
-            { validator: (_, value) => ['login', 'api', 'admin', 'panel', 'health', 'logout', 'favicon', 'robots', 'sitemap', 'historial', 'lubricentros', 'root', 'prueba-gratis'].includes(value) ? Promise.reject(new Error('Esa dirección está reservada')) : Promise.resolve() },
+            { validator: (_, value) => ['login', 'api', 'admin', 'panel', 'health', 'logout', 'favicon', 'robots', 'sitemap', 'historial', 'lubricentros', 'root', 'prueba-gratis', 'planes'].includes(value) ? Promise.reject(new Error('Esa dirección está reservada')) : Promise.resolve() },
           ]}>
             <Input addonBefore="/" placeholder="el-cano" maxLength={63} autoComplete="off" />
           </Form.Item>
