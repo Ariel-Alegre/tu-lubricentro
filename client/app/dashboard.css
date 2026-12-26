@@ -241,6 +241,15 @@
   margin-top: 22px;
 }
 
+.root-edition-tabs > .ant-tabs-nav {
+  margin: 0;
+  padding: 8px 24px 0;
+}
+
+.root-edition-tabs > .ant-tabs-content-holder {
+  display: none;
+}
+
 .listHeader {
   display: flex;
   align-items: center;

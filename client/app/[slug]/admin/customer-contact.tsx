@@ -1,6 +1,6 @@
-import { Button, Dropdown, Tag, message } from 'antd';
+import { Alert, Button, Dropdown, Modal, Tag, message } from 'antd';
 import { BellOutlined, DownOutlined, SmileOutlined, WhatsAppOutlined } from '@ant-design/icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Vehicle } from '../../lib/customers';
 import { visitDate } from '../../lib/customers';
 import { customerThankYouWhatsAppLink, customerWhatsAppLink, lastOilChangeDate, serviceStatus } from '../../lib/service-reminders';
@@ -17,11 +17,13 @@ export function CustomerServiceStatus({ vehicle, referenceDay }: { vehicle: Serv
 export function CustomerWhatsAppButton({ vehicle, businessName, slug }: { vehicle: ServiceVehicle; businessName: string; slug: string }) {
   const desktopStatus = useDesktopStatus();
   const [sharing, setSharing] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   const desktop = typeof window !== 'undefined' && Boolean(window.TU_LUBRICENTRO_DESKTOP);
   const href = customerWhatsAppLink(vehicle, businessName);
   const thanksHref = customerThankYouWhatsAppLink(vehicle, businessName, slug);
   const blocked = desktop && !desktopStatus?.historyEnabled;
-  const disabled = !href || sharing || blocked;
+  const disabled = sharing || (!href && !blocked);
+  useEffect(() => { if (!blocked) setPlanOpen(false); }, [blocked]);
   async function sendMessage(kind: 'thanks' | 'reminder') {
     if (sharing || !href) return;
     setSharing(true);
@@ -30,7 +32,7 @@ export function CustomerWhatsAppButton({ vehicle, businessName, slug }: { vehicl
       // Revalidar ambos mensajes aunque el menú se haya abierto antes de una desactivación.
       const state = await bridge.sync();
       if (!state.online) throw new Error(state.message || 'No se pudo comprobar el acceso al historial online');
-      if (!state.historyEnabled) throw new Error('Hablá con tu proveedor y actualizá tu plan para habilitar el historial online, QR y WhatsApp.');
+      if (!state.historyEnabled) { setPlanOpen(true); return; }
       if (kind === 'reminder') {
         await bridge.openWhatsApp(href);
         return;
@@ -44,11 +46,16 @@ export function CustomerWhatsAppButton({ vehicle, businessName, slug }: { vehicl
       if (!link) throw new Error('Revisá el teléfono del cliente');
       await window.TU_LUBRICENTRO_DESKTOP!.openWhatsApp(link);
     } catch (cause) {
-      message.warning(cause instanceof Error ? cause.message : 'No se pudo compartir el historial. Revisá tu conexión e intentá de nuevo.');
+      if (cause instanceof Error && cause.message.includes('Hablá con tu proveedor y actualizá tu plan')) setPlanOpen(true);
+      else message.warning(cause instanceof Error ? cause.message : 'No se pudo compartir el historial. Revisá tu conexión e intentá de nuevo.');
     } finally { refreshDesktopStatus(); setSharing(false); }
   }
-  return <span className="customer-whatsapp-action" title={blocked ? 'Hablá con tu proveedor y actualizá tu plan para habilitar WhatsApp.' : href ? 'Elegí el mensaje que querés enviar al cliente' : 'Agregá un teléfono válido desde Editar cliente, incluyendo el código de área o país.'} onClick={(event) => event.stopPropagation()}><Dropdown trigger={['click']} disabled={disabled} menu={{ onClick: ({ domEvent }) => domEvent.stopPropagation(), items: [
+  return <span className="customer-whatsapp-action" title={blocked ? 'Consultá cómo habilitar WhatsApp' : href ? 'Elegí el mensaje que querés enviar al cliente' : 'Agregá un teléfono válido desde Editar cliente, incluyendo el código de área o país.'} onClick={(event) => event.stopPropagation()}><Dropdown trigger={['click']} disabled={disabled || blocked} menu={{ onClick: ({ domEvent }) => domEvent.stopPropagation(), items: [
     { key: 'thanks', icon: <SmileOutlined />, label: desktop ? 'Agradecer la visita' : <a href={thanksHref || undefined} target="_blank" rel="noopener noreferrer">Agradecer la visita</a>, onClick: desktop ? () => { void sendMessage('thanks'); } : undefined },
     { key: 'reminder', icon: <BellOutlined />, label: desktop ? 'Recordar próximo servicio' : <a href={href || undefined} target="_blank" rel="noopener noreferrer">Recordar próximo servicio</a>, onClick: desktop ? () => { void sendMessage('reminder'); } : undefined },
-  ] }}><Button className="customer-whatsapp-button" icon={<WhatsAppOutlined />} loading={sharing} disabled={disabled} aria-label={`Enviar WhatsApp al cliente de patente ${vehicle.patente}`}>WhatsApp <DownOutlined /></Button></Dropdown></span>;
+  ] }}><Button className="customer-whatsapp-button" icon={<WhatsAppOutlined />} loading={sharing} disabled={disabled} onClick={() => { if (blocked) setPlanOpen(true); }} aria-label={`Enviar WhatsApp al cliente de patente ${vehicle.patente}`}>WhatsApp <DownOutlined /></Button></Dropdown>
+    {planOpen && blocked && <Modal title="Habilitá WhatsApp para tus clientes" open centered width={480} onCancel={() => setPlanOpen(false)} footer={<Button type="primary" onClick={() => setPlanOpen(false)}>Cerrar</Button>}>
+      <Alert type="warning" showIcon title="Hablá con tu proveedor y actualizá tu plan" description="Tu plan de pago único no incluye el historial online, QR ni WhatsApp. Podés habilitarlos con el adicional de $8.000 por mes." />
+    </Modal>}
+  </span>;
 }

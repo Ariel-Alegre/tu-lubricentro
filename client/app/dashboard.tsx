@@ -7,10 +7,11 @@ import {
   BankOutlined,
   BellOutlined,
   CheckCircleFilled,
-  EnvironmentOutlined,
+  DesktopOutlined,
   EditOutlined,
   LogoutOutlined,
   MenuOutlined,
+  GlobalOutlined,
   PlusOutlined,
   SearchOutlined,
   SettingOutlined,
@@ -38,6 +39,7 @@ import {
   Statistic,
   Switch,
   Table,
+  Tabs,
   theme,
 } from "antd";
 import type { TableProps } from "antd";
@@ -132,6 +134,7 @@ export default function Dashboard() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
+  const [edition, setEdition] = useState<'web' | 'desktop'>('web');
   const [lubricentros, setLubricentros] = useState<Lubricentro[]>([]);
   const [loadError, setLoadError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -150,17 +153,19 @@ export default function Dashboard() {
     return () => controller.abort();
   }, [version]);
 
+  const desktopCount = lubricentros.filter((item) => item.desktopEnabled).length;
+  const webCount = lubricentros.length - desktopCount;
+  const editionCount = edition === 'desktop' ? desktopCount : webCount;
   const filteredLubricentros = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("es");
-    if (!term) return lubricentros;
-
     return lubricentros.filter((item) =>
+      Boolean(item.desktopEnabled) === (edition === 'desktop') &&
       [item.nombre, item.ciudad, item.slug]
         .join(" ")
         .toLocaleLowerCase("es")
         .includes(term),
     );
-  }, [lubricentros, search]);
+  }, [lubricentros, search, edition]);
 
   async function changeStatus(id: string, active: boolean) {
     const estado: Lubricentro['estado'] = active ? 'Activo' : 'Inactivo';
@@ -188,18 +193,21 @@ export default function Dashboard() {
       const updated = await response.json();
       if (!response.ok) throw new Error(updated.message || 'No se pudo actualizar el acceso de escritorio');
       setLubricentros((items) => items.map((item) => item.id === record.id ? updated : item));
-      message.success('Acceso de escritorio actualizado');
+      message.success(enabled !== Boolean(record.desktopEnabled)
+        ? `Lubricentro movido a Sistema ${enabled ? 'de escritorio' : 'web'}`
+        : 'Historial online y QR actualizado');
     } catch (cause) { message.error(cause instanceof Error ? cause.message : 'No se pudo guardar'); }
     finally { setUpdatingId(null); }
   }
   function desktopControls(record: Lubricentro) {
     return <Space orientation="vertical" size={8}>
       <Space><Switch size="small" checked={Boolean(record.desktopEnabled)} disabled={updatingId !== null} onChange={(enabled) => changeDesktop(record, enabled, false)} aria-label={`Escritorio de ${record.nombre}`} /><span>App de escritorio</span></Space>
-      <Space><Switch size="small" checked={Boolean(record.desktopHistoryEnabled)} disabled={!record.desktopEnabled || updatingId !== null} onChange={(enabled) => changeDesktop(record, true, enabled)} aria-label={`Historial online y QR de ${record.nombre}`} /><span>Historial online y QR</span></Space>
+      {record.desktopEnabled && <Space><Switch size="small" checked={Boolean(record.desktopHistoryEnabled)} disabled={updatingId !== null} onChange={(enabled) => changeDesktop(record, true, enabled)} aria-label={`Historial online y QR de ${record.nombre}`} /><span>Historial online y QR</span></Space>}
     </Space>;
   }
 
   function openCreate() {
+    setEdition('web');
     setEditing(null);
     form.resetFields();
     setDrawerOpen(true);
@@ -222,7 +230,7 @@ export default function Dashboard() {
           <Avatar className={styles.tableAvatar} icon={<ShopOutlined />} />
           <div>
             <strong className={styles.tableTitle}>{nombre}</strong>
-            <Link href={`/${record.slug}`}>/{record.slug}</Link>
+            {record.desktopEnabled ? <span className={styles.tableMeta}>{record.email}</span> : <Link href={`/${record.slug}`}>/{record.slug}</Link>}
           </div>
         </Space>
       ),
@@ -250,7 +258,7 @@ export default function Dashboard() {
       ),
     },
     {
-      title: 'Versión de escritorio', key: 'desktop', width: 220,
+      title: 'Acceso al sistema', key: 'desktop', width: 220,
       render: (_, record) => desktopControls(record),
     },
     {
@@ -319,6 +327,15 @@ export default function Dashboard() {
     </>
   );
 
+  const emptyList = <Empty
+    image={Empty.PRESENTED_IMAGE_SIMPLE}
+    description={loadError ? 'Listado no disponible' : search ? 'No encontramos resultados para tu búsqueda.' : `Todavía no hay lubricentros con acceso al sistema ${edition === 'desktop' ? 'de escritorio' : 'web'}.`}
+  >
+    {!search && !loadError && (edition === 'desktop'
+      ? <Button onClick={() => setEdition('web')}>Ver lubricentros del sistema web</Button>
+      : <Button type="primary" onClick={openCreate}>Registrar lubricentro</Button>)}
+  </Empty>;
+
   return (
     <ConfigProvider
       theme={{
@@ -385,7 +402,7 @@ export default function Dashboard() {
             </section>
 
             <Row gutter={[16, 16]} className={styles.stats}>
-              <Col xs={24} sm={12} xl={8}>
+              <Col xs={24} sm={12} xl={6}>
                 <Card className={styles.statCard} variant="borderless">
                   <Statistic
                     title="Lubricentros registrados"
@@ -394,7 +411,7 @@ export default function Dashboard() {
                   />
                 </Card>
               </Col>
-              <Col xs={24} sm={12} xl={8}>
+              <Col xs={24} sm={12} xl={6}>
                 <Card className={styles.statCard} variant="borderless">
                   <Statistic
                     title="Comercios activos"
@@ -403,22 +420,40 @@ export default function Dashboard() {
                   />
                 </Card>
               </Col>
-              <Col xs={24} sm={12} xl={8}>
+              <Col xs={24} sm={12} xl={6}>
                 <Card className={styles.statCard} variant="borderless">
                   <Statistic
-                    title="Ubicaciones configuradas"
-                    value={lubricentros.filter((item) => item.mapsUrl).length}
-                    prefix={<EnvironmentOutlined className={styles.statIconOrange} />}
+                    title="Sistema web"
+                    value={webCount}
+                    prefix={<GlobalOutlined className={styles.statIconBlue} />}
+                  />
+                </Card>
+              </Col>
+              <Col xs={24} sm={12} xl={6}>
+                <Card className={styles.statCard} variant="borderless">
+                  <Statistic
+                    title="Sistema de escritorio"
+                    value={desktopCount}
+                    prefix={<DesktopOutlined className={styles.statIconBlue} />}
                   />
                 </Card>
               </Col>
             </Row>
 
             <Card className={styles.listCard} variant="borderless" styles={{ body: { padding: 0 } }}>
+              <Tabs
+                className="root-edition-tabs"
+                activeKey={edition}
+                onChange={(key) => setEdition(key === 'desktop' ? 'desktop' : 'web')}
+                items={[
+                  { key: 'web', icon: <GlobalOutlined />, label: `Sistema web (${webCount})` },
+                  { key: 'desktop', icon: <DesktopOutlined />, label: `Sistema de escritorio (${desktopCount})` },
+                ]}
+              />
               <div className={styles.listHeader}>
                 <div>
-                  <h2>Todos los lubricentros</h2>
-                  <p>{lubricentros.length} registrados en total</p>
+                  <h2>{edition === 'desktop' ? 'Sistema de escritorio' : 'Sistema web'}</h2>
+                  <p>{search ? `${filteredLubricentros.length} de ${editionCount} lubricentros` : `${editionCount} lubricentros registrados`}</p>
                 </div>
                 <Input
                   allowClear
@@ -431,30 +466,14 @@ export default function Dashboard() {
               </div>
               <div className={`${styles.tableWrap} ${styles.desktopTable}`}>
                 {loading && lubricentros.length === 0 ? <ContentSkeleton /> : <Table<Lubricentro>
+                  key={edition}
                   loading={loading}
                   rowKey="id"
                   columns={columns}
                   dataSource={filteredLubricentros}
                   pagination={{ pageSize: 6, hideOnSinglePage: true }}
                   locale={{
-                    emptyText: (
-                      <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        description={
-                          <span>
-                            {search
-                              ? "No encontramos resultados para tu búsqueda."
-                              : "Todavía no registraste ningún lubricentro."}
-                          </span>
-                        }
-                      >
-                        {!search && (
-                          <Button type="primary" onClick={openCreate}>
-                            Registrar el primero
-                          </Button>
-                        )}
-                      </Empty>
-                    ),
+                    emptyText: emptyList,
                   }}
                 />}
               </div>
@@ -467,7 +486,7 @@ export default function Dashboard() {
                         <Avatar className={styles.tableAvatar} icon={<ShopOutlined />} />
                         <div>
                           <strong>{lubricentro.nombre}</strong>
-                          <Link href={`/${lubricentro.slug}`}>/{lubricentro.slug}</Link>
+                          {lubricentro.desktopEnabled ? <span>{lubricentro.email}</span> : <Link href={`/${lubricentro.slug}`}>/{lubricentro.slug}</Link>}
                         </div>
                         <Switch
                           checked={lubricentro.estado === 'Activo'}
@@ -492,16 +511,7 @@ export default function Dashboard() {
                     </article>
                   ))
                 ) : (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description={loadError ? 'Listado no disponible' : search ? "No encontramos resultados." : "Todavía no registraste ningún lubricentro."}
-                  >
-                    {!search && (
-                      <Button type="primary" onClick={openCreate}>
-                        Registrar el primero
-                      </Button>
-                    )}
-                  </Empty>
+                  emptyList
                 )}
               </div>
             </Card>
