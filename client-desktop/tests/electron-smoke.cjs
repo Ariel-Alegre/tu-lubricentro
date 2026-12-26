@@ -56,12 +56,14 @@ app.whenReady().then(async () => {
     await wait("location.pathname === '/local-prueba/admin' && document.body.textContent.includes('Clientes e historial')");
   }
   await wait("document.querySelector('button[aria-label=\"Enviar WhatsApp al cliente de patente AB123CD\"]')");
-  async function sendHistory() {
+  async function sendMessage(label = 'Agradecer la visita') {
+    await wait("!document.querySelector('button[aria-label=\"Enviar WhatsApp al cliente de patente AB123CD\"]').disabled");
     await window.webContents.executeJavaScript("document.querySelector('button[aria-label=\"Enviar WhatsApp al cliente de patente AB123CD\"]').click()");
-    await wait("[...document.querySelectorAll('.ant-dropdown-menu-item')].some(el=>el.textContent.includes('Enviar historial de servicios'))");
-    await window.webContents.executeJavaScript("[...document.querySelectorAll('.ant-dropdown-menu-item')].find(el=>el.textContent.includes('Enviar historial de servicios')).click()");
+    await wait("[...document.querySelectorAll('.ant-dropdown-menu-item')].some(el=>el.textContent.includes('Agradecer la visita'))");
+    assert.equal(await window.webContents.executeJavaScript("[...document.querySelectorAll('.ant-dropdown-menu-item')].some(el=>el.textContent.includes('Enviar historial'))"), false);
+    await window.webContents.executeJavaScript(`[...document.querySelectorAll('.ant-dropdown-menu-item')].find(el=>el.textContent.includes(${JSON.stringify(label)})).click()`);
   }
-  await sendHistory();
+  await sendMessage();
   const deadline = Date.now() + 20000;
   while (!shared.length && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(shared.length, 1, 'abre WhatsApp después de sincronizar');
@@ -69,23 +71,28 @@ app.whenReady().then(async () => {
   assert.equal(whatsapp.hostname, 'api.whatsapp.com');
   assert.equal(whatsapp.searchParams.get('phone'), '5491161234567');
   assert.ok(whatsapp.searchParams.get('text').includes('https://www.tulubricentro.com/local-prueba/AB123CD'));
+  assert.ok(whatsapp.searchParams.get('text').includes('¡Gracias por elegir'));
   assert.equal(uploads.at(-1).visitas[0].observaciones, 'Servicio actualizado antes de compartir');
   assert.equal(uploads.at(-1).visitas[0].monto, undefined);
   assert.equal(uploads.at(-1).telefono, undefined);
+  await wait("!document.querySelector('button.ant-btn-loading')");
+  await sendMessage('Recordar próximo servicio');
+  const reminderDeadline = Date.now() + 5000;
+  while (shared.length < 2 && Date.now() < reminderDeadline) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(shared.length, 2, 'recordatorios disponibles con el servicio habilitado');
   connected = false;
   await wait("!document.querySelector('button.ant-btn-loading')");
-  await sendHistory();
+  await sendMessage();
   await wait("document.body.textContent.includes('Sin Internet: tus datos están guardados en esta PC')");
-  assert.equal(shared.length, 1, 'sin conexión no comparte un enlace sin verificar');
+  assert.equal(shared.length, 2, 'sin conexión no comparte un enlace sin verificar');
   connected = true;
   historyEnabled = false;
-  await runtime.sync.sync();
-  await window.webContents.executeJavaScript("window.dispatchEvent(new Event('tulubricentro:desktop-status'))");
   await wait("!document.querySelector('button.ant-btn-loading')");
-  await window.webContents.executeJavaScript("document.querySelector('button[aria-label=\"Enviar WhatsApp al cliente de patente AB123CD\"]').click()");
-  await wait("[...document.querySelectorAll('.ant-dropdown-menu-item-disabled')].some(el=>el.textContent.includes('Enviar historial de servicios'))");
-  const thanks = await window.webContents.executeJavaScript("[...document.querySelectorAll('.ant-dropdown-menu-item a')].find(el=>el.textContent==='Agradecer la visita').href");
-  assert.equal(new URL(thanks).searchParams.get('text').includes('https://www.tulubricentro.com'), false, 'sin servicio online el agradecimiento no ofrece historial');
+  await sendMessage();
+  await wait("document.body.textContent.includes('Activá Historial online y QR desde el panel raíz')");
+  await wait("document.querySelector('button[aria-label=\"Enviar WhatsApp al cliente de patente AB123CD\"]').disabled");
+  assert.equal(shared.length, 2, 'una desactivación reciente bloquea el envío antes de abrir WhatsApp');
+  assert.equal(await window.webContents.executeJavaScript("Boolean(document.querySelector('.ant-modal-confirm'))"), false, 'no permite enviar sin enlace');
   await window.webContents.executeJavaScript("[...document.querySelectorAll('.tenant-navigation-menu .ant-menu-item')].find(n=>n.textContent==='Productos').click()");
   await wait("document.body.textContent.includes('Aceite de prueba')");
   await window.webContents.executeJavaScript("[...document.querySelectorAll('.tenant-navigation-menu .ant-menu-item')].find(n=>n.textContent==='Ventas').click()");

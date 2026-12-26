@@ -75,19 +75,3 @@ export function customerThankYouWhatsAppLink(vehicle: Vehicle & { visitas?: { fe
   ].join('\n');
   return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
 }
-
-export function customerHistoryWhatsAppLink(vehicle: Vehicle & { visitas?: { fecha: string }[] }, businessName: string, slug: string): string | null {
-  const phone = customerWhatsAppNumber(vehicle.telefono);
-  if (!phone) return null;
-  const car = [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ');
-  const message = [
-    `Hola${vehicle.nombre.trim() ? `, ${vehicle.nombre.trim()}` : ''} 👋`, '',
-    `Te compartimos el historial de servicios de tu vehículo en *${businessName}*. 🔧`, '',
-    ...(car ? [`🚗 *Tu vehículo:* ${car}`] : []),
-    `🪪 *Patente:* ${vehicle.patente}`, '',
-    '📋 *Consultá tu historial:*', historyLink(slug, vehicle.patente), '',
-    'En este enlace podés consultar los servicios realizados, los productos utilizados y las próximas visitas que registremos.', '',
-    '¡Gracias por confiar en nosotros! 🤝',
-  ].join('\n');
-  return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
-}

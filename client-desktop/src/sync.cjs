@@ -7,7 +7,11 @@ function createHistorySync({ db, store, cloud, credentials, saveStatus }) {
   const status = () => ({ ...state });
   async function run() {
     const credential = credentials();
-    if (stopped || !credential) return status();
+    if (stopped) return status();
+    if (!credential) {
+      state = { ...state, historyEnabled: false, online: false, pending: true, message: 'Vinculá el historial online desde la aplicación para compartirlo con tus clientes.' };
+      return status();
+    }
     try {
       const remote = await cloud('/status', credential.token, undefined, { signal: controller.signal });
       state = { ...state, historyEnabled: remote.historyEnabled, online: true, message: remote.historyEnabled ? 'Sincronizando historial...' : 'Historial online y QR deshabilitado' };

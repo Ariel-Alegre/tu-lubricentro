@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const phase = process.argv.at(-1);
 const shared = [];
+let historyEnabled = false;
 shell.openExternal = async (url) => { shared.push(url); };
 app.setPath('userData', process.env.DESKTOP_TEST_DATA);
 BrowserWindow.prototype.show = function () {};
@@ -11,7 +12,7 @@ dialog.showErrorBox = (title, detail) => { console.error(title, detail); app.exi
 const remote = { id: randomUUID(), nombre: 'Comercio de prueba', slug: 'desktop-test', email: 'desktop@example.test', telefono: '1161234567', responsable: 'Prueba' };
 globalThis.fetch = async (url) => {
   if (url === 'https://tu-lubricentro-production.up.railway.app/api/desktop/activate') return Response.json({ account: remote, token: 'simulated-online-credential', historyEnabled: false });
-  if (url === 'https://tu-lubricentro-production.up.railway.app/api/desktop/status') return Response.json({ historyEnabled: false, slug: remote.slug });
+  if (url === 'https://tu-lubricentro-production.up.railway.app/api/desktop/status') return Response.json({ historyEnabled, slug: remote.slug });
   throw new Error('La prueba no permite conexiones externas');
 };
 require('../src/main.cjs');
@@ -44,10 +45,16 @@ async function wait(expression) {
   assert.equal(result.node, 'undefined');
   assert.equal(result.products.find((row) => row.nombre === 'Persistente').stock, 4);
   const whatsapp = 'https://api.whatsapp.com/send?phone=5491161234567&text=' + encodeURIComponent('Historial: https://www.tulubricentro.com/desktop-test/AB123CD');
+  await assert.rejects(() => window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`), /Activá Historial online y QR/);
+  assert.equal(shared.length, 0, 'el canal nativo también exige la habilitación de root');
+  historyEnabled = true;
   await window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`);
   assert.deepEqual(shared, [whatsapp], 'el canal nativo abre únicamente el borrador solicitado');
   await assert.rejects(() => window.webContents.executeJavaScript("window.TU_LUBRICENTRO_DESKTOP.openWhatsApp('https://example.invalid/send?phone=5491161234567&text=hola')"), /WhatsApp no es válido/);
   assert.equal(shared.length, 1);
+  historyEnabled = false;
+  await assert.rejects(() => window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`), /Activá Historial online y QR/);
+  assert.equal(shared.length, 1, 'la revocación bloquea el canal aunque antes se hubiera habilitado');
   console.log(`OK main ${phase}: vinculación protegida y datos locales persistentes en ${result.origin}.`);
   app.quit();
 })().catch((error) => { console.error(error); app.exit(1); });

@@ -122,6 +122,9 @@ async function start() {
       parsed = new URL(url);
       if (parsed.origin !== 'https://api.whatsapp.com' || parsed.pathname !== '/send' || parsed.username || parsed.password || parsed.hash || !/^[1-9]\d{9,14}$/.test(parsed.searchParams.get('phone') || '') || !(parsed.searchParams.get('text') || '').trim() || (parsed.searchParams.get('text') || '').length > 10000) throw new Error();
     } catch { throw new Error('El enlace de WhatsApp no es válido'); }
+    const access = await runtime.sync.sync();
+    if (!access.online) throw new Error(access.message || 'No se pudo verificar el acceso online');
+    if (!access.historyEnabled) throw new Error('Activá Historial online y QR desde el panel raíz para enviar mensajes por WhatsApp.');
     await shell.openExternal(parsed.href);
   });
   handler('desktop:backup', async () => {
