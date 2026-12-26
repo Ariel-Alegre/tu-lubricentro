@@ -1,6 +1,21 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
+test('compartir historial: enlace público por comercio y patente, sin importes ni codificación doble', async () => {
+  const { customerHistoryWhatsAppLink, customerThankYouWhatsAppLink } = await import('../../client/app/lib/service-reminders.ts');
+  const vehicle = { nombre: 'Iván Pérez', telefono: '1161234567', patente: 'AB123CD', marca: 'Ford', modelo: 'Fiesta', ultimaVisita: '2026-12-26', monto: '90000' };
+  const url = new URL(customerHistoryWhatsAppLink(vehicle, 'Lubricentro de prueba', 'local-prueba'));
+  assert.equal(url.origin, 'https://api.whatsapp.com');
+  assert.equal(url.searchParams.get('phone'), '5491161234567');
+  const text = url.searchParams.get('text');
+  for (const value of ['Iván Pérez', 'Ford Fiesta', 'AB123CD', 'https://www.tulubricentro.com/local-prueba/AB123CD', '👋', '📋']) assert.ok(text.includes(value));
+  for (const value of ['90000', 'localhost', '\uFFFD']) assert.equal(text.includes(value), false);
+  assert.equal(url.href.includes('%25F0'), false);
+  assert.equal(customerHistoryWhatsAppLink({ ...vehicle, telefono: '' }, 'Prueba', 'local-prueba'), null);
+  const thanksWithoutHistory = new URL(customerThankYouWhatsAppLink(vehicle, 'Prueba', 'local-prueba', false)).searchParams.get('text');
+  assert.equal(thanksWithoutHistory.includes('https://www.tulubricentro.com'), false);
+});
+
 test('recordatorios: seis meses calendario, fin de mes y fecha límite inclusiva', async () => {
   const { serviceStatus, lastServiceDate } = await import('../../client/app/lib/service-reminders.ts');
   for (const [last, today, state, dueDate] of [

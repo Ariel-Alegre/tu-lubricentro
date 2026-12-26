@@ -1,8 +1,10 @@
 // Arranca el entrypoint real con una carpeta temporal y nube simulada.
-const { app, BrowserWindow, dialog } = require('electron');
+const { app, BrowserWindow, dialog, shell } = require('electron');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const phase = process.argv.at(-1);
+const shared = [];
+shell.openExternal = async (url) => { shared.push(url); };
 app.setPath('userData', process.env.DESKTOP_TEST_DATA);
 BrowserWindow.prototype.show = function () {};
 dialog.showErrorBox = (title, detail) => { console.error(title, detail); app.exit(1); };
@@ -41,6 +43,11 @@ async function wait(expression) {
   })()`);
   assert.equal(result.node, 'undefined');
   assert.equal(result.products.find((row) => row.nombre === 'Persistente').stock, 4);
+  const whatsapp = 'https://api.whatsapp.com/send?phone=5491161234567&text=' + encodeURIComponent('Historial: https://www.tulubricentro.com/desktop-test/AB123CD');
+  await window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`);
+  assert.deepEqual(shared, [whatsapp], 'el canal nativo abre únicamente el borrador solicitado');
+  await assert.rejects(() => window.webContents.executeJavaScript("window.TU_LUBRICENTRO_DESKTOP.openWhatsApp('https://example.invalid/send?phone=5491161234567&text=hola')"), /WhatsApp no es válido/);
+  assert.equal(shared.length, 1);
   console.log(`OK main ${phase}: vinculación protegida y datos locales persistentes en ${result.origin}.`);
   app.quit();
 })().catch((error) => { console.error(error); app.exit(1); });

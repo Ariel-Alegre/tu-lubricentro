@@ -36,7 +36,9 @@ Los cambios se sincronizan después de guardar. Se envían solo los vehículos m
 
 Esta sincronización no publica el catálogo ni las fotos de la PC en el perfil comercial de la web. El servicio online de esta edición está limitado al historial de vehículos.
 
-Sin el servicio activo, el servidor bloquea el historial público y la app deshabilita el QR. El agradecimiento por WhatsApp sigue disponible, sin incluir un enlace de historial cuando no está conectado y actualizado. Los mensajes requieren Internet y se abren para que el usuario los envíe.
+En Clientes, abrí **WhatsApp → Enviar historial de servicios**. La app confirma y actualiza el historial online antes de abrir WhatsApp con el nombre del comercio, el vehículo, la patente y su enlace público. **Agradecer la visita** también incluye el enlace si el servicio está habilitado. Revisá el borrador y envialo desde tu WhatsApp; la app no envía mensajes automáticamente.
+
+Sin el servicio activo, el servidor bloquea el historial público y la app deshabilita el QR y el envío del historial. El agradecimiento sin enlace y los recordatorios siguen disponibles. Si el servicio está activo pero falta Internet, la app avisa y permite reintentar cuando vuelva la conexión, en lugar de compartir un historial sin verificar.
 
 La barra superior permite **Sincronizar historial** y **Vincular online**. Cambiar la contraseña en la app modifica el acceso local; la cuenta usada para vincular el servicio online se administra en root.
 

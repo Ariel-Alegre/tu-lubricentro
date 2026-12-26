@@ -1,5 +1,6 @@
 import type { Vehicle } from './customers';
 const formatDay = (value: string) => value.split('-').reverse().join('/');
+const historyLink = (slug: string, plate: string) => `https://www.tulubricentro.com/${encodeURIComponent(slug)}/${encodeURIComponent(plate)}`;
 
 export type ServiceState = 'normal' | 'vencido' | 'sin_servicios';
 function parseDay(value?: string | null) {
@@ -62,7 +63,7 @@ export function customerThankYouWhatsAppLink(vehicle: Vehicle & { visitas?: { fe
   const last = lastServiceDate(vehicle);
   const greeting = `Hola${vehicle.nombre.trim() ? `, ${vehicle.nombre.trim()}` : ''} 👋`;
   const car = [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ') || 'Sin marca o modelo registrado';
-  const historyUrl = `https://www.tulubricentro.com/${encodeURIComponent(slug)}/${encodeURIComponent(vehicle.patente)}`;
+  const historyUrl = historyLink(slug, vehicle.patente);
   const message = [
     greeting, '',
     `¡Gracias por elegir *${businessName}* para realizar el servicio de tu vehículo! 🔧`, '',
@@ -71,6 +72,22 @@ export function customerThankYouWhatsAppLink(vehicle: Vehicle & { visitas?: { fe
     ...(parseDay(last) ? [`📅 *Fecha del último servicio:* ${formatDay(last!)}`] : []), '',
     ...(includeHistory ? ['📋 *Consultá tu historial de servicios:*', historyUrl, '', 'En este enlace podés ver los trabajos realizados y consultar los próximos servicios que registremos para tu vehículo.', ''] : []),
     'Fue un gusto atenderte. ¡Gracias por confiar en nosotros! 🤝',
+  ].join('\n');
+  return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
+}
+
+export function customerHistoryWhatsAppLink(vehicle: Vehicle & { visitas?: { fecha: string }[] }, businessName: string, slug: string): string | null {
+  const phone = customerWhatsAppNumber(vehicle.telefono);
+  if (!phone) return null;
+  const car = [vehicle.marca, vehicle.modelo].filter(Boolean).join(' ');
+  const message = [
+    `Hola${vehicle.nombre.trim() ? `, ${vehicle.nombre.trim()}` : ''} 👋`, '',
+    `Te compartimos el historial de servicios de tu vehículo en *${businessName}*. 🔧`, '',
+    ...(car ? [`🚗 *Tu vehículo:* ${car}`] : []),
+    `🪪 *Patente:* ${vehicle.patente}`, '',
+    '📋 *Consultá tu historial:*', historyLink(slug, vehicle.patente), '',
+    'En este enlace podés consultar los servicios realizados, los productos utilizados y las próximas visitas que registremos.', '',
+    '¡Gracias por confiar en nosotros! 🤝',
   ].join('\n');
   return `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`;
 }

@@ -10,6 +10,7 @@ declare global {
       activate: (email: string, password: string) => Promise<DesktopSession>;
       status: () => Promise<DesktopStatus>;
       sync: () => Promise<DesktopStatus>;
+      openWhatsApp: (url: string) => Promise<void>;
       backup: () => Promise<boolean>;
       restore: () => Promise<boolean>;
     };

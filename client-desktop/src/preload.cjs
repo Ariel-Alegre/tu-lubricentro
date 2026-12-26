@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('TU_LUBRICENTRO_DESKTOP', {
   activate: (email, password) => ipcRenderer.invoke('desktop:activate', { email, password }),
   status: () => ipcRenderer.invoke('desktop:status'),
   sync: () => ipcRenderer.invoke('desktop:sync'),
+  openWhatsApp: (url) => ipcRenderer.invoke('desktop:open-whatsapp', url),
   backup: () => ipcRenderer.invoke('desktop:backup'),
   restore: () => ipcRenderer.invoke('desktop:restore'),
 });

@@ -115,6 +115,15 @@ async function start() {
   handler('desktop:activate', activate);
   handler('desktop:status', () => runtime.sync.status());
   handler('desktop:sync', () => runtime.sync.sync());
+  handler('desktop:open-whatsapp', async (url) => {
+    let parsed;
+    try {
+      if (typeof url !== 'string' || url.length > 20000) throw new Error();
+      parsed = new URL(url);
+      if (parsed.origin !== 'https://api.whatsapp.com' || parsed.pathname !== '/send' || parsed.username || parsed.password || parsed.hash || !/^[1-9]\d{9,14}$/.test(parsed.searchParams.get('phone') || '') || !(parsed.searchParams.get('text') || '').trim() || (parsed.searchParams.get('text') || '').length > 10000) throw new Error();
+    } catch { throw new Error('El enlace de WhatsApp no es válido'); }
+    await shell.openExternal(parsed.href);
+  });
   handler('desktop:backup', async () => {
     const result = await dialog.showSaveDialog(window, { title: 'Guardar copia de seguridad', defaultPath: `Tu-Lubricentro-${new Date().toISOString().slice(0, 10)}.tlbak`, filters: [{ name: 'Copia de Tu Lubricentro', extensions: ['tlbak'] }] });
     if (result.canceled || !result.filePath) return false;
