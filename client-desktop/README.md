@@ -32,13 +32,15 @@ Desactivar el acceso online desde root no bloquea la gestión local adquirida po
 
 Cuando está habilitado, se publican únicamente patente, marca/modelo, servicios y fechas, productos utilizados como texto, kilometraje, observaciones y garantía. Nombre/teléfono del cliente, importes, catálogo, stock y ventas quedan en la PC.
 
-Los cambios se sincronizan después de guardar. Se envían solo los vehículos modificados. Cada minuto se consulta el acceso y se reintenta lo pendiente. Si falta Internet, se sigue trabajando localmente; los cambios públicos se publican cuando regresa la conexión. Generar un QR nuevo requiere confirmar que el historial ya se publicó. Los enlaces usan `https://www.tulubricentro.com/{slug}/{patente}`, nunca la dirección local de la PC.
+Los cambios se sincronizan después de guardar. Se envían solo los vehículos modificados. Una conexión autenticada por Socket.IO recibe los cambios de plan desde root y actualiza inmediatamente el aviso y los permisos de WhatsApp y QR, sin recargar. Cada minuto también se consulta el acceso como respaldo y se reintenta lo pendiente. Si falta Internet, se sigue trabajando localmente; los cambios públicos se publican cuando regresa la conexión. Generar un QR nuevo requiere confirmar que el historial ya se publicó. Los enlaces usan `https://www.tulubricentro.com/{slug}/{patente}`, nunca la dirección local de la PC.
 
 Esta sincronización no publica el catálogo ni las fotos de la PC en el perfil comercial de la web. El servicio online de esta edición está limitado al historial de vehículos.
 
 En Clientes, abrí **WhatsApp → Agradecer la visita**. Si el historial online está vinculado y habilitado, la app sincroniza y agrega su enlace público al agradecimiento, junto con el nombre del comercio, el vehículo y la patente. Revisá el borrador y envialo desde tu WhatsApp; la app no envía mensajes automáticamente.
 
 WhatsApp requiere Historial online y QR habilitado desde root. Sin ese servicio, el botón queda deshabilitado tanto para agradecimientos como para recordatorios; tampoco se permite enviar sin enlace. Con el servicio activo, Agradecer la visita consulta el acceso actual y sincroniza antes de preparar el mensaje con su enlace. Ambos mensajes vuelven a comprobar el permiso al abrir WhatsApp. Si falta conexión o vinculación online, la app avisa para que puedas corregirlo y reintentar.
+
+Si el comercio tiene únicamente el pago único, aparece el aviso **“Hablá con tu proveedor y actualizá tu plan”**, indicando el adicional de **$8.000 por mes** para historial online, QR y WhatsApp. El aviso desaparece al habilitar ese servicio desde root. La desactivación no impide usar los datos y las funciones locales.
 
 La barra superior permite **Sincronizar historial** y **Vincular online**. Cambiar la contraseña en la app modifica el acceso local; la cuenta usada para vincular el servicio online se administra en root.
 

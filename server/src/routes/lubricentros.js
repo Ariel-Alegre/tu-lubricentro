@@ -4,7 +4,7 @@ const { promisify } = require('util');
 const { requireAdmin } = require('./admin');
 const store = require('../lubricentros-store');
 const { validSlug } = require('../slug');
-const { revokeTenant, publishProfileChange, publishRootChange } = require('../realtime');
+const { revokeTenant, publishProfileChange, publishRootChange, publishDesktopAccess } = require('../realtime');
 const deriveKey = promisify(scrypt);
 const router = Router();
 router.use(requireAdmin);
@@ -56,6 +56,7 @@ async function save(req, res) {
     const record = editing ? await store.update(req.params.id, data, passwordHash) : await store.create(data, passwordHash);
     if (!record) return res.status(404).json({ message: 'Lubricentro no encontrado' });
     if (editing) revokeTenant(record.id);
+    publishDesktopAccess(record);
     publishProfileChange(record.id, record.slug, record.estado === 'Activo');
     publishRootChange();
     res.status(editing ? 200 : 201).json(record);
@@ -72,6 +73,7 @@ router.patch('/:id/desktop', async (req, res) => {
     const record = await store.setDesktopAccess(req.params.id, desktopEnabled, desktopHistoryEnabled);
     if (!record) return res.status(404).json({ message: 'Lubricentro no encontrado' });
     publishProfileChange(record.id, record.slug);
+    publishDesktopAccess(record);
     publishRootChange();
     res.json(record);
   } catch (cause) { fail(res, cause); }
@@ -86,6 +88,7 @@ router.patch('/:id/estado', async (req, res) => {
     const record = await store.updateStatus(req.params.id, estado);
     if (!record) return res.status(404).json({ message: 'Lubricentro no encontrado' });
     if (estado === 'Inactivo') revokeTenant(record.id);
+    publishDesktopAccess(record);
     publishProfileChange(record.id, record.slug, estado === 'Activo');
     publishRootChange();
     res.json(record);

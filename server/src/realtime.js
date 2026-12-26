@@ -3,10 +3,24 @@ const { authenticate, publicAccount } = require('./tenant-auth');
 const store = require('./lubricentros-store');
 const { validSlug } = require('./slug');
 const { verifyAdminSocket } = require('./routes/admin');
+const { authenticateDesktop, desktopAccess } = require('./desktop-auth');
 let io;
 
 function attachRealtime(httpServer) {
   io = new Server(httpServer, { cors: { origin: true, methods: ['GET', 'POST'] } });
+  const desktop = io.of('/desktop');
+  desktop.use(async (socket, next) => {
+    try { socket.data.desktop = await authenticateDesktop(socket.handshake.auth.token); next(); }
+    catch (cause) { const error = new Error('Acceso online no disponible'); error.data = { status: cause.status || 503 }; next(error); }
+  });
+  desktop.on('connection', async (socket) => {
+    const { account, device } = socket.data.desktop;
+    await socket.join([`desktop:${account.id}`, `device:${device.id}`]);
+    try {
+      const current = await authenticateDesktop(socket.handshake.auth.token);
+      socket.emit('desktop:access', desktopAccess(current.account));
+    } catch { socket.emit('desktop:access', { available: false, historyEnabled: false }); socket.disconnect(true); }
+  });
   const root = io.of('/root');
   root.use((socket, next) => {
     try { verifyAdminSocket(socket.handshake.auth.ticket); next(); }
@@ -99,4 +113,16 @@ function publishCustomersChange(id, vehicleId) {
 function publishRootChange() {
   if (io) io.of('/root').to('root-admins').emit('lubricentros:changed');
 }
-module.exports = { attachRealtime, revokeTenant, publishProfileChange, publishCustomersChange, publishRootChange };
+function publishDesktopAccess(account) {
+  if (!io) return;
+  const access = desktopAccess(account);
+  const room = io.of('/desktop').to(`desktop:${account.id}`);
+  room.emit('desktop:access', access);
+  if (!access.available) io.of('/desktop').in(`desktop:${account.id}`).disconnectSockets(true);
+}
+function revokeDesktopDevice(id) {
+  if (!io) return;
+  io.of('/desktop').to(`device:${id}`).emit('desktop:access', { available: false, historyEnabled: false });
+  io.of('/desktop').in(`device:${id}`).disconnectSockets(true);
+}
+module.exports = { attachRealtime, revokeTenant, publishProfileChange, publishCustomersChange, publishRootChange, publishDesktopAccess, revokeDesktopDevice };

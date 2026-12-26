@@ -5,13 +5,16 @@ import { Alert, Button, Input, Modal, QRCode, Select, Spin } from 'antd';
 import { CheckOutlined, CopyOutlined, DownloadOutlined, PrinterOutlined, QrcodeOutlined } from '@ant-design/icons';
 import { useRouter } from '../../lib/static-navigation';
 import { sharedHistoryPath } from '../../lib/shared-history';
+import { useDesktopStatus } from '../../lib/desktop';
 import { customerQrPrintStyles, isTicketPaper, ticketPageRule, ticketPapers, type TicketPaper } from '../../lib/ticket-print';
 import './customer-history-qr.css';
 
 export default function CustomerHistoryQR({ slug, vehicleId, plate, businessName, open, onClose }: { slug: string; vehicleId: string; plate: string; businessName: string; open: boolean; onClose: () => void }) {
   const router = useRouter();
+  const desktopStatus = useDesktopStatus();
+  const blocked = typeof window !== 'undefined' && Boolean(window.TU_LUBRICENTRO_DESKTOP) && !desktopStatus?.historyEnabled;
   const [shared, setShared] = useState<{ vehicleId: string; slug: string; plate: string; link: string } | null>(null);
-  const link = shared?.vehicleId === vehicleId && shared.slug === slug && shared.plate === plate ? shared.link : '';
+  const link = !blocked && shared?.vehicleId === vehicleId && shared.slug === slug && shared.plate === plate ? shared.link : '';
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -30,7 +33,7 @@ export default function CustomerHistoryQR({ slug, vehicleId, plate, businessName
     try { localStorage.setItem('lubricentro:ticket-paper', value); } catch {}
   }
   useEffect(() => {
-    if (!open) return;
+    if (!open || blocked) return;
     const controller = new AbortController();
     fetch(`/api/tenant/${slug}/customers/vehicles/${vehicleId}/share`, { method: 'POST', signal: controller.signal, cache: 'no-store' }).then(async (response) => {
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); }
@@ -39,7 +42,7 @@ export default function CustomerHistoryQR({ slug, vehicleId, plate, businessName
       if (!controller.signal.aborted) { setShared({ vehicleId, slug, plate, link: `${window.TU_LUBRICENTRO_DESKTOP ? 'https://www.tulubricentro.com' : window.location.origin}${sharedHistoryPath(data.slug, data.patente)}` }); setError(''); }
     }).catch((cause) => { if (!controller.signal.aborted) setError(cause.message || 'No se pudo generar el QR'); });
     return () => controller.abort();
-  }, [slug, vehicleId, plate, open, retry, router]);
+  }, [slug, vehicleId, plate, open, retry, router, blocked]);
   async function copy() {
     try { await navigator.clipboard.writeText(link); setCopied(true); }
     catch { setError('No se pudo copiar. Podés seleccionar y copiar el enlace que aparece debajo del QR.'); }
@@ -76,8 +79,9 @@ export default function CustomerHistoryQR({ slug, vehicleId, plate, businessName
   }
   return <><Modal className="customer-qr-modal" title={<span><QrcodeOutlined /> QR del historial del cliente</span>} open={open} onCancel={onClose} footer={<Button onClick={onClose}>Volver al historial</Button>} centered width={440}>
     <div className="customer-qr-intro"><strong>{plate}</strong><p>El cliente escanea este código y ve los servicios realizados en tu lubricentro, sin iniciar sesión.</p></div>
+    {blocked && <Alert type="warning" showIcon title="Hablá con tu proveedor y actualizá tu plan para habilitar el historial online, QR y WhatsApp." />}
     {error && <Alert type="warning" showIcon title={error} action={!link ? <Button onClick={() => setRetry((value) => value + 1)}>Reintentar</Button> : undefined} />}
-    {link ? <><div className="customer-qr-code" ref={qr}><QRCode value={link} size={256} type="canvas" errorLevel="M" /></div><div className="customer-qr-paper"><label htmlFor="customer-qr-paper">Tamaño del papel</label><Select<TicketPaper> id="customer-qr-paper" value={paper} onChange={changePaper} options={Object.entries(ticketPapers).map(([value, config]) => ({ value: value as TicketPaper, label: config.label }))} /><p>Elegí el mismo tamaño en la impresora, con escala 100% y sin encabezados ni pies de página del navegador.</p></div><div className="customer-qr-actions"><Button icon={<DownloadOutlined />} onClick={download}>Descargar QR</Button><Button type="primary" icon={<PrinterOutlined />} onClick={print}>Imprimir QR</Button><Button icon={copied ? <CheckOutlined /> : <CopyOutlined />} onClick={copy}>{copied ? 'Copiado' : 'Copiar enlace'}</Button></div><Input.TextArea aria-label="Enlace del historial del cliente" readOnly autoSize={{ minRows: 2, maxRows: 3 }} value={link} onFocus={(event) => event.target.select()} /><p className="customer-qr-note">Quien tenga este QR puede consultar los servicios de este vehículo. El enlace incluye los próximos servicios; no hace falta generar otro QR.</p></> : !error && <div className="customer-qr-loading"><Spin description="Generando QR..." /></div>}
+    {link ? <><div className="customer-qr-code" ref={qr}><QRCode value={link} size={256} type="canvas" errorLevel="M" /></div><div className="customer-qr-paper"><label htmlFor="customer-qr-paper">Tamaño del papel</label><Select<TicketPaper> id="customer-qr-paper" value={paper} onChange={changePaper} options={Object.entries(ticketPapers).map(([value, config]) => ({ value: value as TicketPaper, label: config.label }))} /><p>Elegí el mismo tamaño en la impresora, con escala 100% y sin encabezados ni pies de página del navegador.</p></div><div className="customer-qr-actions"><Button icon={<DownloadOutlined />} onClick={download}>Descargar QR</Button><Button type="primary" icon={<PrinterOutlined />} onClick={print}>Imprimir QR</Button><Button icon={copied ? <CheckOutlined /> : <CopyOutlined />} onClick={copy}>{copied ? 'Copiado' : 'Copiar enlace'}</Button></div><Input.TextArea aria-label="Enlace del historial del cliente" readOnly autoSize={{ minRows: 2, maxRows: 3 }} value={link} onFocus={(event) => event.target.select()} /><p className="customer-qr-note">Quien tenga este QR puede consultar los servicios de este vehículo. El enlace incluye los próximos servicios; no hace falta generar otro QR.</p></> : !error && !blocked && <div className="customer-qr-loading"><Spin description="Generando QR..." /></div>}
   </Modal>
     {link && open && <div className="customer-qr-print-root" aria-hidden="true"><article ref={printSheet} className="customer-qr-print-sheet"><span className="qr-print-brand">Tu Lubricentro</span><h1>{businessName}</h1><p className="qr-print-heading">Historial de servicios de tu vehículo</p><strong className="qr-print-plate">{plate}</strong><QRCode type="svg" value={link} size={300} errorLevel="M" bordered={false} color="#000000" bgColor="#ffffff" /><h2>Escaneá para ver tu historial</h2><p>Consultá los servicios, productos y kilometraje de las servicios realizados en este lubricentro.</p><span className="qr-print-url">{link}</span><small>Guardá este QR: incluye también tus próximas visitas.</small></article></div>}
   </>;

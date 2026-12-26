@@ -4,9 +4,15 @@ const path = require('node:path');
 const { randomBytes, randomUUID } = require('node:crypto');
 const { startLocalApi } = require('./local-api.cjs');
 const { createBackup, readBackup, applyPendingRestore } = require('./backups.cjs');
+const { connectOnlineAccess } = require('./online-access.cjs');
 const CLOUD = 'https://tu-lubricentro-production.up.railway.app/api/desktop';
 let runtime, window, config, userData, closing = false;
 let credentials = null;
+let stopOnlineAccess;
+function watchOnlineAccess() {
+  stopOnlineAccess?.();
+  stopOnlineAccess = credentials ? connectOnlineAccess({ origin: new URL(CLOUD).origin, token: credentials.token, sync: runtime.sync }) : null;
+}
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (window) { if (window.isMinimized()) window.restore(); window.focus(); } });
@@ -65,6 +71,7 @@ async function activate(input) {
   credentials = { accountId: remote.account.id, token: remote.token };
   config.onlineCredential = (await safeStorage.encryptStringAsync(JSON.stringify(credentials))).toString('base64');
   await saveConfig();
+  watchOnlineAccess();
   void runtime.sync.sync();
   return bootstrap();
 }
@@ -98,7 +105,9 @@ async function start() {
       if (decrypted.shouldReEncrypt) { config.onlineCredential = (await safeStorage.encryptStringAsync(decrypted.result)).toString('base64'); await saveConfig(); }
     } catch { credentials = null; }
   }
-  runtime = await startLocalApi({ directory: path.join(userData, 'workspace'), apiRoot: path.resolve(__dirname, '../runtime/api'), rendererRoot: path.resolve(__dirname, '../renderer-dist'), secret: config.secret, cloud, credentials: () => credentials, port: Number.isInteger(config.port) && config.port >= 1024 && config.port <= 65535 ? config.port : 0 });
+  runtime = await startLocalApi({ directory: path.join(userData, 'workspace'), apiRoot: path.resolve(__dirname, '../runtime/api'), rendererRoot: path.resolve(__dirname, '../renderer-dist'), secret: config.secret, cloud, credentials: () => credentials,
+    saveStatus: (status) => { if (window && !window.isDestroyed()) window.webContents.send('desktop:status-changed', status); },
+    port: Number.isInteger(config.port) && config.port >= 1024 && config.port <= 65535 ? config.port : 0 });
   // Conservar el origen también conserva las preferencias de impresión y los borradores.
   config.port = Number(new URL(runtime.origin).port); await saveConfig();
   window = new BrowserWindow({ width: 1380, height: 900, minWidth: 900, minHeight: 620, show: false, icon: path.resolve(__dirname, '../runtime/public/tu-lubricentro-logo.png'), backgroundColor: '#f3f6f5', title: 'Tu Lubricentro', webPreferences: { preload: path.join(__dirname, 'preload.cjs'), nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true } });
@@ -124,7 +133,7 @@ async function start() {
     } catch { throw new Error('El enlace de WhatsApp no es válido'); }
     const access = await runtime.sync.sync();
     if (!access.online) throw new Error(access.message || 'No se pudo verificar el acceso online');
-    if (!access.historyEnabled) throw new Error('Activá Historial online y QR desde el panel raíz para enviar mensajes por WhatsApp.');
+    if (!access.historyEnabled) throw new Error('Hablá con tu proveedor y actualizá tu plan para habilitar el historial online, QR y WhatsApp.');
     await shell.openExternal(parsed.href);
   });
   handler('desktop:backup', async () => {
@@ -144,6 +153,7 @@ async function start() {
     app.relaunch(); app.quit(); return true;
   });
   await window.loadURL(runtime.origin);
+  watchOnlineAccess();
   window.show();
   void runtime.sync.sync();
   void automaticBackup().catch(() => console.warn('No se pudo crear la copia automática; usá Guardar copia de seguridad.'));
@@ -153,5 +163,6 @@ app.on('window-all-closed', () => app.quit());
 app.on('before-quit', (event) => {
   if (closing || !runtime) return;
   event.preventDefault(); closing = true;
+  stopOnlineAccess?.();
   runtime.close().then(() => app.quit(), () => app.exit(1));
 });

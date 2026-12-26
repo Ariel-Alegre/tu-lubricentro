@@ -30,7 +30,7 @@ export function CustomerWhatsAppButton({ vehicle, businessName, slug }: { vehicl
       // Revalidar ambos mensajes aunque el menú se haya abierto antes de una desactivación.
       const state = await bridge.sync();
       if (!state.online) throw new Error(state.message || 'No se pudo comprobar el acceso al historial online');
-      if (!state.historyEnabled) throw new Error('Activá Historial online y QR desde el panel raíz para enviar mensajes por WhatsApp.');
+      if (!state.historyEnabled) throw new Error('Hablá con tu proveedor y actualizá tu plan para habilitar el historial online, QR y WhatsApp.');
       if (kind === 'reminder') {
         await bridge.openWhatsApp(href);
         return;
@@ -47,7 +47,7 @@ export function CustomerWhatsAppButton({ vehicle, businessName, slug }: { vehicl
       message.warning(cause instanceof Error ? cause.message : 'No se pudo compartir el historial. Revisá tu conexión e intentá de nuevo.');
     } finally { refreshDesktopStatus(); setSharing(false); }
   }
-  return <span className="customer-whatsapp-action" title={blocked ? 'Activá Historial online y QR para enviar mensajes por WhatsApp.' : href ? 'Elegí el mensaje que querés enviar al cliente' : 'Agregá un teléfono válido desde Editar cliente, incluyendo el código de área o país.'} onClick={(event) => event.stopPropagation()}><Dropdown trigger={['click']} disabled={disabled} menu={{ onClick: ({ domEvent }) => domEvent.stopPropagation(), items: [
+  return <span className="customer-whatsapp-action" title={blocked ? 'Hablá con tu proveedor y actualizá tu plan para habilitar WhatsApp.' : href ? 'Elegí el mensaje que querés enviar al cliente' : 'Agregá un teléfono válido desde Editar cliente, incluyendo el código de área o país.'} onClick={(event) => event.stopPropagation()}><Dropdown trigger={['click']} disabled={disabled} menu={{ onClick: ({ domEvent }) => domEvent.stopPropagation(), items: [
     { key: 'thanks', icon: <SmileOutlined />, label: desktop ? 'Agradecer la visita' : <a href={thanksHref || undefined} target="_blank" rel="noopener noreferrer">Agradecer la visita</a>, onClick: desktop ? () => { void sendMessage('thanks'); } : undefined },
     { key: 'reminder', icon: <BellOutlined />, label: desktop ? 'Recordar próximo servicio' : <a href={href || undefined} target="_blank" rel="noopener noreferrer">Recordar próximo servicio</a>, onClick: desktop ? () => { void sendMessage('reminder'); } : undefined },
   ] }}><Button className="customer-whatsapp-button" icon={<WhatsAppOutlined />} loading={sharing} disabled={disabled} aria-label={`Enviar WhatsApp al cliente de patente ${vehicle.patente}`}>WhatsApp <DownOutlined /></Button></Dropdown></span>;

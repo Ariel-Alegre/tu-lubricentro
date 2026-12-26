@@ -5,6 +5,16 @@ const { randomUUID } = require('node:crypto');
 const phase = process.argv.at(-1);
 const shared = [];
 let historyEnabled = false;
+const { EventEmitter } = require('node:events');
+const remoteSockets = [];
+// Sustituir el transporte antes de cargar main: nunca conecta con Railway.
+require('socket.io-client').io = () => {
+  const socket = new EventEmitter();
+  socket.connect = () => {};
+  socket.disconnect = () => {};
+  remoteSockets.push(socket);
+  return socket;
+};
 shell.openExternal = async (url) => { shared.push(url); };
 app.setPath('userData', process.env.DESKTOP_TEST_DATA);
 BrowserWindow.prototype.show = function () {};
@@ -44,8 +54,15 @@ async function wait(expression) {
   })()`);
   assert.equal(result.node, 'undefined');
   assert.equal(result.products.find((row) => row.nombre === 'Persistente').stock, 4);
+  await wait("document.querySelector('.ant-alert')?.textContent.includes('Hablá con tu proveedor y actualizá tu plan')");
+  historyEnabled = true;
+  remoteSockets.at(-1).emit('desktop:access', { available: true, historyEnabled: true });
+  await wait("!document.querySelector('.ant-alert')?.textContent.includes('Hablá con tu proveedor y actualizá tu plan') && document.body.textContent.includes('Historial online conectado')");
+  historyEnabled = false;
+  remoteSockets.at(-1).emit('desktop:access', { available: true, historyEnabled: false });
+  await wait("document.querySelector('.ant-alert')?.textContent.includes('Hablá con tu proveedor y actualizá tu plan')");
   const whatsapp = 'https://api.whatsapp.com/send?phone=5491161234567&text=' + encodeURIComponent('Historial: https://www.tulubricentro.com/desktop-test/AB123CD');
-  await assert.rejects(() => window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`), /Activá Historial online y QR/);
+  await assert.rejects(() => window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`), /Hablá con tu proveedor/);
   assert.equal(shared.length, 0, 'el canal nativo también exige la habilitación de root');
   historyEnabled = true;
   await window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`);
@@ -53,7 +70,7 @@ async function wait(expression) {
   await assert.rejects(() => window.webContents.executeJavaScript("window.TU_LUBRICENTRO_DESKTOP.openWhatsApp('https://example.invalid/send?phone=5491161234567&text=hola')"), /WhatsApp no es válido/);
   assert.equal(shared.length, 1);
   historyEnabled = false;
-  await assert.rejects(() => window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`), /Activá Historial online y QR/);
+  await assert.rejects(() => window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`), /Hablá con tu proveedor/);
   assert.equal(shared.length, 1, 'la revocación bloquea el canal aunque antes se hubiera habilitado');
   console.log(`OK main ${phase}: vinculación protegida y datos locales persistentes en ${result.origin}.`);
   app.quit();

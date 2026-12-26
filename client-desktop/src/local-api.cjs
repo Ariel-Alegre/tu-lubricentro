@@ -6,7 +6,7 @@ const { openDatabase } = require('./database.cjs');
 const { localBucket } = require('./local-bucket.cjs');
 const { createHistorySync } = require('./sync.cjs');
 
-async function startLocalApi({ directory, apiRoot, rendererRoot, secret, cloud, credentials, port = 0, capability = randomBytes(32).toString('hex') }) {
+async function startLocalApi({ directory, apiRoot, rendererRoot, secret, cloud, credentials, saveStatus, port = 0, capability = randomBytes(32).toString('hex') }) {
   const db = await openDatabase(path.join(directory, 'database'));
   const store = require(path.join(apiRoot, 'lubricentros-store'));
   store.useDatabase(db);
@@ -15,7 +15,7 @@ async function startLocalApi({ directory, apiRoot, rendererRoot, secret, cloud, 
   Object.assign(bucket, localBucket(path.join(directory, 'images')));
   await store.initialize();
   await db.query('CREATE TABLE IF NOT EXISTS desktop_sync_state(vehicle_id UUID PRIMARY KEY, fingerprint TEXT NOT NULL)');
-  const sync = createHistorySync({ db, store, cloud, credentials });
+  const sync = createHistorySync({ db, store, cloud, credentials, saveStatus });
   const api = express();
   api.disable('x-powered-by');
   // La API no escucha en la red y solo la sesión de Electron conoce esta capacidad.

@@ -21,7 +21,7 @@ app.whenReady().then(async () => {
     if (!connected) throw new Error('sin Internet');
     if (url === '/status') return { historyEnabled };
     uploads.push(data); return { ok: true };
-  }, credentials: () => credential });
+  }, credentials: () => credential, saveStatus: (status) => { if (window && !window.isDestroyed()) window.webContents.send('desktop:status-changed', status); } });
   const { hashPassword, signAccount, publicAccount } = require('../runtime/api/tenant-auth');
   const owner = await runtime.store.create({ nombre: 'Lubricentro de prueba', slug: 'local-prueba', email: 'local@example.test', telefono: '1161234567', responsable: 'Prueba' }, await hashPassword('123456'));
   const account = await runtime.store.findAccountById(owner.id);
@@ -89,10 +89,17 @@ app.whenReady().then(async () => {
   historyEnabled = false;
   await wait("!document.querySelector('button.ant-btn-loading')");
   await sendMessage();
-  await wait("document.body.textContent.includes('Activá Historial online y QR desde el panel raíz')");
+  await wait("document.body.textContent.includes('Hablá con tu proveedor y actualizá tu plan')");
   await wait("document.querySelector('button[aria-label=\"Enviar WhatsApp al cliente de patente AB123CD\"]').disabled");
   assert.equal(shared.length, 2, 'una desactivación reciente bloquea el envío antes de abrir WhatsApp');
   assert.equal(await window.webContents.executeJavaScript("Boolean(document.querySelector('.ant-modal-confirm'))"), false, 'no permite enviar sin enlace');
+  await wait("document.querySelector('.ant-alert')?.textContent.includes('Hablá con tu proveedor y actualizá tu plan')");
+  historyEnabled = true;
+  runtime.sync.applyAccess({ available: true, historyEnabled: true });
+  await wait("!document.querySelector('button[aria-label=\"Enviar WhatsApp al cliente de patente AB123CD\"]').disabled && !document.querySelector('.ant-alert')?.textContent.includes('Hablá con tu proveedor')");
+  historyEnabled = false;
+  runtime.sync.applyAccess({ available: true, historyEnabled: false });
+  await wait("document.querySelector('button[aria-label=\"Enviar WhatsApp al cliente de patente AB123CD\"]').disabled && document.querySelector('.ant-alert')?.textContent.includes('Hablá con tu proveedor')");
   await window.webContents.executeJavaScript("[...document.querySelectorAll('.tenant-navigation-menu .ant-menu-item')].find(n=>n.textContent==='Productos').click()");
   await wait("document.body.textContent.includes('Aceite de prueba')");
   await window.webContents.executeJavaScript("[...document.querySelectorAll('.tenant-navigation-menu .ant-menu-item')].find(n=>n.textContent==='Ventas').click()");
