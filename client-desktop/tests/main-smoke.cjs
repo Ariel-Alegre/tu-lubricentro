@@ -54,13 +54,14 @@ async function wait(expression) {
   })()`);
   assert.equal(result.node, 'undefined');
   assert.equal(result.products.find((row) => row.nombre === 'Persistente').stock, 4);
-  await wait("document.querySelector('.ant-alert')?.textContent.includes('Hablá con tu proveedor y actualizá tu plan')");
+  assert.equal(await window.webContents.executeJavaScript("document.body.textContent.includes('Hablá con tu proveedor y actualizá tu plan')"), false, 'el aviso no aparece al entrar');
   historyEnabled = true;
   remoteSockets.at(-1).emit('desktop:access', { available: true, historyEnabled: true });
   await wait("!document.querySelector('.ant-alert')?.textContent.includes('Hablá con tu proveedor y actualizá tu plan') && document.body.textContent.includes('Historial online conectado')");
   historyEnabled = false;
   remoteSockets.at(-1).emit('desktop:access', { available: true, historyEnabled: false });
-  await wait("document.querySelector('.ant-alert')?.textContent.includes('Hablá con tu proveedor y actualizá tu plan')");
+  await wait("document.body.textContent.includes('Modo local') && !document.body.textContent.includes('Historial online conectado')");
+  assert.equal(await window.webContents.executeJavaScript("document.body.textContent.includes('Hablá con tu proveedor y actualizá tu plan')"), false, 'el cambio por socket no muestra un aviso sin tocar WhatsApp');
   const whatsapp = 'https://api.whatsapp.com/send?phone=5491161234567&text=' + encodeURIComponent('Historial: https://www.tulubricentro.com/desktop-test/AB123CD');
   await assert.rejects(() => window.webContents.executeJavaScript(`window.TU_LUBRICENTRO_DESKTOP.openWhatsApp(${JSON.stringify(whatsapp)})`), /Hablá con tu proveedor/);
   assert.equal(shared.length, 0, 'el canal nativo también exige la habilitación de root');

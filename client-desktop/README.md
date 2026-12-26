@@ -38,9 +38,9 @@ Esta sincronización no publica el catálogo ni las fotos de la PC en el perfil 
 
 En Clientes, abrí **WhatsApp → Agradecer la visita**. Si el historial online está vinculado y habilitado, la app sincroniza y agrega su enlace público al agradecimiento, junto con el nombre del comercio, el vehículo y la patente. Revisá el borrador y envialo desde tu WhatsApp; la app no envía mensajes automáticamente.
 
-WhatsApp requiere Historial online y QR habilitado desde root. Sin ese servicio, el botón queda deshabilitado tanto para agradecimientos como para recordatorios; tampoco se permite enviar sin enlace. Con el servicio activo, Agradecer la visita consulta el acceso actual y sincroniza antes de preparar el mensaje con su enlace. Ambos mensajes vuelven a comprobar el permiso al abrir WhatsApp. Si falta conexión o vinculación online, la app avisa para que puedas corregirlo y reintentar.
+WhatsApp requiere Historial online y QR habilitado desde root. Sin ese servicio, al tocar WhatsApp aparece un aviso de actualización del plan, con una X y un botón Cerrar. No abre el menú ni permite enviar agradecimientos o recordatorios. Con el servicio activo, Agradecer la visita consulta el acceso actual y sincroniza antes de preparar el mensaje con su enlace. Ambos mensajes vuelven a comprobar el permiso al abrir WhatsApp. Si falta conexión o vinculación online, la app avisa para que puedas corregirlo y reintentar.
 
-Si el comercio tiene únicamente el pago único, aparece el aviso **“Hablá con tu proveedor y actualizá tu plan”**, indicando el adicional de **$8.000 por mes** para historial online, QR y WhatsApp. El aviso desaparece al habilitar ese servicio desde root. La desactivación no impide usar los datos y las funciones locales.
+Si el comercio tiene únicamente el pago único, el aviso **“Hablá con tu proveedor y actualizá tu plan”** aparece únicamente al tocar WhatsApp, indicando el adicional de **$8.000 por mes** para historial online, QR y WhatsApp. No hay una alerta fija al iniciar o cambiar el plan. El aviso también se cierra al habilitar ese servicio desde root. La desactivación no impide usar los datos y las funciones locales.
 
 La barra superior permite **Sincronizar historial** y **Vincular online**. Cambiar la contraseña en la app modifica el acceso local; la cuenta usada para vincular el servicio online se administra en root.
 
