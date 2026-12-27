@@ -124,7 +124,7 @@ app.whenReady().then(async () => {
   await wait("window.__supplierDownloads.length===1");
   const pdf = await window.webContents.executeJavaScript("(async()=>{const file=window.__supplierDownloads[0];return {name:file.name,type:file.type,valid:(await file.text()).startsWith('%PDF-')}})()");
   assert.equal(pdf.type, 'application/pdf'); assert.equal(pdf.valid, true);
-  assert.match(pdf.name, /^local-prueba-pedido-proveedor-\d{4}-\d{2}-\d{2}\.pdf$/);
+  assert.match(pdf.name, /^lista-productos-\d{4}-\d{2}-\d{2}\.pdf$/);
   await wait("![...document.querySelectorAll('button')].find(el=>el.textContent==='Descargar Excel').disabled");
   await window.webContents.executeJavaScript("[...document.querySelectorAll('button')].find(el=>el.textContent==='Descargar Excel').click()");
   await wait("window.__supplierDownloads.length===2");
