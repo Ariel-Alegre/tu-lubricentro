@@ -1,7 +1,7 @@
 'use client';
 
 import { Alert, Button, Card, Empty, Input, InputNumber, Popconfirm, Switch, Table, Tabs, Tag } from 'antd';
-import { DeleteOutlined, DownloadOutlined, EyeOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import { DeleteOutlined, DownloadOutlined, EyeOutlined, FilePdfOutlined, LogoutOutlined, MenuOutlined, PlusOutlined, SearchOutlined, UnorderedListOutlined } from '@ant-design/icons';
 import Image from 'next/image';
 import { startTransition, useEffect, useMemo, useState, type Key } from 'react';
 import Link from '../../components/static-link';
@@ -11,7 +11,7 @@ import { apiFetch as fetch } from '../../lib/static-api';
 import { useRouter } from '../../lib/static-navigation';
 import { searchProducts, type Product } from '../../lib/products';
 import { argentinaToday } from '../../lib/statistics';
-import { emptySupplierDraft, orderQuantityValid, restoreSupplierDraft, supplierOrderWorkbook, type SupplierDraft, type OrderItem } from '../../lib/supplier-orders';
+import { emptySupplierDraft, orderQuantityValid, restoreSupplierDraft, supplierOrderPdf, supplierOrderWorkbook, type SupplierDraft, type OrderItem } from '../../lib/supplier-orders';
 import { useTenantPanel } from './tenant-panel-context';
 import './products.css';
 import './supplier-orders.css';
@@ -44,7 +44,8 @@ export default function SupplierOrdersPanel() {
   const [draft, setDraft] = useState<SupplierDraft>(emptySupplierDraft);
   const [loadedKey, setLoadedKey] = useState('');
   const [storageNotice, setStorageNotice] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState<'excel' | 'pdf' | null>(null);
+  const busy = exporting !== null;
   const [error, setError] = useState('');
   const [tab, setTab] = useState('catalog');
   const [orderPage, setOrderPage] = useState(1);
@@ -60,7 +61,7 @@ export default function SupplierOrdersPanel() {
   useEffect(() => {
     if (loadedKey !== storageKey) return;
     try { localStorage.setItem(storageKey, JSON.stringify(draft)); }
-    catch { startTransition(() => setStorageNotice('No se pudo guardar el borrador en este navegador. Descargá el Excel antes de salir.')); }
+    catch { startTransition(() => setStorageNotice('No se pudo guardar el borrador en este navegador. Descargá el pedido antes de salir.')); }
   }, [draft, storageKey, loadedKey]);
 
   useEffect(() => {
@@ -92,17 +93,23 @@ export default function SupplierOrdersPanel() {
     setError('');
   }
 
-  async function download() {
-    setBusy(true); setError('');
-    try { downloadFile(await orderFile(tenant.slug, currentDraft)); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'No se pudo generar el Excel'); }
-    finally { setBusy(false); }
+  async function download(format: 'excel' | 'pdf') {
+    if (busy) return;
+    setExporting(format); setError('');
+    try {
+      if (format === 'excel') downloadFile(await orderFile(tenant.slug, currentDraft));
+      else {
+        downloadFile(new File([await supplierOrderPdf(currentDraft)], `${tenant.slug}-pedido-proveedor-${argentinaToday()}.pdf`, { type: 'application/pdf' }));
+      }
+    }
+    catch (cause) { setError(cause instanceof Error ? cause.message : `No se pudo generar el ${format === 'pdf' ? 'PDF' : 'Excel'}`); }
+    finally { setExporting(null); }
   }
 
   return <div className="tenant-products-page business-page business-page-editor supplier-orders-page">
     <header className="business-topbar"><div className="business-topbar-inner"><div className="business-platform-brand"><Button className="business-mobile-menu-button" type="text" icon={<MenuOutlined />} aria-label="Abrir menú administrativo" onClick={onOpenMenu} /><Image src="/tu-lubricentro-logo.png" alt="" width={36} height={36} /><strong>Tu Lubricentro</strong></div><div className="business-editor-top-actions"><Link href={`/${tenant.slug}`} target="_blank" className="business-admin-link"><EyeOutlined /><span>Ver perfil público</span></Link><Button icon={<LogoutOutlined />} onClick={onLogout}>Salir</Button></div></div></header>
     <main className="tenant-products-content supplier-orders-content">
-      <div className="tenant-products-title"><div><span>COMPRAS DE {tenant.nombre.toUpperCase()}</span><h1>Pedidos a proveedores</h1><p>Seleccioná productos y descargá el pedido en Excel.</p></div><Tag color="blue">El pedido no modifica el stock</Tag></div>
+      <div className="tenant-products-title"><div><span>COMPRAS DE {tenant.nombre.toUpperCase()}</span><h1>Pedidos a proveedores</h1><p>Seleccioná productos y descargá el pedido en Excel o PDF.</p></div><Tag color="blue">El pedido no modifica el stock</Tag></div>
       {storageNotice && <Alert showIcon type="warning" title={storageNotice} />}
       {error && <Alert showIcon type="error" title={error} />}
       <Card className="supplier-order-workspace">
@@ -110,7 +117,8 @@ export default function SupplierOrdersPanel() {
           <div><strong><UnorderedListOutlined /> {draft.items.length} {draft.items.length === 1 ? 'producto seleccionado' : 'productos seleccionados'}</strong><span>{units} {units === 1 ? 'unidad a pedir' : 'unidades a pedir'}</span></div>
           <div className="supplier-order-toolbar-actions">
             {tab === 'catalog' ? <Button className="supplier-order-review-button" disabled={!draft.items.length} onClick={() => { setTab('order'); setOrderPage(1); }}>Ver pedido ({draft.items.length})</Button> : <Button icon={<PlusOutlined />} onClick={() => setTab('catalog')}>Agregar más productos</Button>}
-            <Button type="primary" icon={<DownloadOutlined />} loading={busy} disabled={!valid || !ready} onClick={download}>Descargar Excel</Button>
+            <Button className="supplier-order-review-button" icon={<FilePdfOutlined />} loading={exporting === 'pdf'} disabled={!valid || !ready || busy} onClick={() => download('pdf')}>Descargar PDF</Button>
+            <Button type="primary" icon={<DownloadOutlined />} loading={exporting === 'excel'} disabled={!valid || !ready || busy} onClick={() => download('excel')}>Descargar Excel</Button>
           </div>
         </div>
         <Tabs className="supplier-order-tabs" activeKey={tab} onChange={setTab} destroyOnHidden items={[
@@ -129,7 +137,7 @@ export default function SupplierOrdersPanel() {
               { title: '', width: 42, render: (_, item) => <Button type="text" icon={<DeleteOutlined />} aria-label={`Quitar ${item.nombre} del pedido`} disabled={busy} onClick={() => setDraft({ ...draft, items: draft.items.filter((row) => row.id !== item.id) })} /> },
             ]} /> : <Empty className="supplier-order-empty" image={Empty.PRESENTED_IMAGE_SIMPLE} description="Tu pedido está vacío. Agregá productos desde Seleccionar productos." />}
             {!!draft.items.length && !valid && <Alert type="warning" showIcon title="Completá una cantidad válida para cada producto." />}
-            <div className="supplier-order-footer"><span>{storageNotice ? 'Descargá el Excel para conservar el pedido.' : 'Borrador guardado en este navegador.'}</span><Popconfirm title="¿Vaciar el pedido?" description="Se quitarán todos los productos del pedido." onConfirm={() => setDraft(emptySupplierDraft())} okText="Vaciar" cancelText="Conservar"><Button type="link" size="small" disabled={!ready || busy || !draft.items.length}>Vaciar pedido</Button></Popconfirm></div>
+            <div className="supplier-order-footer"><span>{storageNotice ? 'Descargá el pedido para conservarlo.' : 'Borrador guardado en este navegador.'}</span><Popconfirm title="¿Vaciar el pedido?" description="Se quitarán todos los productos del pedido." onConfirm={() => setDraft(emptySupplierDraft())} okText="Vaciar" cancelText="Conservar"><Button type="link" size="small" disabled={!ready || busy || !draft.items.length}>Vaciar pedido</Button></Popconfirm></div>
           </section> },
         ]} />
       </Card>
