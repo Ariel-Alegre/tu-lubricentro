@@ -14,8 +14,8 @@ test('supplier order Excel contains only product, brand, reference and requested
   const before = JSON.stringify(draft);
   const buffer = await supplierOrderWorkbook(draft);
   const book = new ExcelJS.Workbook(); await book.xlsx.load(buffer);
-  const sheet = book.getWorksheet('Pedido a proveedor');
-  assert.deepEqual(sheet.getRow(1).values.slice(1), ['Producto', 'Marca', 'Modelo / referencia', 'Cantidad a pedir']);
+  const sheet = book.getWorksheet('Productos');
+  assert.deepEqual(sheet.getRow(1).values.slice(1), ['Producto', 'Marca', 'Modelo / referencia', 'Cantidad']);
   assert.equal(sheet.getCell('A2').value, 'Filtro de aceite');
   assert.equal(sheet.getCell('B2').value, 'MANN');
   assert.equal(sheet.getCell('C2').value, 'W 712/95');

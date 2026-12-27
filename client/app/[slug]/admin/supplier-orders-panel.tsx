@@ -19,10 +19,10 @@ import './supplier-orders.css';
 const excelMime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const itemFromProduct = (product: Product, cantidad = 1): OrderItem => ({ id: product.id, nombre: product.nombre, marca: product.marca, modelo: product.modelo, barcode: product.barcode, cantidad });
 
-async function orderFile(slug: string, draft: SupplierDraft) {
+async function orderFile(draft: SupplierDraft) {
   const day = argentinaToday();
   const buffer = await supplierOrderWorkbook(draft);
-  return new File([new Uint8Array(buffer)], `${slug}-pedido-proveedor-${day}.xlsx`, { type: excelMime });
+  return new File([new Uint8Array(buffer)], `lista-productos-${day}.xlsx`, { type: excelMime });
 }
 
 function downloadFile(file: File) {
@@ -97,9 +97,9 @@ export default function SupplierOrdersPanel() {
     if (busy) return;
     setExporting(format); setError('');
     try {
-      if (format === 'excel') downloadFile(await orderFile(tenant.slug, currentDraft));
+      if (format === 'excel') downloadFile(await orderFile(currentDraft));
       else {
-        downloadFile(new File([await supplierOrderPdf(currentDraft)], `${tenant.slug}-pedido-proveedor-${argentinaToday()}.pdf`, { type: 'application/pdf' }));
+        downloadFile(new File([await supplierOrderPdf(currentDraft)], `lista-productos-${argentinaToday()}.pdf`, { type: 'application/pdf' }));
       }
     }
     catch (cause) { setError(cause instanceof Error ? cause.message : `No se pudo generar el ${format === 'pdf' ? 'PDF' : 'Excel'}`); }

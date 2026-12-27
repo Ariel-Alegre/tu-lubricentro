@@ -21,8 +21,8 @@ export async function supplierOrderWorkbook(draft: SupplierDraft) {
   if (!draft.items.length || draft.items.some((item) => !orderQuantityValid(item.cantidad))) throw new Error('Agregá productos y completá las cantidades del pedido');
   const { default: ExcelJS } = await import('exceljs');
   const book = new ExcelJS.Workbook();
-  const sheet = book.addWorksheet('Pedido a proveedor');
-  sheet.addRow(['Producto', 'Marca', 'Modelo / referencia', 'Cantidad a pedir']);
+  const sheet = book.addWorksheet('Productos');
+  sheet.addRow(['Producto', 'Marca', 'Modelo / referencia', 'Cantidad']);
   sheet.columns = [{ width: 40 }, { width: 24 }, { width: 30 }, { width: 20 }];
   sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF155FA0' } };
@@ -44,14 +44,12 @@ export async function supplierOrderPdf(draft: SupplierDraft): Promise<Blob> {
   const positions = widths.map((_, index) => margin + widths.slice(0, index).reduce((sum, width) => sum + width, 0));
   const clean = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\u00a0|\u202f/g, ' ');
   let y = 0;
-  doc.setProperties({ title: 'Pedido a proveedor', subject: 'Productos y cantidades solicitadas' });
+  doc.setProperties({ title: 'Lista de productos', subject: 'Productos y cantidades' });
   function header() {
-    doc.setTextColor(21, 95, 160); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
-    doc.text('Pedido a proveedor', margin, 21);
-    doc.setFillColor(21, 95, 160); doc.rect(margin, 28, 182, 10, 'F');
-    doc.setTextColor(255); doc.setFontSize(9);
-    ['Producto', 'Marca', 'Modelo / referencia', 'Cant. a pedir'].forEach((title, index) => doc.text(title, positions[index] + padding, 34.5));
-    y = 38;
+    doc.setFillColor(21, 95, 160); doc.rect(margin, margin, 182, 10, 'F');
+    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+    ['Producto', 'Marca', 'Modelo / referencia', 'Cantidad'].forEach((title, index) => doc.text(title, positions[index] + padding, margin + 6.5));
+    y = margin + 10;
   }
   header();
   for (const [index, item] of draft.items.entries()) {
@@ -60,7 +58,7 @@ export async function supplierOrderPdf(draft: SupplierDraft): Promise<Blob> {
     const columns: string[][] = values.map((value, column) => doc.splitTextToSize(clean(value), widths[column] - padding * 2));
     const lines = Math.max(1, ...columns.map((column) => column.length));
     const rowHeight = lines * lineHeight + padding * 2;
-    if (y + rowHeight > bottom && y > 38) { doc.addPage(); header(); }
+    if (y + rowHeight > bottom && y > margin + 10) { doc.addPage(); header(); }
     // Las referencias extensas también pueden continuar en otra página sin recortarse.
     for (let offset = 0; offset < lines;) {
       let available = Math.floor((bottom - y - padding * 2) / lineHeight);
