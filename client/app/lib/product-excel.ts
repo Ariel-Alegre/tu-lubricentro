@@ -1,6 +1,99 @@
 import type { CellValue } from 'exceljs';
 import type { Product, ProductDetails } from './products';
 
+export const maxProductExcelBytes = 20 * 1024 * 1024;
+export const maxProductImportRows = 2000;
+
+// Leer solo los datos necesarios: ExcelJS también cargaría imágenes y todas las hojas.
+// El límite se aplica durante la descompresión, antes de crear el modelo del libro.
+async function prepareProductWorkbook(buffer: ArrayBuffer) {
+  if (buffer.byteLength > maxProductExcelBytes) throw new Error('Elegí un archivo Excel .xlsx de hasta 20 MB');
+  const [{ default: JSZip }, { SaxesParser }] = await Promise.all([import('jszip'), import('saxes')]);
+  let zip: Awaited<ReturnType<typeof JSZip.loadAsync>>;
+  try { zip = await JSZip.loadAsync(buffer); }
+  catch { throw new Error('El archivo no es un Excel .xlsx válido. Volvé a guardarlo como .xlsx.'); }
+  async function xml(name: string, maxBytes: number) {
+    const file = zip.file(name);
+    if (!file) return '';
+    return new Promise<string>((resolve, reject) => {
+      let length = 0;
+      const chunks: Uint8Array[] = [];
+      // JSZip 3 expone este flujo en ZipObject, aunque falta en sus tipos de archivo.
+      const stream = (file as typeof file & { internalStream(type: 'uint8array'): import('jszip').JSZipStreamHelper<Uint8Array> }).internalStream('uint8array');
+      stream.on('data', (chunk: Uint8Array) => {
+        length += chunk.length;
+        if (length > maxBytes) {
+          stream.pause();
+          reject(new Error('La hoja contiene demasiados datos o formatos. Copiá solo la tabla de productos a un Excel nuevo e intentá otra vez.'));
+        } else chunks.push(chunk);
+      }).on('error', reject).on('end', () => {
+        const bytes = new Uint8Array(length); let offset = 0;
+        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length; }
+        resolve(new TextDecoder().decode(bytes));
+      }).resume();
+    });
+  }
+  const workbook = await xml('xl/workbook.xml', 512 * 1024);
+  if (!workbook) throw new Error('El archivo no contiene un libro Excel válido');
+  const relationships = await xml('xl/_rels/workbook.xml.rels', 512 * 1024);
+  const sheets: { name: string; id: string; relationship: string }[] = [];
+  const targets = new Map<string, string>();
+  const metadata = new SaxesParser({ xmlns: true });
+  metadata.on('doctype', () => { throw new Error('El archivo contiene XML no permitido'); });
+  metadata.on('opentag', (tag) => {
+    const attribute = (name: string) => Object.values(tag.attributes).find((attr) => attr.local === name)?.value || '';
+    if (tag.local === 'sheet') sheets.push({ name: attribute('name'), id: attribute('sheetId'), relationship: attribute('id') });
+  });
+  metadata.write(workbook).close();
+  if (relationships) {
+    const parser = new SaxesParser({ xmlns: true });
+    parser.on('doctype', () => { throw new Error('El archivo contiene XML no permitido'); });
+    parser.on('opentag', (tag) => {
+      if (tag.local !== 'Relationship') return;
+      const attribute = (name: string) => Object.values(tag.attributes).find((attr) => attr.local === name)?.value || '';
+      if (attribute('Type').endsWith('/worksheet') && attribute('TargetMode') !== 'External') targets.set(attribute('Id'), attribute('Target'));
+    });
+    parser.write(relationships).close();
+  }
+  const sheet = sheets.find((entry) => entry.name === 'Productos') ?? sheets.find((entry) => !relationships || targets.has(entry.relationship));
+  if (!sheet) throw new Error('La planilla no tiene hojas de productos');
+  const target = targets.get(sheet.relationship) || `worksheets/sheet${sheet.id}.xml`;
+  const parts: string[] = [];
+  for (const part of (target.startsWith('/') ? target.slice(1) : `xl/${target}`).split('/')) {
+    if (part === '..') parts.pop(); else if (part && part !== '.') parts.push(part);
+  }
+  const sheetPath = parts.join('/');
+  if (!/^xl\/worksheets\/[^/]+\.xml$/.test(sheetPath)) throw new Error('La hoja de productos no tiene un formato compatible');
+  const sheetXml = await xml(sheetPath, 12 * 1024 * 1024);
+  if (!sheetXml) throw new Error('No se encontró la hoja de productos');
+  let rows = 0, cells = 0;
+  const parser = new SaxesParser({ xmlns: true });
+  parser.on('doctype', () => { throw new Error('El archivo contiene XML no permitido'); });
+  parser.on('opentag', (tag) => {
+    const reference = Object.values(tag.attributes).find((attr) => attr.local === 'r')?.value;
+    if (tag.local === 'row') {
+      rows++;
+      if (rows > maxProductImportRows + 1 || (reference && Number(reference) > maxProductImportRows + 1)) throw new Error(`Importá hasta ${maxProductImportRows} filas por archivo. Copiá solo las filas utilizadas a una planilla nueva.`);
+    }
+    if (tag.local === 'c') {
+      cells++;
+      if (cells > 100000) throw new Error('La hoja contiene demasiadas columnas o celdas. Conservá solo las columnas de la plantilla.');
+      if (reference && !/^[A-Z]{1,3}[1-9]\d{0,3}$/i.test(reference)) throw new Error('La hoja contiene referencias de celdas inválidas');
+    }
+  });
+  parser.write(sheetXml).close();
+  const compact = new JSZip();
+  compact.file('xl/workbook.xml', workbook);
+  if (relationships) compact.file('xl/_rels/workbook.xml.rels', relationships);
+  compact.file(sheetPath, sheetXml);
+  const relPath = sheetPath.replace(/\/([^/]+)$/, '/_rels/$1.rels');
+  for (const [name, limit] of [['[Content_Types].xml', 512 * 1024], ['_rels/.rels', 512 * 1024], ['xl/styles.xml', 2 * 1024 * 1024], ['xl/sharedStrings.xml', 8 * 1024 * 1024], [relPath, 1024 * 1024]] as const) {
+    const value = await xml(name, limit);
+    if (value) compact.file(name, value);
+  }
+  return compact.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE', compressionOptions: { level: 1 } });
+}
+
 export type ImportProduct = ProductDetails & { id: string; nombre: string; descripcion: string; precio: string; stock: number; barcode?: string; costo?: string };
 const headers = ['ID', 'Nombre', 'Descripción', 'Precio', 'Stock', 'Código', 'Marca', 'Modelo / referencia', 'Compatibilidad', 'Precio de Costo'];
 
@@ -31,11 +124,12 @@ function scalar(value: CellValue): string {
 }
 
 export async function readProductWorkbook(buffer: ArrayBuffer): Promise<{ products: ImportProduct[]; errors: string[]; warnings: string[] }> {
+  const prepared = await prepareProductWorkbook(buffer);
   const { default: ExcelJS } = await import('exceljs');
   let book = new ExcelJS.Workbook();
-  try { await book.xlsx.load(buffer); }
+  try { await book.xlsx.load(prepared, { ignoreNodes: ['drawing', 'picture', 'legacyDrawing', 'tableParts', 'conditionalFormatting', 'dataValidations', 'extLst'] }); }
   catch {
-    const rows = await readPosWorkbook(buffer);
+    const rows = await readPosWorkbook(prepared);
     book = new ExcelJS.Workbook();
     book.addWorksheet('Productos').addRows(rows);
   }

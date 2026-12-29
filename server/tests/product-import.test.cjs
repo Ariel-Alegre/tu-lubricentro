@@ -116,3 +116,47 @@ test('Excel real: exportación e importación con decimales, stock cero, fórmul
   sheet.getCell('E2').value = -1; result = await readProductWorkbook(await book.xlsx.writeBuffer()); assert.match(result.errors[0], /Fila 2.*stock/);
   const empty = await productWorkbook([]); await assert.rejects(readProductWorkbook(empty), /no contiene productos/);
 });
+
+test('Excel de más de 5 MB: lee solo Productos, omite imágenes y conserva fechas/enlaces como errores', async () => {
+  const { Workbook } = require('../../client/node_modules/exceljs');
+  const JSZip = require('../../client/node_modules/jszip');
+  const { readProductWorkbook, maxProductExcelBytes } = await import('../../client/app/lib/product-excel.ts');
+  const book = new Workbook();
+  book.addWorksheet('Otra hoja').addRows([['No importar'], ['Dato ajeno']]);
+  const sheet = book.addWorksheet('Productos');
+  sheet.addRows([['Nombre', 'Precio', 'Stock'], ['Aceite Ñandú', 1234.5, 7]]);
+  const image = book.addImage({ buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl9sAAAAASUVORK5CYII=', 'base64'), extension: 'png' });
+  sheet.addImage(image, 'E1:F4');
+  const zip = await JSZip.loadAsync(await book.xlsx.writeBuffer());
+  zip.file('xl/media/image1.png', require('node:crypto').randomBytes(6 * 1024 * 1024));
+  // Esta hoja tampoco se debe descomprimir: solo se importa Productos.
+  zip.file('xl/worksheets/sheet1.xml', ' '.repeat(14 * 1024 * 1024));
+  const large = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+  assert.ok(large.byteLength > 5 * 1024 * 1024 && large.byteLength < maxProductExcelBytes);
+  const result = await readProductWorkbook(large);
+  assert.equal(result.products.length, 1); assert.deepEqual(result.errors, []);
+  assert.equal(result.products[0].nombre, 'Aceite Ñandú'); assert.equal(result.products[0].precio, '1234.5'); assert.equal(result.products[0].stock, 7);
+  sheet.addRow(['Fecha', new Date('2026-12-29T00:00:00Z'), 1]);
+  sheet.addRow([{ text: 'Enlace', hyperlink: 'https://example.test' }, 10, 1]);
+  const rejected = await readProductWorkbook(await book.xlsx.writeBuffer());
+  assert.equal(rejected.errors.length, 2); assert.match(rejected.errors.join(' '), /fechas ni enlaces/);
+});
+
+test('Excel: mantiene 2000 productos y rechaza archivos o datos expandidos excesivos antes de importar', async () => {
+  const { Workbook } = require('../../client/node_modules/exceljs');
+  const JSZip = require('../../client/node_modules/jszip');
+  const { readProductWorkbook, maxProductExcelBytes, maxProductImportRows } = await import('../../client/app/lib/product-excel.ts');
+  await assert.rejects(readProductWorkbook(new ArrayBuffer(maxProductExcelBytes + 1)), /20 MB/);
+  const book = new Workbook(), sheet = book.addWorksheet('Productos');
+  sheet.addRow(['Nombre', 'Precio', 'Stock']);
+  for (let i = 0; i < maxProductImportRows; i++) sheet.addRow([`Producto ${i}`, 10, 0]);
+  assert.equal((await readProductWorkbook(await book.xlsx.writeBuffer())).products.length, 2000);
+  sheet.addRow(['Excede', 10, 0]);
+  await assert.rejects(readProductWorkbook(await book.xlsx.writeBuffer()), /2000/);
+  const zip = new JSZip();
+  zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Productos" sheetId="1" /></sheets></workbook>');
+  zip.file('xl/worksheets/sheet1.xml', '<worksheet>' + ' '.repeat(12 * 1024 * 1024) + '</worksheet>');
+  const oversized = await zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
+  assert.ok(oversized.byteLength < 100000);
+  await assert.rejects(readProductWorkbook(oversized), /demasiados datos o formatos/);
+});
