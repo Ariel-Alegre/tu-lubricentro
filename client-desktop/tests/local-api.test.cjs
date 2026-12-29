@@ -73,6 +73,11 @@ test('panel local offline: clientes, ventas, stock, imágenes y sync público si
     response = await req(prefix + '/products', 'GET', null, token);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).find((row) => row.id === product.id).stock, 6, 'conserva ventas y stock después de cerrar y abrir');
+    response = await fetch(`${runtime.origin}${prefix}/products/import`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-ndjson', 'X-Desktop-Capability': runtime.capability, Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ id: '', nombre: 'Importación por flujo local', descripcion: '', precio: '5', stock: 0 }) + '\n',
+    });
+    assert.equal(response.status, 200); assert.deepEqual(await response.json(), { created: 1, updated: 0 }, 'la app de escritorio también admite la importación por flujo sin Railway');
   } finally {
     socket?.disconnect(); if (runtime) await runtime.close();
     if (path.dirname(root) === os.tmpdir() && path.basename(root).startsWith('tulubricentro-desktop-api-')) await fs.rm(root, { recursive: true, force: true });

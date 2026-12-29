@@ -39,13 +39,19 @@ async function save(req, res) {
 router.post('/', save);
 router.post('/import', async (req, res) => {
   let rows;
-  try { rows = require('../product-import').normalizeImport(req.body?.products); }
+  try {
+    const importer = require('../product-import');
+    rows = req.is('application/x-ndjson') ? importer.normalizeImportStream(req) : importer.normalizeImport(req.body?.products);
+  }
   catch (error) { return res.status(400).json({ message: error.message }); }
   try {
     const result = await store.importProducts(req.tenant, rows);
     publishProfileChange(req.tenant.id, req.tenant.slug, true, 'products');
     res.set('Cache-Control', 'no-store').json(result);
-  } catch (error) { res.status(error.code === '23505' ? 409 : error.status || 503).json({ message: error.code === '23505' ? 'Hay un código de etiqueta repetido. No se guardaron cambios.' : error.status ? error.message : 'No se pudo importar la planilla. No se guardaron cambios.' }); }
+  } catch (error) {
+    if (req.is('application/x-ndjson')) req.resume();
+    res.status(error.code === '23505' ? 409 : error.status || 503).json({ message: error.code === '23505' ? 'Hay un código de etiqueta repetido. No se guardaron cambios.' : error.status ? error.message : 'No se pudo importar la planilla. No se guardaron cambios.' });
+  }
 });
 router.put('/:id', save);
 router.post('/:id/image', async (req, res, next) => {

@@ -174,17 +174,32 @@ module.exports = {
       const active = (await client.query("SELECT id FROM panel_lubricentros WHERE id=$1 AND estado='Activo' AND auth_version=$2 FOR UPDATE", [account.id, account.auth_version])).rows[0];
       if (!active) { const error = new Error('Tu acceso cambió. Volvé a iniciar sesión.'); error.status = 403; throw error; }
       let created = 0; let updated = 0;
-      for (const product of products) {
-        const values = [product.nombre, product.descripcion, product.precio, product.stock, account.id];
-        if (product.id) {
-          const saved = await client.query('UPDATE lubricentro_productos SET nombre=$1, descripcion=$2, precio=$3, stock=$4, barcode=COALESCE($7,barcode), marca=COALESCE($8,marca), modelo=COALESCE($9,modelo), compatibilidad=COALESCE($10,compatibilidad), costo=COALESCE($11,costo), porcentaje=CASE WHEN $11::numeric IS NOT NULL THEN $12::numeric ELSE porcentaje END WHERE lubricentro_id=$5 AND id=$6 RETURNING id', [...values, product.id, product.barcode ?? null, product.marca ?? null, product.modelo ?? null, product.compatibilidad ?? null, product.costo ?? null, product.porcentaje ?? null]);
-          if (!saved.rows.length) { const error = new Error(`El producto ${product.nombre} no existe en este comercio. Revisá su ID.`); error.status = 400; throw error; }
-          updated++;
-        } else {
-          await client.query('INSERT INTO lubricentro_productos (nombre, descripcion, precio, stock, lubricentro_id, id, barcode, marca, modelo, compatibilidad, costo, porcentaje) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [...values, require('crypto').randomUUID(), product.barcode ?? '', product.marca ?? '', product.modelo ?? '', product.compatibilidad ?? '', product.costo ?? null, product.porcentaje ?? null]);
-          created++;
+      let batch = [];
+      const fields = 'id uuid,nombre text,descripcion text,precio numeric,stock integer,barcode text,marca text,modelo text,compatibilidad text,costo numeric,porcentaje numeric';
+      async function flush() {
+        const updates = batch.filter((product) => product.id);
+        if (updates.length) {
+          const saved = await client.query(`UPDATE lubricentro_productos p SET nombre=d.nombre,descripcion=d.descripcion,precio=d.precio,stock=d.stock,
+            barcode=COALESCE(d.barcode,p.barcode),marca=COALESCE(d.marca,p.marca),modelo=COALESCE(d.modelo,p.modelo),compatibilidad=COALESCE(d.compatibilidad,p.compatibilidad),
+            costo=COALESCE(d.costo,p.costo),porcentaje=CASE WHEN d.costo IS NOT NULL THEN d.porcentaje ELSE p.porcentaje END
+            FROM jsonb_to_recordset($2::jsonb) AS d(${fields}) WHERE p.lubricentro_id=$1 AND p.id=d.id RETURNING p.id`, [account.id, JSON.stringify(updates)]);
+          if (saved.rows.length !== updates.length) {
+            const found = new Set(saved.rows.map((row) => row.id)); const missing = updates.find((product) => !found.has(product.id));
+            const error = new Error(`El producto ${missing?.nombre || ''} no existe en este comercio. Revisá su ID.`); error.status = 400; throw error;
+          }
+          updated += saved.rows.length;
         }
+        const inserts = batch.filter((product) => !product.id).map((product) => ({ ...product, id: require('crypto').randomUUID() }));
+        if (inserts.length) {
+          const saved = await client.query(`INSERT INTO lubricentro_productos(id,lubricentro_id,nombre,descripcion,precio,stock,barcode,marca,modelo,compatibilidad,costo,porcentaje)
+            SELECT d.id,$1,d.nombre,d.descripcion,d.precio,d.stock,COALESCE(d.barcode,''),COALESCE(d.marca,''),COALESCE(d.modelo,''),COALESCE(d.compatibilidad,''),d.costo,d.porcentaje
+            FROM jsonb_to_recordset($2::jsonb) AS d(${fields}) RETURNING id`, [account.id, JSON.stringify(inserts)]);
+          created += saved.rows.length;
+        }
+        batch = [];
       }
+      for await (const product of products) { batch.push(product); if (batch.length === 200) await flush(); }
+      if (batch.length) await flush();
       return { created, updated };
     });
   },

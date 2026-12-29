@@ -28,7 +28,7 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
     const fresh = { id: '', nombre: 'Filtro', descripcion: 'Nuevo', precio: '120.50', costo: '100', stock: 4, barcode: 'FILTRO-1', marca: 'MANN', modelo: 'W 712/95', compatibilidad: 'Ford Fiesta 1.6' };
     assert.equal((await req([fresh], '')).status, 401);
     assert.equal((await req([fresh], signAccount(await store.findAccountById(other.id)))).status, 403);
-    for (const rows of [[], Array(2001).fill(fresh), [{ ...fresh, stock: -1 }], [{ ...fresh, precio: '2.123' }], [{ ...fresh, nombre: '' }], [{ ...fresh, id: product.id }, { ...fresh, id: product.id }]]) assert.equal((await req(rows)).status, 400);
+    for (const rows of [[], [{ ...fresh, stock: -1 }], [{ ...fresh, precio: '2.123' }], [{ ...fresh, nombre: '' }], [{ ...fresh, id: product.id }, { ...fresh, id: product.id }]]) assert.equal((await req(rows)).status, 400);
     const update = { ...fresh, id: product.id, nombre: 'Aceite actualizado', stock: 0, barcode: '0007791234567' };
     assert.equal((await req([update, fresh, { ...fresh, id: foreign.id }])).status, 400);
     assert.equal((await store.listProducts(own.id)).length, 1, 'rollback de altas parciales');
@@ -52,15 +52,32 @@ test('importación: validación, transacción, aislamiento, fotos y notificació
     assert.equal((await req([{ ...update, marca: 7 }])).status, 400);
     assert.equal((await req([{ ...update, modelo: 'X'.repeat(121) }])).status, 400);
     assert.equal((await store.findOwnedProduct(other.id, foreign.id)).nombre, 'Ajeno');
-    const bulk = Array.from({ length: 1435 }, (_, i) => ({ id: '', nombre: `Importado ${i}`, precio: '30000', costo: '15000', stock: 2, barcode: i === 0 ? "BULK-Ñ'´" : `BULK-${i}` }));
-    const imported = await req(bulk); assert.equal(imported.status, 200); assert.deepEqual(await imported.json(), { created: 1435, updated: 0 });
-    assert.equal((await store.listProducts(own.id)).length, 1437);
+    const bulk = Array.from({ length: 2501 }, (_, i) => ({ id: '', nombre: `Importado ${i}`, precio: '30000', costo: '15000', stock: 2, barcode: i === 0 ? "BULK-Ñ'´" : `BULK-${i}` }));
+    const imported = await req(bulk); assert.equal(imported.status, 200); assert.deepEqual(await imported.json(), { created: 2501, updated: 0 });
+    assert.equal((await store.listProducts(own.id)).length, 2503);
+    const failed = await req([...bulk.map((row, i) => ({ ...row, barcode: `FAILED-${i}` })), { ...fresh, id: foreign.id }]);
+    assert.equal(failed.status, 400); assert.equal((await store.listProducts(own.id)).length, 2503, 'un error en el último lote revierte todos los anteriores');
     assert.equal((await store.listProducts(own.id)).find((p) => p.nombre === 'Importado 0').barcode, "BULK-Ñ'´");
     const create = await fetch(base + '/api/tenant/uno/products', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ nombre: 'Unicode manual', precio: '10', stock: 1, barcode: "CÓDIGO-Ñ'´" }) });
     assert.equal(create.status, 201); const manual = await create.json(); assert.equal(manual.barcode, "CÓDIGO-Ñ'´");
     const edit = await fetch(base + `/api/tenant/uno/products/${manual.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ nombre: manual.nombre, precio: '12', stock: 1, barcode: "EDITADO-Ñ'´" }) });
     assert.equal(edit.status, 200); assert.equal((await edit.json()).barcode, "EDITADO-Ñ'´");
     for (const barcode of ['A\nB', 'A\u0000B', 'X'.repeat(65)]) assert.equal((await req([{ ...fresh, barcode }])).status, 400);
+    const { productImportPayload } = await import('../../client/app/lib/product-excel.ts');
+    const streamRows = Array.from({ length: 3501 }, (_, index) => ({ id: '', nombre: `Flujo ${index}`, descripcion: 'Ñ'.repeat(1000), compatibilidad: 'X'.repeat(1000), precio: '10', stock: 1, barcode: `STREAM-${index}` }));
+    const payload = productImportPayload(streamRows);
+    assert.equal(payload.type, 'application/x-ndjson'); assert.ok(payload.size > 8 * 1024 * 1024);
+    const beforeStream = (await store.listProducts(own.id)).length;
+    const streamRequest = (body, auth = token) => fetch(base + '/api/tenant/uno/products/import', { method: 'POST', headers: { 'Content-Type': 'application/x-ndjson', ...(auth ? { Authorization: `Bearer ${auth}` } : {}) }, body });
+    assert.equal((await streamRequest(JSON.stringify(streamRows[0]) + '\n', '')).status, 401);
+    const streamed = await streamRequest(payload); assert.equal(streamed.status, 200); assert.deepEqual(await streamed.json(), { created: 3501, updated: 0 });
+    assert.equal((await store.listProducts(own.id)).length, beforeStream + 3501);
+    const nameBefore = (await store.findOwnedProduct(own.id, product.id)).nombre;
+    const duplicates = [{ ...update, nombre: 'No debe persistir' }, ...Array.from({ length: 250 }, (_, index) => ({ id: '', nombre: `Rollback ${index}`, precio: '1', stock: 0 })), update];
+    const rejectedStream = await streamRequest(duplicates.map((row) => JSON.stringify(row)).join('\n'));
+    assert.equal(rejectedStream.status, 400); assert.match((await rejectedStream.json()).message, /ID repetido/);
+    assert.equal((await store.listProducts(own.id)).length, beforeStream + 3501, 'el flujo falla al final sin dejar filas de los primeros lotes');
+    assert.equal((await store.findOwnedProduct(own.id, product.id)).nombre, nameBefore);
     await db.query('UPDATE panel_lubricentros SET auth_version=auth_version+1 WHERE id=$1', [own.id]);
     await assert.rejects(store.importProducts(account, [fresh]), /acceso cambió/);
   } finally {
@@ -142,17 +159,16 @@ test('Excel de más de 5 MB: lee solo Productos, omite imágenes y conserva fech
   assert.equal(rejected.errors.length, 2); assert.match(rejected.errors.join(' '), /fechas ni enlaces/);
 });
 
-test('Excel: mantiene 2000 productos y rechaza archivos o datos expandidos excesivos antes de importar', async () => {
+test('Excel: sin límite de productos; conserva las protecciones de tamaño y descompresión', async () => {
   const { Workbook } = require('../../client/node_modules/exceljs');
   const JSZip = require('../../client/node_modules/jszip');
-  const { readProductWorkbook, maxProductExcelBytes, maxProductImportRows } = await import('../../client/app/lib/product-excel.ts');
-  await assert.rejects(readProductWorkbook(new ArrayBuffer(maxProductExcelBytes + 1)), /20 MB/);
+  const { readProductWorkbook, maxProductExcelBytes } = await import('../../client/app/lib/product-excel.ts');
+  await assert.rejects(readProductWorkbook(new ArrayBuffer(maxProductExcelBytes + 1)), /100 MB/);
   const book = new Workbook(), sheet = book.addWorksheet('Productos');
-  sheet.addRow(['Nombre', 'Precio', 'Stock']);
-  for (let i = 0; i < maxProductImportRows; i++) sheet.addRow([`Producto ${i}`, 10, 0]);
-  assert.equal((await readProductWorkbook(await book.xlsx.writeBuffer())).products.length, 2000);
-  sheet.addRow(['Excede', 10, 0]);
-  await assert.rejects(readProductWorkbook(await book.xlsx.writeBuffer()), /2000/);
+  sheet.addRow(['Nombre', 'Precio', 'Stock', 'Descripción', 'Código', 'Marca', 'Modelo', 'Compatibilidad', 'Precio de Costo', 'Extra']);
+  for (let i = 0; i < 12001; i++) sheet.addRow([`Producto ${i}`, 10, 0, '', `TEST-${i}`, 'MANN', 'X', '', 5, 'Dato extra']);
+  sheet.getRow(50000).values = ['Producto separado', 10, 0];
+  assert.equal((await readProductWorkbook(await book.xlsx.writeBuffer())).products.length, 12002);
   const zip = new JSZip();
   zip.file('xl/workbook.xml', '<workbook><sheets><sheet name="Productos" sheetId="1" /></sheets></workbook>');
   zip.file('xl/worksheets/sheet1.xml', '<worksheet>' + ' '.repeat(12 * 1024 * 1024) + '</worksheet>');

@@ -73,6 +73,8 @@ El instalador x64 queda en `release/Tu-Lubricentro-1.0.0-Instalador.exe`. Incluy
 
 ## Comprobaciones
 
+La importación de productos no tiene un máximo fijo de filas y admite archivos `.xlsx` de hasta 100 MB. Omite imágenes y hojas ajenas a Productos. Los envíos grandes se leen por filas en el API local y se guardan en lotes dentro de una sola transacción; si falla un producto se revierte toda la importación. Se mantienen controles de tamaño y memoria.
+
 Estadísticas incluye la rentabilidad bruta de productos pagados: ventas con costo registrado, costo de mercadería, ganancia y margen. El costo del catálogo se conserva en cada venta; en Venta rápida puede cargarse un costo unitario opcional. Las ventas anteriores sin costo se indican como cálculo parcial y nunca se estiman con el costo actual. La mano de obra se muestra por separado y no se descuentan gastos del negocio.
 
 ```powershell

@@ -14,6 +14,9 @@
 .product-label-paper > .ant-select { width: 100%; min-width: 0; }
 .product-label-paper > p { margin: 0; color: #718096; font-size: 12px; line-height: 1.5; }
 .tenant-excel { margin-bottom: 24px; }
+.business-page .tenant-excel .tenant-excel-button.ant-btn:not(:disabled) { background: #fff; border-color: #155fa0; color: #155fa0; }
+.business-page .tenant-excel .tenant-excel-button.ant-btn:not(:disabled):hover { background: #fff; border-color: #104d83; color: #104d83; }
+.business-page .tenant-excel .tenant-excel-button.ant-btn:focus-visible { outline: 3px solid #a7cee9; outline-offset: 3px; }
 .tenant-excel > .ant-alert { margin-top: 16px; }
 .tenant-products-title { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
 .tenant-products-title > div { min-width: 0; }

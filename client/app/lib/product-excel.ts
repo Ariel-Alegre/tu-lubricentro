@@ -1,13 +1,12 @@
 import type { CellValue } from 'exceljs';
 import type { Product, ProductDetails } from './products';
 
-export const maxProductExcelBytes = 20 * 1024 * 1024;
-export const maxProductImportRows = 2000;
+export const maxProductExcelBytes = 100 * 1024 * 1024;
 
 // Leer solo los datos necesarios: ExcelJS también cargaría imágenes y todas las hojas.
 // El límite se aplica durante la descompresión, antes de crear el modelo del libro.
 async function prepareProductWorkbook(buffer: ArrayBuffer) {
-  if (buffer.byteLength > maxProductExcelBytes) throw new Error('Elegí un archivo Excel .xlsx de hasta 20 MB');
+  if (buffer.byteLength > maxProductExcelBytes) throw new Error('Elegí un archivo Excel .xlsx de hasta 100 MB');
   const [{ default: JSZip }, { SaxesParser }] = await Promise.all([import('jszip'), import('saxes')]);
   let zip: Awaited<ReturnType<typeof JSZip.loadAsync>>;
   try { zip = await JSZip.loadAsync(buffer); }
@@ -66,19 +65,16 @@ async function prepareProductWorkbook(buffer: ArrayBuffer) {
   if (!/^xl\/worksheets\/[^/]+\.xml$/.test(sheetPath)) throw new Error('La hoja de productos no tiene un formato compatible');
   const sheetXml = await xml(sheetPath, 12 * 1024 * 1024);
   if (!sheetXml) throw new Error('No se encontró la hoja de productos');
-  let rows = 0, cells = 0;
   const parser = new SaxesParser({ xmlns: true });
   parser.on('doctype', () => { throw new Error('El archivo contiene XML no permitido'); });
   parser.on('opentag', (tag) => {
     const reference = Object.values(tag.attributes).find((attr) => attr.local === 'r')?.value;
-    if (tag.local === 'row') {
-      rows++;
-      if (rows > maxProductImportRows + 1 || (reference && Number(reference) > maxProductImportRows + 1)) throw new Error(`Importá hasta ${maxProductImportRows} filas por archivo. Copiá solo las filas utilizadas a una planilla nueva.`);
-    }
-    if (tag.local === 'c') {
-      cells++;
-      if (cells > 100000) throw new Error('La hoja contiene demasiadas columnas o celdas. Conservá solo las columnas de la plantilla.');
-      if (reference && !/^[A-Z]{1,3}[1-9]\d{0,3}$/i.test(reference)) throw new Error('La hoja contiene referencias de celdas inválidas');
+    // Solo se valida el formato de las referencias, sin un tope de productos.
+    if (tag.local === 'row' && reference && (!/^[1-9]\d{0,6}$/.test(reference) || Number(reference) > 1048576)) throw new Error('La hoja contiene referencias de filas inválidas');
+    if (tag.local === 'c' && reference) {
+      const match = /^([A-Z]{1,3})([1-9]\d{0,6})$/i.exec(reference);
+      const column = match?.[1].toUpperCase().split('').reduce((number, letter) => number * 26 + letter.charCodeAt(0) - 64, 0);
+      if (!match || !column || column > 16384 || Number(match[2]) > 1048576) throw new Error('La hoja contiene referencias de celdas inválidas');
     }
   });
   parser.write(sheetXml).close();
@@ -95,6 +91,26 @@ async function prepareProductWorkbook(buffer: ArrayBuffer) {
 }
 
 export type ImportProduct = ProductDetails & { id: string; nombre: string; descripcion: string; precio: string; stock: number; barcode?: string; costo?: string };
+
+export function productImportPayload(products: ImportProduct[]): Blob {
+  const encoder = new TextEncoder(); let bytes = 0;
+  const lines = products.map((product) => {
+    const line = JSON.stringify(product);
+    bytes += encoder.encode(line).byteLength + 1;
+    if (bytes > maxProductExcelBytes) throw new Error('Los datos de los productos superan los 100 MB permitidos por envío.');
+    return line;
+  });
+  // Los archivos grandes viajan por filas para no cargar todo el JSON en Railway.
+  if (bytes + 16 > 8 * 1024 * 1024) {
+    const parts: BlobPart[] = [];
+    for (const line of lines) parts.push(line, '\n');
+    return new Blob(parts, { type: 'application/x-ndjson' });
+  }
+  const parts: BlobPart[] = ['{"products":['];
+  lines.forEach((line, index) => { if (index) parts.push(','); parts.push(line); });
+  parts.push(']}');
+  return new Blob(parts, { type: 'application/json' });
+}
 const headers = ['ID', 'Nombre', 'Descripción', 'Precio', 'Stock', 'Código', 'Marca', 'Modelo / referencia', 'Compatibilidad', 'Precio de Costo'];
 
 export async function productWorkbook(products: Product[]) {
@@ -141,10 +157,9 @@ export async function readProductWorkbook(buffer: ArrayBuffer): Promise<{ produc
   const external = !columns.precio && Boolean(columns['precio de venta']);
   if (external) columns.precio = columns['precio de venta'];
   for (const name of ['Nombre', 'Precio', 'Stock']) if (!columns[normalize(name)]) throw new Error(`Falta la columna ${name}. Descargá la plantilla para ver el formato.`);
-  if (sheet.rowCount > 2001) throw new Error('Importá hasta 2000 filas por archivo');
   const products: ImportProduct[] = []; const errors: string[] = []; const warnings: string[] = []; const ids = new Set<string>();
-  for (let i = 2; i <= sheet.rowCount; i++) {
-    const row = sheet.getRow(i);
+  sheet.eachRow((row, i) => {
+    if (i === 1) return;
     try {
       const get = (key: string) => columns[key] ? scalar(row.getCell(columns[key]).value) : '';
       const id = get('id').toLowerCase(), nombre = get('nombre'), descripcion = get('descripcion'), precio = get('precio').replace(',', '.'), stockText = get('stock');
@@ -166,7 +181,7 @@ export async function readProductWorkbook(buffer: ArrayBuffer): Promise<{ produc
         }
       }
       if (barcode && !/^(?!.*[<>])[\p{L}\p{M}\p{N}\p{P}\p{S}]{1,64}$/u.test(barcode)) throw new Error('código de etiqueta inválido');
-      if (![id, nombre, descripcion, precio, stockText, barcode, ...Object.values(details)].some(Boolean)) continue;
+      if (![id, nombre, descripcion, precio, stockText, barcode, ...Object.values(details)].some(Boolean)) return;
       if (id && (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id) || ids.has(id))) throw new Error('ID inválido o repetido');
       if (!nombre || nombre.length > 120) throw new Error('el nombre es obligatorio y admite hasta 120 caracteres');
       if (descripcion.length > 1000) throw new Error('la descripción admite hasta 1000 caracteres');
@@ -175,7 +190,7 @@ export async function readProductWorkbook(buffer: ArrayBuffer): Promise<{ produc
       if (id) ids.add(id);
       products.push({ id, nombre, descripcion, precio, stock: Number(importedStock), ...(cost ? { costo: cost } : {}), ...(columns.codigo ? { barcode } : {}), ...details });
     } catch (error) { errors.push(`Fila ${i}: ${error instanceof Error ? error.message : 'datos inválidos'}`); }
-  }
+  });
   if (!products.length && !errors.length) throw new Error('La planilla no contiene productos');
   return { products, errors, warnings };
 }
@@ -211,7 +226,7 @@ async function readPosWorkbook(buffer: ArrayBuffer) {
       if (!['', 'n', 'str', 'inlineStr'].includes(type)) throw new Error('La planilla contiene un tipo de celda no compatible');
       row.push(formula ? { formula: 'unsupported' } : (type === 'n' || type === '') && value !== '' ? Number(value) : value);
     }
-    if (tag.local === 'row') { rows.push(row); if (rows.length > 2001) throw new Error('Importá hasta 2000 productos por archivo'); }
+    if (tag.local === 'row') rows.push(row);
   });
   parser.write(source).close();
   return rows;
