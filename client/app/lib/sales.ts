@@ -1,7 +1,7 @@
 import type { ProductDetails } from './products';
 import type { PaymentMethod } from './customers';
 
-export type SaleItem = ProductDetails & { type?: 'product' | 'service' | 'manual_product'; productId?: string; serviceId?: string; manualId?: string; nombre: string; barcode?: string; precio: string; precioManual?: boolean; precioCatalogo?: string; cantidad: number; subtotal?: string };
+export type SaleItem = ProductDetails & { type?: 'product' | 'service' | 'manual_product'; productId?: string; serviceId?: string; manualId?: string; nombre: string; barcode?: string; precio: string; costoUnitario?: string; precioManual?: boolean; precioCatalogo?: string; cantidad: number; subtotal?: string };
 export type SaleState = 'pagado' | 'pendiente' | 'cancelado';
 export const saleStates: { value: SaleState; label: string }[] = [{ value: 'pagado', label: 'Pagado' }, { value: 'pendiente', label: 'Pendiente' }, { value: 'cancelado', label: 'Cancelado' }];
 export const saleStateLabel = (state: SaleState) => saleStates.find((item) => item.value === state)?.label || state;

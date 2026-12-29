@@ -73,6 +73,8 @@ El instalador x64 queda en `release/Tu-Lubricentro-1.0.0-Instalador.exe`. Incluy
 
 ## Comprobaciones
 
+Estadísticas incluye la rentabilidad bruta de productos pagados: ventas con costo registrado, costo de mercadería, ganancia y margen. El costo del catálogo se conserva en cada venta; en Venta rápida puede cargarse un costo unitario opcional. Las ventas anteriores sin costo se indican como cálculo parcial y nunca se estiman con el costo actual. La mano de obra se muestra por separado y no se descuentan gastos del negocio.
+
 ```powershell
 npm test
 npm run test:ui

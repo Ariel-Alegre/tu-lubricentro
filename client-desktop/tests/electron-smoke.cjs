@@ -32,8 +32,13 @@ app.whenReady().then(async () => {
   await runtime.sync.sync();
   await runtime.db.query('UPDATE lubricentro_atenciones SET observaciones=$1 WHERE lubricentro_id=$2 AND vehiculo_id=$3', ['Servicio actualizado antes de compartir', owner.id, customer.id]);
   runtime.sync.markDirty();
-  await runtime.store.createProduct(account, { nombre: 'Aceite de prueba', descripcion: '', precio: '100.50', stock: 10, barcode: 'PRUEBA123' });
+  await runtime.store.createProduct(account, { nombre: 'Aceite de prueba', descripcion: '', precio: '100.50', costo: '60.25', stock: 10, barcode: 'PRUEBA123' });
   window = new BrowserWindow({ show: false, width: 1380, height: 900, webPreferences: { preload: path.resolve(__dirname, '../src/preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, partition: `test-${Date.now()}` } });
+  const evaluate = window.webContents.executeJavaScript.bind(window.webContents);
+  window.webContents.executeJavaScript = async (expression) => {
+    try { return await evaluate(expression); }
+    catch (error) { console.error('Falló la interacción de prueba:', expression); throw error; }
+  };
   window.webContents.session.webRequest.onBeforeSendHeaders((details, done) => {
     urls.push(details.url);
     done({ requestHeaders: { ...details.requestHeaders, ...(details.url.startsWith(runtime.origin) || details.url.startsWith(runtime.origin.replace('http:', 'ws:')) ? { 'X-Desktop-Capability': runtime.capability } : {}) } });
@@ -134,9 +139,30 @@ app.whenReady().then(async () => {
   await wait("document.body.textContent.includes('Aceite de prueba')");
   await window.webContents.executeJavaScript("[...document.querySelectorAll('.tenant-navigation-menu .ant-menu-item')].find(n=>n.textContent==='Ventas').click()");
   await wait("document.body.textContent.includes('Confirmar venta')");
+  await wait("document.querySelector('button[aria-label=\"Vender Aceite de prueba\"]')?.disabled === false");
+  await window.webContents.executeJavaScript("document.querySelector('button[aria-label=\"Vender Aceite de prueba\"]').click();[...document.querySelectorAll('button')].find(el=>el.textContent==='Venta rápida').click()");
+  await wait("document.querySelector('.sale-quick-modal #costoUnitario')");
+  await window.webContents.executeJavaScript("(()=>{for(const [name,value] of Object.entries({nombre:'Pieza rápida',precio:'40',cantidad:'2',costoUnitario:'25'})){const input=document.querySelector('.sale-quick-modal #'+name);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));input.blur()}})()");
+  await wait("document.querySelector('.sales-quick-total')?.textContent.includes('80,00')");
+  await window.webContents.executeJavaScript("[...document.querySelectorAll('.sale-quick-modal button')].find(el=>el.textContent==='Agregar a la venta').click()");
+  await wait("document.querySelector('.sales-cart-items')?.textContent.includes('Pieza rápida') && !document.querySelector('.sales-confirm-button').disabled");
+  await window.webContents.executeJavaScript("document.querySelector('.sales-confirm-button').click()");
+  await wait("document.querySelector('.sale-confirmation-content')?.textContent.includes('180,50')");
+  await window.webContents.executeJavaScript("[...document.querySelectorAll('.sale-confirmation-modal button')].find(el=>el.textContent==='Cerrar').click()");
+  const savedSale = (await runtime.store.listSales(account.id)).rows[0];
+  assert.equal(savedSale.items.find(item => item.type === 'manual_product').costoUnitario, '25.00', 'el formulario envía el costo opcional de la venta rápida');
+  assert.equal(savedSale.items.find(item => item.productId).costoUnitario, '60.25');
+  await runtime.db.query('UPDATE lubricentro_productos SET costo=999 WHERE lubricentro_id=$1', [account.id]);
+  await window.webContents.executeJavaScript("[...document.querySelectorAll('.tenant-navigation-menu .ant-menu-item')].find(n=>n.textContent==='Estadísticas').click()");
+  await wait("document.querySelector('[data-stat=\"gross-profit\"]')?.textContent.includes('70,25')");
+  assert.equal(await window.webContents.executeJavaScript("document.querySelector('[data-stat=\"merchandise-cost\"]').textContent.includes('110,25')"), true, 'las estadísticas usan el costo guardado y no el nuevo costo del producto');
+  await window.webContents.executeJavaScript("[...document.querySelectorAll('button')].find(el=>el.textContent==='Hoy').click()");
+  await wait("document.querySelector('[data-stat=\"gross-profit\"]')?.textContent.includes('70,25')");
+  window.setSize(390, 844);
+  assert.equal(await window.webContents.executeJavaScript('document.documentElement.scrollWidth <= innerWidth'), true, 'la rentabilidad se adapta a pantallas pequeñas');
   assert.ok(urls.filter((url) => /^https?:/.test(url)).every((url) => url.startsWith(runtime.origin)), 'toda la gestión se resuelve en la PC');
   assert.deepEqual(errors.filter((error) => !error.includes('409 (Conflict)')), []);
-  console.log('OK Electron: gestión local y WhatsApp con historial actualizado; bloqueo al estar sin conexión.');
+  console.log('OK Electron: gestión local, WhatsApp, PDF/Excel y rentabilidad con costos históricos y venta rápida.');
 }).catch((error) => { console.error(error); failed = true; }).finally(async () => {
   window?.destroy(); if (runtime) await runtime.close();
   if (root && path.dirname(root) === os.tmpdir() && path.basename(root).startsWith('tulubricentro-electron-test-')) await fs.rm(root, { recursive: true, force: true });

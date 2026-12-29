@@ -49,7 +49,7 @@ export default function SalesPanel() {
   const [receipt, setReceipt] = useState<Sale | null>(null);
   const [completedSale, setCompletedSale] = useState<Sale | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
-  const [quickForm] = Form.useForm<{ nombre: string; precio: string; cantidad: number }>();
+  const [quickForm] = Form.useForm<{ nombre: string; precio: string; cantidad: number; costoUnitario?: string | null }>();
   const quickPrice = Form.useWatch('precio', quickForm) as string | undefined;
   const quickQuantity = Form.useWatch('cantidad', quickForm) as number | undefined;
   const quickTotal = quickPrice != null && /^\d{1,10}(\.\d{1,2})?$/.test(quickPrice) && Number.isInteger(quickQuantity) && quickQuantity! > 0 ? amountInCents(quickPrice) * quickQuantity! : null;
@@ -138,10 +138,10 @@ export default function SalesPanel() {
     const service = services.find((item) => item.id === id);
     serviceForm.setFieldsValue({ nombre: service?.nombre ?? '', precio: servicePrice(service, kind) ?? undefined });
   }
-  function addQuickProduct(values: { nombre: string; precio: string; cantidad: number }) {
+  function addQuickProduct(values: { nombre: string; precio: string; cantidad: number; costoUnitario?: string | null }) {
     if (saving || uncertain) return;
     if (cart.length >= 100) { setError('Podés incluir hasta 100 productos o servicios por venta'); return; }
-    editCart([...cart, { type: 'manual_product', manualId: crypto.randomUUID(), nombre: values.nombre.trim(), precio: values.precio, cantidad: values.cantidad }]);
+    editCart([...cart, { type: 'manual_product', manualId: crypto.randomUUID(), nombre: values.nombre.trim(), precio: values.precio, cantidad: values.cantidad, ...(values.costoUnitario != null && values.costoUnitario !== '' ? { costoUnitario: values.costoUnitario } : {}) }]);
     setQuickOpen(false); quickForm.resetFields();
   }
   const total = cart.reduce((sum, item) => sum + amountInCents(item.precio) * item.cantidad, 0);
@@ -159,7 +159,7 @@ export default function SalesPanel() {
     try { sessionStorage.setItem(pendingKey, JSON.stringify({ solicitudId: requestId.current, metodoPago: method, estado: saleState, items: cart })); } catch { /* Reintentar conserva la clave mientras la página siga abierta. */ }
     setUncertain(true);
     try {
-      const response = await fetch(`${base}/sales`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ solicitudId: requestId.current, metodoPago: method, estado: saleState, items: cart.map((item) => item.type === 'manual_product' ? { type: 'manual_product', manualId: item.manualId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : item.type === 'service' ? { type: 'service', serviceId: item.serviceId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : { productId: item.productId, cantidad: item.cantidad, precio: item.precio, ...(item.precioManual ? { precioManual: true } : {}) }) }), signal: AbortSignal.timeout(25000) });
+      const response = await fetch(`${base}/sales`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ solicitudId: requestId.current, metodoPago: method, estado: saleState, items: cart.map((item) => item.type === 'manual_product' ? { type: 'manual_product', manualId: item.manualId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio, ...(item.costoUnitario !== undefined ? { costoUnitario: item.costoUnitario } : {}) } : item.type === 'service' ? { type: 'service', serviceId: item.serviceId, nombre: item.nombre, cantidad: item.cantidad, precio: item.precio } : { productId: item.productId, cantidad: item.cantidad, precio: item.precio, ...(item.precioManual ? { precioManual: true } : {}) }) }), signal: AbortSignal.timeout(25000) });
       const data = await response.json();
       if (response.status === 401 || response.status === 403) { router.replace('/login/admin?reason=revoked'); router.refresh(); return; }
       if (!response.ok) { if (response.status < 500) { setUncertain(false); try { sessionStorage.removeItem(pendingKey); } catch {} } if (response.status === 409) setReload((value) => value + 1); throw Error(data.message || 'No se pudo registrar la venta'); }
@@ -254,6 +254,7 @@ export default function SalesPanel() {
         <Form.Item name="nombre" label="Nombre del producto" rules={[{ required: true, whitespace: true, message: 'Ingresá el nombre del producto' }, { max: 120 }]}><Input maxLength={120} placeholder="Ej. Filtro de aceite" /></Form.Item>
         <Form.Item name="cantidad" label="Cantidad" rules={[{ required: true, type: 'number', min: 1, max: 1000000, message: 'Ingresá una cantidad válida' }]}><InputNumber min={1} max={1000000} precision={0} style={{ width: '100%' }} /></Form.Item>
         <Form.Item name="precio" label="Precio unitario (ARS)" rules={[{ required: true, message: 'Ingresá el precio unitario' }]}><InputNumber<string> stringMode min="0" max="9999999999.99" precision={2} prefix="$" style={{ width: '100%' }} placeholder="0.00" /></Form.Item>
+        <Form.Item name="costoUnitario" label="Costo unitario (ARS, opcional)" extra="Cuánto te costó cada unidad. Permite calcular la ganancia en Estadísticas." rules={[{ validator: (_, value) => value == null || value === '' || /^\d{1,10}(\.\d{1,2})?$/.test(value) ? Promise.resolve() : Promise.reject(new Error('Ingresá un costo válido')) }]}><InputNumber<string> stringMode min="0" max="9999999999.99" precision={2} prefix="$" style={{ width: '100%' }} placeholder="Sin costo registrado" /></Form.Item>
         <div className="sales-quick-total" aria-live="polite"><span>Total del producto</span><strong>{quickTotal != null ? formatPrice((quickTotal / 100).toFixed(2)) : 'Ingresá el precio unitario'}</strong>{quickTotal != null && <small>{quickQuantity} × {formatPrice(quickPrice!)}</small>}</div>
       </Form>
     </Modal>

@@ -53,6 +53,24 @@ function PaymentChart({ data }: { data: Statistics }) {
   </div>;
 }
 
+function ProfitabilitySummary({ data }: { data: Statistics }) {
+  const profit = data.profitability;
+  const partial = Boolean(profit && profit.missingCostUnits > 0);
+  const metrics = [
+    { key: 'costed-sales', label: 'Ventas con costo registrado', value: profit ? formatPrice(profit.costedRevenue) : 'No disponible', note: profit ? `${profit.costedUnits.toLocaleString('es-AR')} unidades con costo registrado` : 'Pendiente de actualización' },
+    { key: 'merchandise-cost', label: 'Costo de mercadería vendida', value: !profit ? 'No disponible' : profit.merchandiseCost === null ? 'Costo no registrado' : formatPrice(profit.merchandiseCost), note: 'Costo unitario guardado × unidades vendidas' },
+    { key: 'gross-profit', label: 'Ganancia bruta de productos', value: !profit ? 'No disponible' : profit.grossProfit === null ? 'Costo no registrado' : formatPrice(profit.grossProfit), note: 'Ventas con costo registrado menos su costo', negative: profit?.grossProfit != null && Number(profit.grossProfit) < 0 },
+    { key: 'gross-margin', label: 'Margen bruto', value: !profit ? 'No disponible' : profit.grossMargin === null ? '—' : `${Number(profit.grossMargin).toLocaleString('es-AR', { maximumFractionDigits: 2 })}%`, note: 'Ganancia bruta sobre las ventas con costo registrado' },
+  ];
+  return <section className="stats-profitability" aria-labelledby="profitability-title">
+    <div className="stats-profitability-heading"><div><h2 id="profitability-title">Rentabilidad de productos</h2><p>Resultados de las ventas pagadas dentro del período seleccionado.</p></div>{partial && <Tag color="orange">Cálculo parcial</Tag>}</div>
+    {!profit && <Alert type="info" showIcon title="Actualización de rentabilidad pendiente" description="Para consultar costos, ganancias y márgenes, tu proveedor debe completar la actualización del sistema. No necesitás registrar otra venta: los importes se mostrarán cuando esté disponible el detalle de costos." />}
+    {profit && partial && <Alert type="warning" showIcon title="Hay productos vendidos con costo no registrado" description={`${profit.missingCostUnits.toLocaleString('es-AR')} unidades vendidas por ${formatPrice(profit.missingCostRevenue)} no tienen costo guardado. No se incluyen en la ganancia ni en el margen. Las ventas anteriores sin este dato no se recalculan con el costo actual del catálogo.`} />}
+    <div className="stats-kpis stats-profit-kpis">{metrics.map((metric) => <Card key={metric.key} className={`stats-kpi${metric.negative ? ' stats-kpi-loss' : ''}`}><div className="stats-kpi-label"><span>{metric.label}</span></div><strong data-stat={metric.key}>{metric.value}</strong><p>{metric.note}{partial ? ' · Cálculo parcial' : ''}</p></Card>)}</div>
+    <p className="stats-note">La mano de obra se muestra por separado en los ingresos. La ganancia bruta no descuenta alquiler, sueldos, impuestos ni otros gastos del negocio; no es la ganancia neta.</p>
+  </section>;
+}
+
 export default function StatisticsPanel() {
   const { tenant, catalogVersion, onOpenMenu, onLogout } = useTenantPanel();
   const router = useRouter();
@@ -104,6 +122,7 @@ export default function StatisticsPanel() {
       <p className="stats-period-label">{period ? `Resultados del ${dayjs(period.from).format('DD/MM/YYYY')} al ${dayjs(period.to).format('DD/MM/YYYY')}` : 'Preparando el período…'} · Fechas según horario de Argentina.</p>
       {loading ? <div className="stats-kpis">{[1, 2, 3, 4, 5, 6].map((i) => <Card key={i}><Skeleton active paragraph={{ rows: 2 }} /></Card>)}</div> : data && <>
         <div className="stats-kpis">{cards.map((card) => <Card key={card.key} className={card.featured ? 'stats-kpi stats-kpi-main' : 'stats-kpi'}><div className="stats-kpi-label">{card.icon}<span>{card.label}</span></div><strong data-stat={card.key}>{card.value}</strong><p>{card.note}</p></Card>)}</div>
+        <ProfitabilitySummary data={data} />
         <div className="stats-charts"><Card title="Evolución de ingresos" extra={<Tag>{data.grouping === 'day' ? 'Por día' : 'Por mes'}</Tag>}><IncomeChart data={data} /></Card><Card title="Medios de pago"><PaymentChart data={data} /></Card></div>
         <Card className="stats-products" title="Productos más vendidos" extra={<Tag>Top 10</Tag>}><Table rowKey="id" size="small" dataSource={data.topProducts} pagination={false} scroll={{ x: 500 }} locale={{ emptyText: 'No hay ventas de productos en este período' }} columns={[
           { title: 'Producto', dataIndex: 'nombre' }, { title: 'Unidades', dataIndex: 'units', render: (value: number) => value.toLocaleString('es-AR') }, { title: 'Importe vendido', dataIndex: 'amount', render: (value: string) => formatPrice(value) },

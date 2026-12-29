@@ -35,5 +35,13 @@
 .stats-payments li strong { color: #34475e; overflow-wrap: anywhere; }
 .stats-products { margin-bottom: 20px; }
 .stats-note { margin-bottom: 20px; }
+.stats-profitability { margin-bottom: 24px; }
+.stats-profitability-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.stats-profitability-heading h2 { margin: 0 0 6px; color: #24354d; font-size: 20px; }
+.stats-profitability-heading p { margin: 0; color: #718096; font-size: 14px; }
+.stats-profitability > .ant-alert { margin-bottom: 16px; }
+.stats-profit-kpis { grid-template-columns: repeat(4, minmax(0,1fr)); margin-bottom: 12px; }
+.stats-profit-kpis .stats-kpi > .ant-card-body > strong { font-size: clamp(20px, 1.8vw, 28px); }
+.stats-kpi-loss > .ant-card-body > strong { color: #cf1322; }
 @media (max-width: 1200px) { .stats-kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } .stats-charts { grid-template-columns: minmax(0,1fr); } }
 @media (max-width: 600px) { .stats-kpis { grid-template-columns: minmax(0,1fr); gap: 14px; } .stats-filter-controls { flex-direction: column; } .stats-filter .ant-picker { width: 100%; min-width: 0; } .stats-filter-controls > .ant-btn { width: 100%; } .stats-presets { gap: 8px; } .stats-date-dropdown .ant-picker-panels { display: flex; flex-direction: column; } .stats-date-dropdown .ant-picker-panel-container { max-width: calc(100vw - 24px); max-height: 70dvh; overflow: auto; } }
