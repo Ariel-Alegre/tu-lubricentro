@@ -111,25 +111,24 @@ export function productImportPayload(products: ImportProduct[]): Blob {
   parts.push(']}');
   return new Blob(parts, { type: 'application/json' });
 }
-const headers = ['ID', 'Nombre', 'Descripción', 'Precio', 'Stock', 'Código', 'Marca', 'Modelo / referencia', 'Compatibilidad', 'Precio de Costo'];
+const headers = ['Nombre', 'Descripción', 'Precio', 'Stock', 'Código', 'Marca', 'Modelo / referencia', 'Compatibilidad', 'Precio de Costo'];
 
 export async function productWorkbook(products: Product[]) {
   const { default: ExcelJS } = await import('exceljs');
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet('Productos');
   sheet.addRow(headers);
-  sheet.columns = [{ width: 40 }, { width: 35 }, { width: 60 }, { width: 20 }, { width: 16 }, { width: 30 }, { width: 22 }, { width: 28 }, { width: 60 }];
+  sheet.columns = [{ width: 35 }, { width: 60 }, { width: 20 }, { width: 16 }, { width: 30 }, { width: 22 }, { width: 28 }, { width: 60 }, { width: 20 }];
   sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF155FA0' } };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
-  products.forEach((p) => sheet.addRow([p.id, p.nombre, p.descripcion, Number(p.precio), p.stock ?? 0, p.barcode || '', p.marca || '', p.modelo || '', p.compatibilidad || '', p.costo == null ? '' : Number(p.costo)]));
-  sheet.getColumn(6).numFmt = '@';
-  sheet.getColumn(8).numFmt = '@';
-  sheet.getColumn(9).alignment = { wrapText: true, vertical: 'top' };
-  sheet.getColumn(4).numFmt = '0.00';
-  sheet.getColumn(10).numFmt = '0.00';
-  sheet.getColumn(10).width = 20;
-  sheet.autoFilter = 'A1:J1';
+  products.forEach((p) => sheet.addRow([p.nombre, p.descripcion, Number(p.precio), p.stock ?? 0, p.barcode || '', p.marca || '', p.modelo || '', p.compatibilidad || '', p.costo == null ? '' : Number(p.costo)]));
+  sheet.getColumn(5).numFmt = '@';
+  sheet.getColumn(7).numFmt = '@';
+  sheet.getColumn(8).alignment = { wrapText: true, vertical: 'top' };
+  sheet.getColumn(3).numFmt = '0.00';
+  sheet.getColumn(9).numFmt = '0.00';
+  sheet.autoFilter = 'A1:I1';
   return book.xlsx.writeBuffer();
 }
 

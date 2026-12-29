@@ -126,12 +126,19 @@ test('Excel real: exportación e importación con decimales, stock cero, fórmul
   for (const key of ['marca', 'modelo', 'compatibilidad']) assert.equal(key in legacyRows.products[0], false);
   const { Workbook } = require('../../client/node_modules/exceljs'); const book = new Workbook();
   await book.xlsx.load(exported); const sheet = book.getWorksheet('Productos');
-  sheet.addRow(['', 'Nuevo', '', '15,25', 8]);
+  assert.equal(sheet.columnCount, 9);
+  assert.equal(sheet.getCell('A1').value, 'Nombre');
+  assert.equal(parsed.products[0].id, '');
+  assert.equal(JSON.stringify(sheet.getSheetValues()).includes(products[0].id), false);
+  sheet.addRow(['Nuevo', '', '15,25', 8]);
   let result = await readProductWorkbook(await book.xlsx.writeBuffer()); assert.equal(result.products[1].precio, '15.25');
-  sheet.addRow(['', 'Inválido', '', { formula: '1+1', result: 2 }, 1]);
+  sheet.addRow(['Inválido', '', { formula: '1+1', result: 2 }, 1]);
   result = await readProductWorkbook(await book.xlsx.writeBuffer()); assert.match(result.errors[0], /Fila 4.*fórmulas/);
-  sheet.getCell('E2').value = -1; result = await readProductWorkbook(await book.xlsx.writeBuffer()); assert.match(result.errors[0], /Fila 2.*stock/);
-  const empty = await productWorkbook([]); await assert.rejects(readProductWorkbook(empty), /no contiene productos/);
+  sheet.getCell('D2').value = -1; result = await readProductWorkbook(await book.xlsx.writeBuffer()); assert.match(result.errors[0], /Fila 2.*stock/);
+  const empty = await productWorkbook([]);
+  const template = new Workbook(); await template.xlsx.load(empty);
+  assert.deepEqual(template.getWorksheet('Productos').getRow(1).values, sheet.getRow(1).values);
+  await assert.rejects(readProductWorkbook(empty), /no contiene productos/);
 });
 
 test('Excel de más de 5 MB: lee solo Productos, omite imágenes y conserva fechas/enlaces como errores', async () => {
