@@ -30,9 +30,11 @@ function normalizeSale(body) {
     if (item?.type === 'manual_product') {
       if (!uuid(item.manualId) || typeof item.nombre !== 'string' || !item.nombre.trim() || item.nombre.length > 120 || !Number.isInteger(item.cantidad) || item.cantidad < 1 || item.cantidad > 1000000 || typeof item.precio !== 'string' || !/^\d{1,10}(\.\d{1,2})?$/.test(item.precio)) throw fail(400, 'Ingresá un nombre, cantidad y precio válidos para la venta rápida');
       const manualId = item.manualId.toLowerCase();
+      const hasCost = item.costoUnitario !== undefined && item.costoUnitario !== null && item.costoUnitario !== '';
+      if (hasCost && (typeof item.costoUnitario !== 'string' || !/^\d{1,10}(\.\d{1,2})?$/.test(item.costoUnitario))) throw fail(400, 'Ingresá un costo unitario válido para la venta rápida');
       if (ids.has(`manual:${manualId}`)) throw fail(400, 'Cada producto manual debe aparecer una sola vez en la venta');
       ids.add(`manual:${manualId}`);
-      return { type: 'manual_product', manualId, nombre: item.nombre.trim(), cantidad: item.cantidad, precio: money(cents(item.precio)) };
+      return { type: 'manual_product', manualId, nombre: item.nombre.trim(), cantidad: item.cantidad, precio: money(cents(item.precio)), ...(hasCost ? { costoUnitario: money(cents(item.costoUnitario)) } : {}) };
     }
     if (item?.type === 'service') {
       if (!uuid(item.serviceId) || typeof item.nombre !== 'string' || !item.nombre.trim() || item.nombre.length > 120 || !Number.isInteger(item.cantidad) || item.cantidad < 1 || item.cantidad > 1000000 || typeof item.precio !== 'string' || !/^\d{1,10}(\.\d{1,2})?$/.test(item.precio)) throw fail(400, 'Ingresá una descripción, cantidad e importe válidos para el servicio manual');
@@ -79,7 +81,7 @@ function methods({ database, transaction }) {
           return { sale, created: false };
         }
         const productItems = data.items.filter((item) => item.productId);
-        const products = productItems.length ? (await client.query('SELECT id, nombre, barcode, marca, modelo, compatibilidad, precio, stock FROM lubricentro_productos WHERE lubricentro_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE', [account.id, productItems.map((item) => item.productId)])).rows : [];
+        const products = productItems.length ? (await client.query('SELECT id, nombre, barcode, marca, modelo, compatibilidad, precio, costo, stock FROM lubricentro_productos WHERE lubricentro_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE', [account.id, productItems.map((item) => item.productId)])).rows : [];
         if (products.length !== productItems.length) throw fail(409, 'Algún producto ya no está disponible en tu lubricentro. Revisá la venta.');
         let total = 0n;
         const items = data.items.map((item) => {
@@ -91,7 +93,8 @@ function methods({ database, transaction }) {
           if (product.stock < item.cantidad) throw fail(409, `Stock insuficiente para ${product.nombre}. Disponible: ${product.stock}.`);
           if (!item.precioManual && cents(product.precio) !== cents(item.precio)) throw fail(409, `Cambió el precio de ${product.nombre}. Actualizá los precios antes de confirmar.`);
           const subtotal = cents(item.precio) * BigInt(item.cantidad); total += subtotal;
-          return { productId: product.id, nombre: product.nombre, barcode: product.barcode, marca: product.marca, modelo: product.modelo, compatibilidad: product.compatibilidad, precio: item.precio, cantidad: item.cantidad, subtotal: money(subtotal), ...(item.precioManual ? { precioManual: true, precioCatalogo: product.precio } : {}) };
+          // El costo queda congelado en la venta, incluso si después cambia el catálogo.
+          return { productId: product.id, nombre: product.nombre, barcode: product.barcode, marca: product.marca, modelo: product.modelo, compatibilidad: product.compatibilidad, precio: item.precio, cantidad: item.cantidad, subtotal: money(subtotal), ...(product.costo != null ? { costoUnitario: money(cents(product.costo)) } : {}), ...(item.precioManual ? { precioManual: true, precioCatalogo: product.precio } : {}) };
         });
         if (total > 999999999999n) throw fail(400, 'El total de la venta supera el importe permitido');
         for (const item of items) if (item.productId) await client.query('UPDATE lubricentro_productos SET stock=stock-$1 WHERE lubricentro_id=$2 AND id=$3', [item.cantidad, account.id, item.productId]);

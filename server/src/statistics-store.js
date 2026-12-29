@@ -28,6 +28,18 @@ function methods({ database }) {
               SUM((item->>'cantidad')::bigint) FILTER (WHERE COALESCE(item->>'type','product') IN ('product','manual_product')) AS product_units
             FROM jsonb_array_elements(s.items) AS entry(item)
           ) detail
+        ), product_cost_lines AS (
+          SELECT (item->>'subtotal')::numeric AS revenue, (item->>'cantidad')::bigint AS quantity,
+            (item->>'costoUnitario')::numeric AS unit_cost
+          FROM sales s CROSS JOIN LATERAL jsonb_array_elements(s.items) AS entry(item)
+          WHERE s.estado='pagado' AND COALESCE(item->>'type','product') IN ('product','manual_product')
+        ), profitability AS (
+          SELECT COALESCE(SUM(revenue) FILTER (WHERE unit_cost IS NOT NULL),0) AS costed_revenue,
+            COALESCE(SUM(unit_cost * quantity) FILTER (WHERE unit_cost IS NOT NULL),0) AS cost,
+            COALESCE(SUM(quantity) FILTER (WHERE unit_cost IS NOT NULL),0) AS costed_units,
+            COALESCE(SUM(revenue) FILTER (WHERE unit_cost IS NULL),0) AS missing_revenue,
+            COALESCE(SUM(quantity) FILTER (WHERE unit_cost IS NULL),0) AS missing_units
+          FROM product_cost_lines
         ), legacy_visits AS (
           SELECT fecha, mano_obra, metodo_pago FROM lubricentro_atenciones
           WHERE lubricentro_id=$1 AND ingreso_historico
@@ -83,6 +95,13 @@ function methods({ database }) {
           GROUP BY COALESCE(item->>'productId','manual:' || lower(btrim(item->>'nombre')))
         )
         SELECT jsonb_build_object(
+          'profitability', (SELECT jsonb_build_object(
+            'costedRevenue',p.costed_revenue::text,
+            'merchandiseCost',CASE WHEN p.costed_units=0 AND p.missing_units>0 THEN NULL ELSE p.cost::text END,
+            'grossProfit',CASE WHEN p.costed_units=0 AND p.missing_units>0 THEN NULL ELSE (p.costed_revenue-p.cost)::text END,
+            'grossMargin',ROUND((p.costed_revenue-p.cost)*100/NULLIF(p.costed_revenue,0),2)::text,
+            'costedUnits',p.costed_units,'missingCostRevenue',p.missing_revenue::text,'missingCostUnits',p.missing_units
+          ) FROM profitability p),
           'summary', (SELECT jsonb_build_object(
             'income',(s.total_amount+h.paid)::text, 'sales',s.amount::text,'salesCount',s.count,
             'productIncome',s.amount::text,'laborIncome',(s.service_amount+h.paid)::text,'unallocatedIncome','0',
