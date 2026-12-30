@@ -6,6 +6,15 @@
 .tenant-customers-page .customer-registration-actions .customer-register-only-button:not(:disabled):focus-visible { color: #104d82; background: #f0f7ff; border-color: #104d82; }
 .customers-content > .ant-alert { margin-bottom: 20px; }
 .customers-search { margin-bottom: 24px; }
+.customers-search-controls { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 20px; }
+.customers-search-field { flex: 1 1 320px; max-width: 620px; min-width: 0; }
+.customers-search-controls .customer-service-filter { flex: 0 1 260px; width: 100%; margin-top: 0; margin-left: auto; display: block; }
+.customers-search-controls .customer-service-filter > label { margin-bottom: 12px; font-size: inherit; }
+.customers-search-controls .customer-service-filter > .ant-select { width: 100%; }
+@media (max-width: 600px) {
+  .customers-search-field { flex-basis: 100%; max-width: none; }
+  .customers-search-controls .customer-service-filter { flex-basis: 100%; max-width: none; }
+}
 .customers-search label { display: block; color: #24354d; font-weight: 600; margin-bottom: 12px; }
 .customers-search .ant-input-search { max-width: 620px; }
 .customers-search p, .customer-form-hint { font-size: 13px; color: #718096; line-height: 1.6; margin: 10px 0; }
